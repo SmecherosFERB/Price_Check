@@ -7,7 +7,7 @@ from stockai.model import FEATURES, ProbabilityModel, build_dataset, design_effe
 from .conftest import make_prices
 
 
-def momentum_world(n_stocks=12, n_days=2600, seed=3):
+def momentum_world(n_stocks=16, n_days=2600, seed=3):
     """Prețuri sintetice în care trendul persistă: randamentul de mâine depinde de cel din ultima lună."""
     rng = np.random.default_rng(seed)
     idx = pd.bdate_range(end="2026-09-23", periods=n_days)
@@ -219,3 +219,38 @@ def test_profit_test_beats_the_market_on_signal_and_not_on_noise():
     # pe zgomot, long–short pierde exact costurile, cu variație
     assert noise["ls"]["annual"] < 0.03
     assert strategy_backtest(rng.random(100), rng.normal(0, 0.05, 100), np.zeros(100), months[:100]) is None
+
+
+def test_calibration_ignores_a_level_shift_and_needs_enough_stocks():
+    from stockai.model import fit_calibration
+
+    rng = np.random.default_rng(7)
+    months = np.repeat([f"{2010 + k // 12}-{k % 12 + 1:02d}" for k in range(120)], 40)
+    n = len(months)
+    p = 0.55 + rng.normal(0, 0.03, n)  # abateri fără nicio legătură cu rezultatul
+    y = (rng.random(n) < 0.62).astype(float)  # nivelul real e mai sus decât media modelului (55%)
+    cal = fit_calibration(p, y, months, 0.55, horizon=20, stocks=40)
+    assert not cal.helps and abs(cal.raw_b) < 3 * cal.se_b
+    # cu un semnal real în abateri, panta e găsită; cu prea puține acțiuni, nu o credem
+    y2 = (rng.random(n) < 0.55 + 3 * (p - 0.55)).astype(float)
+    assert fit_calibration(p, y2, months, 0.55, horizon=20, stocks=40).helps
+    few = fit_calibration(p, y2, months, 0.55, horizon=20, stocks=8)
+    assert not few.helps and few.b == 0
+
+
+def test_report_measures_how_exact_the_probabilities_were():
+    prices, market = momentum_world()
+    rep = walk_forward(build_dataset(prices, market, horizon=20, step=10), horizon=20)
+    ex = rep.exact
+    assert ex and ex["n"] > 500 and len(ex["table"]) == 5
+    assert 0 <= ex["ece"] < 0.2 and ex["floor"] > 0
+    assert ex["ll_skill"] > 0  # trendul simulat e real: procentele bat „ca de obicei”
+    assert "Cât de exacte au fost procentele" in rep.render()
+
+    rng = np.random.default_rng(3)
+    idx = pd.bdate_range(end="2026-09-23", periods=2600)
+    noise = {f"N{k}": pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": np.full(len(idx), 1e6)}, index=idx)
+             for k in range(16) for c in [40 * np.exp(np.cumsum(rng.normal(0.0003, 0.015, len(idx))))]}
+    ex = walk_forward(build_dataset(noise, None, horizon=20, step=10), horizon=20).exact
+    # pe zgomot, procentele recalibrate nu sunt mai proaste decât „ca de obicei”
+    assert ex["ll_skill"] > -0.005

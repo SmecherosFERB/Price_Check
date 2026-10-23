@@ -458,7 +458,7 @@ td .hint { color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--line-strong); }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .model-line { font-size: 13px; color: var(--ink-2); max-width: 78ch; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-.model { display: grid; gap: 16px; }
+.model { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .model h3 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
 .mrow { display: grid; gap: 4px; }
 .mrow-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; color: var(--ink-2); }
@@ -636,7 +636,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
 
   <footer>
     <p>Unealtă de analiză, nu sfat financiar. Procentele descriu trecutul acțiunii și nu garantează nimic.</p>
-    <p>Metodă: prețuri zilnice din Twelve Data (dacă nu răspunde, bare săptămânale din Alpha Vantage), orizont de 20 de zile de tranzacționare (~4 săptămâni). Doar bare închise; fiecare serie trece prin verificări de calitate (split-uri neajustate, date vechi, zile lipsă, cotații înghețate, volum, lichiditate), iar seriile slabe nu intră în model. Modelul învățat folosește semnale cu dovezi publicate (momentum pe 12 luni, revenirea după ultima lună, apropierea de maximul pe 52 de săptămâni, volatilitate, beta, volum neobișnuit, trend, starea pieței), cu intrare la închiderea de a doua zi, e verificat an cu an doar pe ani pe care nu i-a văzut, iar procentele lui sunt recalibrate pe acele rezultate. Prețurile nu sunt ajustate pentru dividende (conectorul nu oferă asta). Lista conține companiile mari de azi, deci trecutul arată puțin mai bine decât a fost (survivorship bias). Analiza completă adaugă fundamentale, știri, rezultate trimestriale, insideri și, la semnale neclare, opinia lui Claude.</p>
+    <p>Metodă: prețuri zilnice din Twelve Data (dacă nu răspunde, bare săptămânale ajustate din Alpha Vantage, ~20 de ani), orizont de 4 săptămâni (~20 de zile de tranzacționare). Doar bare închise; fiecare serie trece prin verificări de calitate (split-uri neajustate, date vechi, zile lipsă, cotații înghețate, volum, lichiditate), iar seriile slabe nu intră în model. Modelul învățat lucrează pe bare săptămânale (din oricare sursă), cu semnale cu dovezi publicate (momentum pe 12 luni, revenirea după ultima lună, apropierea de maximul pe 52 de săptămâni, volatilitate, beta, volum neobișnuit, trend, starea pieței), intrare la închiderea săptămânii semnalului, o observație la 2 săptămâni; e verificat an cu an doar pe ani pe care nu i-a văzut, iar procentele lui sunt recalibrate pe acele rezultate. Prețurile Twelve Data nu sunt ajustate pentru dividende; cele Alpha Vantage sunt. Lista conține companiile mari de azi, deci trecutul arată puțin mai bine decât a fost (survivorship bias). Analiza completă adaugă fundamentale, știri, rezultate trimestriale, insideri și, la semnale neclare, opinia lui Claude.</p>
   </footer>
 </div>
 
@@ -708,6 +708,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
   const fin = (x) => typeof x === "number" && Number.isFinite(x);
   const num = (x) => { const v = parseFloat(x); return Number.isFinite(v) ? v : null; };
   const pct = (x, d = 0) => (fin(x) ? `${(x * 100).toFixed(d)}%` : "n/a");
+  const pp = (x) => `${(x * 100).toFixed(1).replace(".", ",")} puncte`;
   const spct = (x, d = 1) => (fin(x) ? `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d).replace(".", ",")}%` : "n/a");
   const sscore = (x) => (fin(x) ? `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x))}` : "n/a");
   const money = (x) => (fin(x) ? x.toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "n/a");
@@ -733,7 +734,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
   };
   const K = {
     data: (t) => `stockai:v1:data:${t}`,
-    weekly: (t) => `stockai:v2:w:${t}`,
+    weekly: (t) => `stockai:v3:w:${t}`,
     bars: (t) => `stockai:v3:b:${t}`,
     tdCalls: "stockai:v3:tdcalls",
     lru: "stockai:v2:lru",
@@ -833,7 +834,14 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       } catch (err) {
         const code = (err && err.code) || "upstream_error";
         if (err && err.retryable && attempt === 0) { await sleep((err.retryAfterMs || 2000) + Math.random() * 800); continue; }
-        if (["server_not_connected", "needs_reauth", "not_in_manifest", "blocked_by_policy", "approval_required", "selection_required"].includes(code)) tdOff = true;
+        if (["server_not_connected", "needs_reauth", "not_in_manifest", "blocked_by_policy", "approval_required", "selection_required"].includes(code)) {
+          // O singură dată: fără Twelve Data, totul trece pe Alpha Vantage, care are doar 25 de cereri pe zi.
+          if (!tdOff) showAlert("Twelve Data nu răspunde",
+            code === "needs_reauth" || code === "server_not_connected"
+              ? "Reconectează Twelve Data în claude.ai → Settings → Connectors. Până atunci folosesc Alpha Vantage, care permite doar 25 de acțiuni pe zi."
+              : "Folosesc Alpha Vantage, care permite doar 25 de acțiuni pe zi.");
+          tdOff = true;
+        }
         throw new AvError(code === "tool_error" ? "td_other" : code, (err && err.message) || code);
       }
       if (!res.cache) countCall(K.tdCalls);
@@ -1002,6 +1010,8 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     const msg = (e && (e.message || e.detail)) || p.Note || p.Information || p["Error Message"];
     if (!msg) return null;
     if (p["Error Message"]) return new AvError("no_data", String(msg));
+    // Limita zilnică (25 de cereri pe planul gratuit) pomenește și „premium plans”: e cotă, nu un endpoint premium.
+    if (/rate limit|requests per (day|minute)|frequency/i.test(msg)) return new AvError("av_quota", String(msg));
     if (/premium|entitled/i.test(msg)) return new AvError("av_premium", String(msg));
     if ((e && e.type === "rate_limit") || p.Note || p.Information) return new AvError("av_quota", String(msg));
     return new AvError("av_other", String(msg));
@@ -1038,21 +1048,33 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     throw new AvError("av_quota", "Limita Alpha Vantage");
   }
 
+  // Seria săptămânală ajustată (split-uri și dividende): prețul ajustat, iar volumul convertit în acțiuni de azi,
+  // ca un split să nu pară o explozie de volum. Fără ajustare (seria simplă), split-urile rămân salturi pe care
+  // verificarea calității le găsește și le scoate din model.
   function parseWeekly(p) {
-    const ts = p && p["Weekly Time Series"];
+    const adj = p && p["Weekly Adjusted Time Series"], ts = adj || (p && p["Weekly Time Series"]);
     if (!ts || typeof ts !== "object") throw new AvError("no_data", "Fără serie săptămânală");
     const rows = Object.entries(ts)
-      .map(([d, v]) => ({ d, c: num(v["4. close"]), v: num(v["5. volume"]) }))
-      .filter((r) => fin(r.c) && fin(r.v) && /^\d{4}-\d{2}-\d{2}$/.test(r.d))
+      .map(([d, v]) => {
+        const raw = num(v["4. close"]), c = adj ? num(v["5. adjusted close"]) : raw, vol = num(adj ? v["6. volume"] : v["5. volume"]);
+        return { d, c, v: fin(vol) && fin(raw) && fin(c) && c > 0 ? Math.round((vol * raw) / c) : vol };
+      })
+      .filter((r) => fin(r.c) && r.c > 0 && fin(r.v) && /^\d{4}-\d{2}-\d{2}$/.test(r.d))
       .sort((a, b) => (a.d < b.d ? -1 : 1));
     if (!rows.length) throw new AvError("no_data", "Fără serie săptămânală");
-    return rows.slice(-600);
+    return rows.slice(-1100);
   }
 
   async function getWeekly(mcp, t) {
     const hit = store.get(K.weekly(t));
     if (hit && hit.day === today() && Array.isArray(hit.weeks) && hit.weeks.length) return hit.weeks;
-    const weeks = parseWeekly(await avCall(mcp, "TIME_SERIES_WEEKLY", { symbol: t, datatype: "json", return_full_data: true }));
+    let weeks;
+    try {
+      weeks = parseWeekly(await avCall(mcp, "TIME_SERIES_WEEKLY_ADJUSTED", { symbol: t, datatype: "json", return_full_data: true }));
+    } catch (e) {
+      if (FATAL.has(e && e.kind) && e.kind !== "not_in_manifest") throw e;
+      weeks = parseWeekly(await avCall(mcp, "TIME_SERIES_WEEKLY", { symbol: t, datatype: "json", return_full_data: true }));
+    }
     cachePut(K.weekly(t), { day: today(), weeks });
     return weeks;
   }
@@ -1529,51 +1551,74 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
 
   /* model-core:start */
   // ---------- modelul învățat din toate acțiunile scanate ----------
-  // La fiecare scanare păstrăm, din 20 în 20 de zile de tranzacționare (ferestre care nu se suprapun), semnalele
-  // din ziua respectivă și ce a urmat: a urcat prețul? a bătut S&P 500? Semnalele au dovezi publicate:
-  // momentum pe 12 luni fără ultima lună (Jegadeesh și Titman), revenirea după ultima lună (Jegadeesh),
-  // distanța față de maximul pe 52 de săptămâni (George și Hwang), volatilitatea, trendul, volumul neobișnuit
-  // (Gervais, Kaniel și Mingelgrin) și starea pieței; momentumul se strică după un an slab al pieței
-  // (Daniel și Moskowitz), de aceea are un termen separat pentru acel caz.
+  // Modelul lucrează pe bare săptămânale. Le avem din ambele surse: Twelve Data (zilnic, adunat pe săptămâni) și
+  // Alpha Vantage (săptămânal ajustat pentru split-uri și dividende, ~20 de ani). Așa învață chiar dacă una dintre
+  // surse nu răspunde, iar istoricul mai lung înseamnă mai mulți ani de test și probabilități mai exacte.
+  // Din 2 în 2 săptămâni păstrăm semnalele din săptămâna respectivă și ce a urmat în următoarele 4 săptămâni: a urcat
+  // prețul? a bătut S&P 500? Semnalele au dovezi publicate: momentum pe 12 luni fără ultima lună (Jegadeesh și
+  // Titman), revenirea după ultima lună (Jegadeesh), distanța față de maximul pe 52 de săptămâni (George și Hwang),
+  // volatilitatea, trendul, volumul neobișnuit (Gervais, Kaniel și Mingelgrin) și starea pieței; momentumul se strică
+  // după un an slab al pieței (Daniel și Moskowitz), de aceea are un termen separat pentru acel caz.
   // Modelul e o regresie logistică cu penalizare, verificată an cu an doar pe ani pe care nu i-a văzut,
   // iar procentele afișate sunt recalibrate pe acele rezultate (dacă modelul nu a ajutat, ele rămân la medie).
-  const TV = 4;       // versiunea datelor de antrenare; o schimbare cere o nouă scanare
-  const HZ = 20;      // orizontul: 20 de zile de tranzacționare
-  // Orizonturile pentru „cât să ții”: o săptămână, două, o lună, două, trei (zile de tranzacționare).
-  const HOLD_H = [5, 10, 20, 40, 60];
-  const LOOK = 252;   // fiecare observație are nevoie de un an de istoric
+  const TV = 5;       // versiunea datelor de antrenare; o schimbare cere o nouă scanare
+  const HZ = 4;       // orizontul: 4 săptămâni (~20 de zile de tranzacționare)
+  // O observație la 2 săptămâni: ferestrele de 4 săptămâni se suprapun pe jumătate. Estimarea e mai precisă decât
+  // cu ferestre separate, iar suprapunerea e socotită în intervale (fiecare caz valorează mai puțin).
+  const STEP = 2;
+  // Orizonturile pentru „cât să ții”, în săptămâni: o săptămână, două, o lună, două luni, trei luni.
+  const HOLD_H = [1, 2, 4, 8, 12];
+  const LOOK = 52;    // fiecare observație are nevoie de un an de istoric
+  const MAX_WEEKS = 1100; // ~21 de ani
   const RAW_N = 17;
   const MODEL_MIN_STOCKS = 15;
   const r3 = (x) => Math.round(x * 1000) / 1000;
   const sigm = (z) => 1 / (1 + Math.exp(-z));
   const logit = (p) => { const q = clip(p, 1e-4, 1 - 1e-4); return Math.log(q / (1 - q)); };
   const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
+  // Lunea săptămânii (în zile de la 1 ianuarie 1970): cheia care leagă aceeași săptămână din surse diferite
+  // (vineri la una, joi la alta de sărbători).
+  const weekKey = (iso) => {
+    const t = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
+    return t - ((t + 3) % 7);
+  };
 
-  function idxOnOrBefore(dates, iso) {
-    let lo = 0, hi = dates.length - 1, at = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (dates[mid] <= iso) { at = mid; lo = mid + 1; } else hi = mid - 1;
+  // Bare zilnice → săptămânale: închiderea ultimei zile din săptămână, volumul adunat. O săptămână în curs rămâne
+  // ultima bară (pentru semnalele de azi), dar e marcată incompletă și nu intră în rezultatele învățate.
+  function toWeekly(bars, freq, asOf) {
+    let out;
+    if (freq !== "D") out = bars.map((b) => ({ d: b.d, c: b.c, v: b.v || 0 }));
+    else {
+      out = [];
+      let key = null;
+      for (const b of bars) {
+        const k = weekKey(b.d);
+        if (k !== key) { out.push({ d: b.d, c: b.c, v: b.v || 0 }); key = k; }
+        else { const w = out[out.length - 1]; w.d = b.d; w.c = b.c; w.v += b.v || 0; }
+      }
     }
-    return at;
+    const last = out[out.length - 1];
+    const partial = !!(last && asOf && weekKey(last.d) === weekKey(asOf) && Date.parse(last.d + "T00:00:00Z") / 864e5 - weekKey(last.d) !== 4);
+    return { bars: out.slice(-MAX_WEEKS), partial };
   }
 
   function spySeries(bars) {
-    const c = bars.map((b) => b.c);
-    return { d: bars.map((b) => b.d), c, s50: sma(c, 50), s200: sma(c, 200), pos: new Map(bars.map((b, k) => [b.d, k])) };
+    const c = bars.map((b) => b.c), wk = bars.map((b) => weekKey(b.d));
+    return { d: bars.map((b) => b.d), c, wk, s10: sma(c, 10), s40: sma(c, 40), pos: new Map(wk.map((k, i) => [k, i])) };
   }
 
   // Tot ce trebuie calculat o singură dată pe serie: prețuri, medii, randamentele lunare (pentru sezonalitate).
+  // `ind`: indicatorii pe bare săptămânale (media pe 40 de săptămâni și scorul tehnic).
   function seriesCtx(bars, ind) {
     const c = bars.map((b) => b.c), months = [];
     let prevEnd = -1;
     for (let k = 0; k < bars.length; k++) {
-      if (k + 1 < bars.length && bars[k + 1].d.slice(0, 7) === bars[k].d.slice(0, 7)) continue; // nu e ultima zi a lunii
+      if (k + 1 < bars.length && bars[k + 1].d.slice(0, 7) === bars[k].d.slice(0, 7)) continue; // nu e ultima săptămână a lunii
       if (prevEnd >= 0) months.push({ y: Number(bars[k].d.slice(0, 4)), m: Number(bars[k].d.slice(5, 7)), r: c[k] / c[prevEnd] - 1, end: k });
       prevEnd = k;
     }
-    return { c, v: bars.map((b) => b.v || 0), d: bars.map((b) => b.d), sma200: ind.sma40, tech: ind.score,
-      sma20: sma(c, 20), sma100: sma(c, 100), months };
+    return { c, v: bars.map((b) => b.v || 0), d: bars.map((b) => b.d), wk: bars.map((b) => weekKey(b.d)), sma40: ind.sma40,
+      tech: ind.score, sma4: sma(c, 4), sma20: sma(c, 20), months };
   }
 
   // Sezonalitatea (Heston și Sadka): media randamentelor acțiunii în aceeași lună calendaristică din anii trecuți,
@@ -1590,79 +1635,86 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     return same.length >= 3 && all.length >= 24 ? mean(same) - mean(all) : 0;
   }
 
-  // Semnalele din ziua i, calculate doar din trecut.
+  // Semnalele din săptămâna i (j: aceeași săptămână în seria S&P 500), calculate doar din trecut.
   function rawAt(sc, i, spy, j) {
-    const { c, v, d } = sc;
-    if (i < LOOK || j < LOOK || !fin(sc.sma200[i]) || !fin(sc.tech[i]) || !fin(spy.s200[j]) || !fin(sc.sma100[i])) return null;
+    const { c, v } = sc;
+    if (i < LOOK + 1 || j == null || j < LOOK || !fin(sc.sma40[i]) || !fin(sc.tech[i]) || !fin(spy.s40[j]) || !fin(sc.sma20[i])) return null;
     let hi = 0;
-    for (let k = i - 251; k <= i; k++) if (c[k] > hi) hi = c[k];
+    for (let k = i - 51; k <= i; k++) if (c[k] > hi) hi = c[k];
+    // Volatilitatea din randamentele săptămânale ale ultimelor 26 de săptămâni, anualizată.
     let s = 0, s2 = 0;
-    for (let k = i - 59; k <= i; k++) { const r = Math.log(c[k] / c[k - 1]); s += r; s2 += r * r; }
-    const vol = Math.sqrt(Math.max(0, (s2 - (s * s) / 60) / 59) * 252);
-    let v20 = 0, v250 = 0;
-    for (let k = i - 249; k <= i; k++) { const x = v[k] || 0; v250 += x; if (k > i - 20) v20 += x; }
-    // Beta față de S&P 500 pe ultimul an, din randamentele zilnice din aceleași zile (Frazzini și Pedersen).
+    for (let k = i - 25; k <= i; k++) { const r = Math.log(c[k] / c[k - 1]); s += r; s2 += r * r; }
+    const vol = Math.sqrt(Math.max(0, (s2 - (s * s) / 26) / 25) * 52);
+    let v4 = 0, v52 = 0;
+    for (let k = i - 51; k <= i; k++) { const x = v[k] || 0; v52 += x; if (k > i - 4) v4 += x; }
+    // Beta față de S&P 500 pe ultimul an, din randamentele săptămânale din aceleași săptămâni (Frazzini și Pedersen).
     let mx = 0, my = 0, mxx = 0, mxy = 0, m = 0;
     const pairs = [];
-    for (let k = i - 251; k <= i; k++) {
-      const a = spy.pos.get(d[k]), b = spy.pos.get(d[k - 1]);
-      if (a == null || b == null) continue;
+    for (let k = i - 51; k <= i; k++) {
+      const a = spy.pos.get(sc.wk[k]), b = spy.pos.get(sc.wk[k - 1]);
+      if (a == null || b == null || a !== b + 1) continue;
       const rs = Math.log(c[k] / c[k - 1]), rm = Math.log(spy.c[a] / spy.c[b]);
       mx += rm; my += rs; mxx += rm * rm; mxy += rm * rs; m++;
-      if (k > i - 60) pairs.push([rs, rm]);
+      if (k > i - 26) pairs.push([rs, rm]);
     }
     const varM = m ? mxx / m - (mx / m) ** 2 : 0;
-    const beta = m >= 200 && varM > 0 ? (mxy / m - (mx / m) * (my / m)) / varM : NaN;
-    // Volatilitatea proprie, fără partea explicată de piață (Ang, Hodrick, Xing și Zhang): ultimele 60 de zile.
+    const beta = m >= 40 && varM > 0 ? (mxy / m - (mx / m) * (my / m)) / varM : NaN;
+    // Volatilitatea proprie, fără partea explicată de piață (Ang, Hodrick, Xing și Zhang): ultimele 26 de săptămâni.
     let ivol = NaN;
-    if (pairs.length >= 40 && fin(beta)) {
+    if (pairs.length >= 20 && fin(beta)) {
       const res = pairs.map(([rs, rm]) => rs - beta * rm), rm_ = mean(res);
-      ivol = Math.sqrt((res.reduce((acc, e) => acc + (e - rm_) ** 2, 0) / (res.length - 1)) * 252);
+      ivol = Math.sqrt((res.reduce((acc, e) => acc + (e - rm_) ** 2, 0) / (res.length - 1)) * 52);
     }
-    // Efectul MAX (Bali, Cakici și Whitelaw): cea mai mare creștere de o zi din ultima lună; „loteriile” rămân în urmă.
-    let max21 = -Infinity;
-    for (let k = i - 20; k <= i; k++) max21 = Math.max(max21, c[k] / c[k - 1] - 1);
+    // Efectul MAX (Bali, Cakici și Whitelaw): cea mai mare creștere de o săptămână din ultima lună; „loteriile” rămân în urmă.
+    let max4 = -Infinity;
+    for (let k = i - 3; k <= i; k++) max4 = Math.max(max4, c[k] / c[k - 1] - 1);
     // Informația continuă (Da, Gurun și Warachka): momentum format din multe mișcări mici continuă mai bine.
     let pos = 0, neg = 0;
-    for (let k = i - 250; k <= i - 21; k++) { const r = c[k] - c[k - 1]; if (r > 0) pos++; else if (r < 0) neg++; }
-    const mom = c[i - 21] / c[i - 252] - 1, days = 230;
-    const idisc = Math.sign(mom) * (neg / days - pos / days);
+    for (let k = i - 51; k <= i - 4; k++) { const r = c[k] - c[k - 1]; if (r > 0) pos++; else if (r < 0) neg++; }
+    const mom = c[i - 4] / c[i - 52] - 1, weeks = 48;
+    const idisc = Math.sign(mom) * (neg / weeks - pos / weeks);
     const x = [
       mom,
-      c[i] / c[i - 21] - 1,
+      c[i] / c[i - 4] - 1,
       c[i] / hi - 1,
       vol,
-      c[i] / sc.sma200[i] - 1,
+      c[i] / sc.sma40[i] - 1,
       sc.tech[i] / 100,
-      v20 > 0 && v250 > 0 ? Math.log((v20 / 20) / (v250 / 250)) : 0,
-      spy.c[j] / spy.c[j - 21] - 1,
-      0.5 * Math.sign(spy.c[j] - spy.s200[j]) + 0.5 * Math.sign(spy.s50[j] - spy.s200[j]),
-      spy.c[j] / spy.c[j - 252] - 1,
+      v4 > 0 && v52 > 0 ? Math.log((v4 / 4) / (v52 / 52)) : 0,
+      spy.c[j] / spy.c[j - 4] - 1,
+      0.5 * Math.sign(spy.c[j] - spy.s40[j]) + 0.5 * Math.sign(spy.s10[j] - spy.s40[j]),
+      spy.c[j] / spy.c[j - 52] - 1,
       beta,
-      max21,
+      max4,
       ivol,
       idisc,
       seasonality(sc, i),
+      c[i] / sc.sma4[i] - 1,
       c[i] / sc.sma20[i] - 1,
-      c[i] / sc.sma100[i] - 1,
     ];
     return x.every(fin) ? x.map(r3) : null;
   }
 
-  // S&P 500 trebuie să aibă o zi de tranzacționare apropiată de cea a acțiunii.
-  const spyNear = (spy, j, iso) => j >= 0 && Math.abs(Date.parse(spy.d[j]) - Date.parse(iso)) <= 6 * 864e5;
+  // Săptămâna din seria S&P 500 pentru săptămâna acțiunii; pentru azi acceptăm și săptămâna anterioară
+  // (o sursă poate avea deja săptămâna în curs, cealaltă nu).
+  function spyIndexNow(spy, key) {
+    const j = spy.pos.get(key);
+    if (j != null) return j;
+    const last = spy.wk.length - 1;
+    return last >= 0 && spy.wk[last] < key && key - spy.wk[last] <= 7 ? last : null;
+  }
 
   // Semnalele de azi.
   function rawNow(bars, ind, spy, sc = seriesCtx(bars, ind)) {
-    const n = bars.length, j = idxOnOrBefore(spy.d, bars[n - 1].d);
-    if (!spyNear(spy, j, bars[n - 1].d)) return null;
-    return rawAt(sc, n - 1, spy, j);
+    const n = bars.length;
+    return rawAt(sc, n - 1, spy, spyIndexNow(spy, sc.wk[n - 1]));
   }
 
-  // Trade-ul cu trei bariere (López de Prado): intrare la închiderea de a doua zi, țintă la +1 abatere tipică pentru
-  // 4 săptămâni, stop la −1, ieșire după 20 de zile. 1 = ținta atinsă prima (sau câștig la final), 0 = stopul primul.
-  const barrierOf = (raw) => raw[3] * Math.sqrt(HZ / 252);
-  // Întoarce rezultatul și în câte zile s-a închis trade-ul (ținta, stopul sau finalul celor 20 de zile).
+  // Trade-ul cu trei bariere (López de Prado): intrare la închiderea săptămânii semnalului, țintă la +1 abatere
+  // tipică pentru 4 săptămâni, stop la −1, ieșire după 4 săptămâni; barierele se verifică la fiecare închidere
+  // săptămânală. 1 = ținta atinsă prima (sau câștig la final), 0 = stopul primul.
+  const barrierOf = (raw) => raw[3] * Math.sqrt(HZ / 52);
+  // Întoarce rezultatul și în câte săptămâni s-a închis trade-ul (ținta, stopul sau finalul celor 4 săptămâni).
   function tradeLabel(c, e0, e1, width) {
     for (let k = e0 + 1; k <= e1; k++) {
       const r = Math.log(c[k] / c[e0]);
@@ -1672,37 +1724,37 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     return [c[e1] > c[e0] ? 1 : 0, e1 - e0];
   }
 
-  // Observațiile din trecut (cele mai recente primele) și semnalele de azi.
-  // `suspect`: zilele cu salturi care arată ca un split neajustat; ferestrele care le conțin nu intră în model.
-  function trainingData(bars, ind, spy, suspect = []) {
+  // Observațiile din trecut (cele mai recente primele) și semnalele de azi, din bare săptămânale.
+  // `suspect`: datele salturilor care arată ca un split neajustat; ferestrele care le conțin nu intră în model.
+  // `partial`: ultima bară e săptămâna în curs (folosită doar pentru semnalele de azi).
+  function trainingData(bars, ind, spy, suspect = [], partial = false) {
     const sc = seriesCtx(bars, ind), c = sc.c, n = c.length;
-    const near = (j, iso) => spyNear(spy, j, iso);
-    const jAt = (iso) => idxOnOrBefore(spy.d, iso);
+    const lastFull = partial ? n - 2 : n - 1;
+    const at = new Map(sc.wk.map((k, i) => [k, i]));
+    const bad = suspect.map((d) => at.get(weekKey(d))).filter((k) => k != null);
     const now = rawNow(bars, ind, spy, sc);
     const d = [], x = [], r = [], mr = [];
     let up = "", bt = "", tb = "", tt = "";
     const hz = Object.fromEntries(HOLD_H.filter((h) => h !== HZ).map((h) => [h, ""]));
-    // Semnalul se calculează la închiderea zilei i; intrarea realistă e la închiderea următoare (i + 1),
-    // ieșirea după încă HZ zile. Așa nu câștigăm pe hârtie o zi pe care n-am fi putut-o tranzacționa.
-    for (let i = n - 2 - HZ; i >= LOOK; i -= HZ) {
-      const e0 = i + 1, e1 = i + 1 + HZ;
-      const j = jAt(bars[i].d), j0 = jAt(bars[e0].d), j1 = jAt(bars[e1].d);
-      if (!near(j, bars[i].d) || !near(j0, bars[e0].d) || !near(j1, bars[e1].d) || j1 <= j0) continue;
-      if (suspect.some((k) => k > i - LOOK && k <= e1)) continue;
+    for (let i = lastFull - HZ; i >= LOOK + 1; i -= STEP) {
+      const e1 = i + HZ;
+      const j = spy.pos.get(sc.wk[i]), j1 = spy.pos.get(sc.wk[e1]);
+      if (j == null || j1 == null || j1 <= j) continue;
+      if (bad.some((k) => k > i - LOOK - 1 && k <= e1)) continue;
       const xi = rawAt(sc, i, spy, j);
       if (!xi) continue;
-      const ret = c[e1] / c[e0] - 1, mret = spy.c[j1] / spy.c[j0] - 1;
+      const ret = c[e1] / c[i] - 1, mret = spy.c[j1] / spy.c[j] - 1;
       d.push(bars[i].d);
       x.push(xi);
       r.push(Math.round(ret * 1e4) / 1e4);
       mr.push(Math.round(mret * 1e4) / 1e4);
       up += ret > 0 ? "1" : "0";
       bt += ret > mret ? "1" : "0";
-      const [win, days] = tradeLabel(c, e0, e1, barrierOf(xi));
+      const [win, wks] = tradeLabel(c, i, e1, barrierOf(xi));
       tb += String(win);
-      tt += days.toString(36);
-      // Aceeași zi de intrare, alte durate de ținere; „.” când rezultatul nu e încă cunoscut.
-      for (const h of Object.keys(hz)) hz[h] += e0 + Number(h) < n ? (c[e0 + Number(h)] > c[e0] ? "1" : "0") : ".";
+      tt += wks.toString(36);
+      // Aceeași săptămână de intrare, alte durate de ținere; „.” când rezultatul nu e încă cunoscut.
+      for (const h of Object.keys(hz)) hz[h] += i + Number(h) <= lastFull ? (c[i + Number(h)] > c[i] ? "1" : "0") : ".";
     }
     return { now, d, x, up, bt, tb, tt, r, mr, ...Object.fromEntries(Object.entries(hz).map(([h, v]) => [`h${h}`, v])) };
   }
@@ -1711,20 +1763,20 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     ["mom", "momentum pe 12 luni (fără ultima lună)", (r) => Math.log1p(clip(r[0], -0.9, 4))],
     ["rev", "randamentul ultimei luni", (r) => clip(r[1], -0.4, 0.4)],
     ["hi52", "apropierea de maximul pe 52 de săptămâni", (r) => clip(r[2], -0.8, 0)],
-    ["vol", "volatilitatea (60 de zile)", (r) => Math.log(clip(r[3], 0.05, 2))],
-    ["trend", "prețul față de media pe 200 de zile", (r) => clip(r[4], -0.6, 1)],
-    ["tech", "scorul tehnic", (r) => clip(r[5], -1, 1)],
+    ["vol", "volatilitatea (26 de săptămâni)", (r) => Math.log(clip(r[3], 0.05, 2))],
+    ["trend", "prețul față de media pe 40 de săptămâni", (r) => clip(r[4], -0.6, 1)],
+    ["tech", "scorul tehnic săptămânal", (r) => clip(r[5], -1, 1)],
     ["vtr", "volum neobișnuit (ultima lună față de ultimul an)", (r) => clip(r[6], -1.5, 1.5)],
     ["mret", "S&P 500 în ultima lună", (r) => clip(r[7], -0.3, 0.3)],
     ["mreg", "trendul S&P 500", (r) => r[8]],
     ["momBear", "momentum după un an slab al pieței", (r) => (r[9] < 0 ? Math.log1p(clip(r[0], -0.9, 4)) : 0)],
     ["beta", "beta față de S&P 500", (r) => clip(r[10], -0.5, 3)],
-    ["max", "cea mai mare creștere de o zi din ultima lună (efectul „loterie”)", (r) => clip(r[11], 0, 0.3)],
+    ["max", "cea mai mare creștere de o săptămână din ultima lună (efectul „loterie”)", (r) => clip(r[11], 0, 0.4)],
     ["ivol", "volatilitatea proprie, fără partea pieței", (r) => Math.log(clip(r[12], 0.03, 2))],
     ["fip", "momentum format din mișcări mici și continue", (r) => Math.log1p(clip(r[0], -0.9, 4)) * clip(-r[13], -0.5, 0.5)],
     ["seas", "sezonalitate: aceeași lună în anii trecuți", (r) => clip(r[14], -0.15, 0.15)],
-    ["ma20", "prețul față de media pe 20 de zile", (r) => clip(r[15], -0.3, 0.3)],
-    ["ma100", "prețul față de media pe 100 de zile", (r) => clip(r[16], -0.5, 0.8)],
+    ["ma20", "prețul față de media pe 4 săptămâni", (r) => clip(r[15], -0.3, 0.3)],
+    ["ma100", "prețul față de media pe 20 de săptămâni", (r) => clip(r[16], -0.5, 0.8)],
   ];
   const design = (r) => FEAT.map((f) => f[2](r));
 
@@ -1746,31 +1798,33 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
   }
 
   // Regresie logistică cu penalizare L2 (metoda lui Newton). Interceptul nu e penalizat.
-  function fitLogit(X, y, lambda) {
+  // `init`: greutățile de pornire (modelul din anul anterior), ca să ajungă mai repede la soluție.
+  function fitLogit(X, y, lambda, init) {
     const n = X.length, p = X[0].length + 1;
-    const w = new Array(p).fill(0);
-    w[0] = logit(mean(y));
+    const w = Array.isArray(init) && init.length === p ? init.slice() : new Array(p).fill(0);
+    if (!Array.isArray(init) || init.length !== p) w[0] = logit(mean(y));
+    // Matricea Hessiană într-un singur tablou (rapid), copiată în formă de tabel doar pentru rezolvare.
+    const xr1 = new Float64Array(p), g = new Float64Array(p), H = new Float64Array(p * p);
     let Hm = null;
+    xr1[0] = 1;
     for (let it = 0; it < 30; it++) {
-      const g = new Array(p).fill(0);
-      Hm = Array.from({ length: p }, () => new Array(p).fill(0));
+      g.fill(0);
+      H.fill(0);
       for (let r = 0; r < n; r++) {
         const xr = X[r];
         let z = w[0];
-        for (let k = 1; k < p; k++) z += w[k] * xr[k - 1];
+        for (let k = 1; k < p; k++) { const v = xr[k - 1]; xr1[k] = v; z += w[k] * v; }
         const mu = sigm(z), s = mu * (1 - mu), e = y[r] - mu;
-        g[0] += e;
-        Hm[0][0] += s;
-        for (let a = 1; a < p; a++) {
-          const xa = xr[a - 1];
+        for (let a = 0; a < p; a++) {
+          const xa = xr1[a], sa = s * xa, row = a * p;
           g[a] += e * xa;
-          Hm[a][0] += s * xa;
-          for (let b = 1; b <= a; b++) Hm[a][b] += s * xa * xr[b - 1];
+          for (let b = 0; b <= a; b++) H[row + b] += sa * xr1[b];
         }
       }
-      for (let a = 0; a < p; a++) for (let b = a + 1; b < p; b++) Hm[a][b] = Hm[b][a];
-      for (let k = 1; k < p; k++) { g[k] -= lambda * w[k]; Hm[k][k] += lambda; }
-      const step = solve(Hm, g);
+      Hm = Array.from({ length: p }, (_, a) => Array.from({ length: p }, (_, b) => (b <= a ? H[a * p + b] : H[b * p + a])));
+      const gr = Array.from(g);
+      for (let k = 1; k < p; k++) { gr[k] -= lambda * w[k]; Hm[k][k] += lambda; }
+      const step = solve(Hm, gr);
       if (!step) break;
       let mx = 0;
       for (let k = 0; k < p; k++) { w[k] += step[k]; mx = Math.max(mx, Math.abs(step[k])); }
@@ -1779,9 +1833,28 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     return { w, H: Hm };
   }
 
+  // Același model cu un singur semnal (coloana j), fără copii ale datelor: rapid pentru combinația de prognoze.
+  function fitUni(X, j, y, lambda, init) {
+    let a = init ? init[0] : logit(mean(y)), b = init ? init[1] : 0;
+    for (let it = 0; it < 30; it++) {
+      let g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0;
+      for (let r = 0; r < X.length; r++) {
+        const x = X[r][j], mu = sigm(a + b * x), s = mu * (1 - mu), e = y[r] - mu;
+        g0 += e; g1 += e * x; h00 += s; h01 += s * x; h11 += s * x * x;
+      }
+      g1 -= lambda * b; h11 += lambda;
+      const det = h00 * h11 - h01 * h01;
+      if (!(Math.abs(det) > 1e-12)) break;
+      const da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det;
+      a += da; b += db;
+      if (Math.max(Math.abs(da), Math.abs(db)) < 1e-7) break;
+    }
+    return [a, b];
+  }
+
   const RIDGE = 0.1; // penalizare pe observație: efectele reale sunt mici, zgomotul e mare
   const COMBINE = 0.5; // ponderea mediei modelelor simple în prognoza finală
-  function trainModel(rows) {
+  function trainModel(rows, prev) {
     const k = FEAT.length, n = rows.length;
     const mu = new Array(k).fill(0), sd = new Array(k).fill(0);
     for (const r of rows) for (let j = 0; j < k; j++) mu[j] += r.f[j];
@@ -1790,11 +1863,11 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     for (let j = 0; j < k; j++) sd[j] = Math.sqrt(sd[j] / Math.max(1, n - 1)) || 1;
     const X = rows.map((r) => r.f.map((v, j) => (v - mu[j]) / sd[j]));
     const y = rows.map((r) => r.y);
-    const { w } = fitLogit(X, y, RIDGE * n);
+    const { w } = fitLogit(X, y, RIDGE * n, prev && prev.w);
     // Combinația de prognoze (Rapach, Strauss și Zhou): media modelelor cu câte un singur semnal e mai stabilă decât
     // un singur model cu toate semnalele. Folosim jumătate-jumătate: modelul complet și media celor simple.
     const uni = [];
-    for (let j = 0; j < k; j++) uni.push(fitLogit(X.map((r) => [r[j]]), y, RIDGE * n).w);
+    for (let j = 0; j < k; j++) uni.push(fitUni(X, j, y, RIDGE * n, prev && prev.uni[j]));
     const predict = (f) => {
       let zf = w[0], pc = 0;
       for (let j = 0; j < k; j++) {
@@ -1804,20 +1877,29 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       }
       return (1 - COMBINE) * sigm(zf) + (COMBINE * pc) / k;
     };
-    return { w, mu, sd, base: mean(y), n, predict };
+    return { w, uni, mu, sd, base: mean(y), n, predict };
   }
 
-  // Pentru fiecare an: învață doar din anii dinainte (fără ultima lună, ale cărei rezultate cad în anul testat).
-  // Data de la care rezultatele observațiilor ar cădea deja în anul testat (orizontul + o marjă, în zile calendaristice).
-  const purgeCut = (Y, hz) => new Date(Date.UTC(Y, 0, 1) - (Math.ceil(hz * 1.5) + 6) * 864e5).toISOString().slice(0, 10);
+  // Pentru fiecare an: învață doar din anii dinainte (fără ultimele săptămâni, ale căror rezultate cad în anul testat).
+  // Data de la care rezultatele observațiilor ar cădea deja în anul testat (orizontul în săptămâni + o marjă).
+  const purgeCut = (Y, hz) => new Date(Date.UTC(Y, 0, 1) - (hz * 7 + 10) * 864e5).toISOString().slice(0, 10);
   function walkForward(rows, hz = HZ) {
     const years = [...new Set(rows.map((r) => Number(r.d.slice(0, 4))))].sort((a, b) => a - b);
     const oos = [], perYear = [];
+    // Cu mulți ani de test, modelul se reînvață o dată la 2 ani (se schimbă puțin de la un an la altul), ca să fie rapid.
+    const every = years.length - 3 > 10 ? 2 : 1;
+    let prev = null, m = null, fitYear = -Infinity;
     for (const Y of years.slice(3)) {
-      const cut = purgeCut(Y, hz), tag = String(Y);
-      const train = rows.filter((r) => r.d < cut), test = rows.filter((r) => r.d.startsWith(tag));
-      if (train.length < 400 || test.length < 20) continue;
-      const m = trainModel(train);
+      const tag = String(Y);
+      if (!m || Y - fitYear >= every) {
+        const cut = purgeCut(Y, hz), train = rows.filter((r) => r.d < cut);
+        if (train.length < 400) continue;
+        m = trainModel(train, prev);
+        prev = m;
+        fitYear = Y;
+      }
+      const test = rows.filter((r) => r.d.startsWith(tag));
+      if (test.length < 20) continue;
       let bs = 0, bb = 0, up = 0;
       const yearPreds = [];
       for (const r of test) {
@@ -1830,7 +1912,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       }
       perYear.push({ year: Y, n: test.length, skill: bb > 0 ? 1 - bs / bb : 0, up: up / test.length, auc: aucOf(yearPreds) });
     }
-    return { oos, perYear };
+    return { oos, perYear, last: prev };
   }
 
   function aucOf(list) {
@@ -1871,22 +1953,68 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     return 1 + (N / G - 1) * rho;
   }
 
-  // Recalibrare pe rezultatele din anii nevăzuți. Dacă panta nu e sigur pozitivă, o tragem spre 0 (adică spre medie).
-  function platt(oos, deff) {
-    const z = oos.map((o) => logit(o.p)), zm = mean(z);
-    const { w, H: Hm } = fitLogit(z.map((v) => [v - zm]), oos.map((o) => o.y), 1e-6);
-    const det = Hm[0][0] * Hm[1][1] - Hm[0][1] * Hm[1][0];
-    const cov = [[(Hm[1][1] / det) * deff, (-Hm[0][1] / det) * deff], [(-Hm[1][0] / det) * deff, (Hm[0][0] / det) * deff]];
-    const b = w[1], vb = cov[1][1];
-    const keep = b > 0 ? Math.max(0, 1 - vb / (b * b)) : 0;
-    return { a: w[0], b: b * keep, rawB: b, seB: Math.sqrt(vb), cov, zm };
+  // Recalibrare pe rezultatele din anii nevăzuți. Nivelul general („cât de des se întâmplă de obicei”) rămâne media
+  // pe termen lung a modelului: ea depinde mult de piață și sare de la un an la altul, deci câțiva ani de test l-ar
+  // estima mai prost. Din anii de test învățăm doar cât să credem abaterile unei acțiuni de la acest nivel (panta):
+  // dacă nu e sigur pozitivă, o tragem spre 0, adică spre medie. Incertitudinea vine dintr-o estimare robustă pe
+  // perioade („sandwich”, pe blocuri de luni): acțiunile din aceeași perioadă se mișcă împreună, ceea ce face nesigur
+  // nivelul, dar mult mai puțin diferențele dintre acțiuni. `hz`: orizontul în săptămâni; blocurile sunt destul de
+  // lungi cât ferestrele să nu treacă dintr-un bloc în altul.
+  function platt(oos, hz = HZ) {
+    const off = oos.map((o) => logit(o.b)), raw = oos.map((o, k) => logit(o.p) - off[k]), y = oos.map((o) => o.y);
+    // Abaterile, centrate: panta nu poate „înghiți” o diferență de nivel din anii de test.
+    const xm = mean(raw), x = raw.map((v) => v - xm);
+    let b = 1, h = 0;
+    for (let it = 0; it < 50; it++) {
+      let g = 0;
+      h = 0;
+      for (let k = 0; k < y.length; k++) {
+        const mu = sigm(off[k] + b * x[k]);
+        g += (y[k] - mu) * x[k];
+        h += mu * (1 - mu) * x[k] * x[k];
+      }
+      if (!(h > 1e-12)) { b = 0; break; }
+      const step = g / h;
+      b += step;
+      if (Math.abs(step) < 1e-8) break;
+    }
+    const months = Math.ceil(hz / 4) + 1, groups = new Map();
+    let sw = 0;
+    for (let k = 0; k < y.length; k++) {
+      const d = oos[k].d, key = Math.floor((Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1) / months);
+      const mu = sigm(off[k] + b * x[k]), e = y[k] - mu, s = mu * (1 - mu);
+      sw += s;
+      const gr = groups.get(key) || [0, 0, 0];
+      gr[0] += e * x[k]; gr[1] += e; gr[2] += s * x[k] * x[k];
+      groups.set(key, gr);
+    }
+    const G = groups.size, adj = G > 1 ? G / (G - 1) : 1;
+    let mb = 0, ml = 0, lw = 0, lw2 = 0;
+    for (const [sb, sl, l] of groups.values()) { mb += sb * sb; ml += sl * sl; lw += l; lw2 += l * l; }
+    // Câte perioade contează de fapt pentru pantă (Kish): dacă un an cu predicții extreme cântărește cât restul,
+    // perioadele „efective” sunt mult mai puține decât cele numărate.
+    const Geff = lw2 > 0 ? (lw * lw) / lw2 : 0;
+    const vb = h > 1e-12 ? (mb * adj) / (h * h) : Infinity, vL = sw > 0 ? (ml * adj) / (sw * sw) : Infinity;
+    // Cu prea puține perioade efective, nici varianța nu e de încredere: procentele rămân la medie.
+    const keep = Geff >= MIN_PERIODS && b > 0 && fin(vb) ? Math.max(0, 1 - vb / (b * b)) : 0;
+    return { b: b * keep, rawB: b, seB: Math.sqrt(vb), vb, vL, cLb: 0, xm, G, Geff };
   }
 
-  function calibrate(cal, p) {
-    const zc = logit(p) - cal.zm, eta = cal.a + cal.b * zc;
-    const sd = Math.sqrt(Math.max(0, cal.cov[0][0] + 2 * zc * cal.cov[0][1] + zc * zc * cal.cov[1][1]));
+  // Procentul recalibrat și intervalul de 90% (nesiguranța nivelului plus cea a pantei), față de media `base`.
+  function calibrate(cal, p, base) {
+    const off = logit(base), x = logit(p) - off - cal.xm, eta = off + cal.b * x;
+    const sd = Math.sqrt(Math.max(0, cal.vL + 2 * x * cal.cLb + x * x * cal.vb));
     return { p: sigm(eta), lo: sigm(eta - Z90 * sd), hi: sigm(eta + Z90 * sd) };
   }
+
+  // Pragul pentru „modelul a ajutat”: unilateral 99% din distribuția t cu `df` grade de libertate (aproximare
+  // Cornish–Fisher). Bani reali depind de el, deci cerem mai mult decât pragul obișnuit de 95% (Harvey, Liu și Zhu):
+  // pe date fără semnal, cel mult ~1% din modele trec. Cu puține perioade, estimarea e ea însăși nesigură: și mai mult.
+  const tCrit = (df) => {
+    const z = 2.326;
+    return df > 0 ? z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df * df) : Infinity;
+  };
+  const MIN_PERIODS = 20;
 
   function groupTable(oos, deff, groups = 5) {
     const s = oos.slice().sort((a, b) => a.p - b.p), out = [];
@@ -1945,20 +2073,57 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     for (const o of oos) { const k = o.d.slice(0, 7), v = monthUp.get(k) || [0, 0]; v[0] += o.y; v[1]++; monthUp.set(k, v); }
     const sameMonth = (o) => { const v = monthUp.get(o.d.slice(0, 7)); return v[0] / v[1]; };
     const out = { buy: 0, buyHit: 0, buyBase: 0, sell: 0, sellHit: 0, sellBase: 0, hold: 0, total: 0, up: 0 };
+    const seq = [];
     for (const Y of years.slice(1)) {
       const cut = purgeCut(Number(Y), hz);
       const past = oos.filter((o) => o.d < cut), now = oos.filter((o) => o.d.slice(0, 4) === Y);
       if (past.length < 200) continue;
-      const cal = platt(past, designEffect(past) * ov), base = mean(past.map((o) => o.y)), helps = calHelps(cal);
+      const cal = platt(past, hz), helps = calHelps(cal);
       for (const o of now) {
-        const c = calibrate(cal, o.p);
+        const c = calibrate(cal, o.p, o.b);
+        seq.push({ p: c.p, raw: o.p, b: o.b, y: o.y, d: o.d });
         out.total++; out.up += o.y;
-        if (helps && c.lo > base) { out.buy++; out.buyHit += o.y; out.buyBase += sameMonth(o); }
-        else if (helps && c.hi < base) { out.sell++; out.sellHit += 1 - o.y; out.sellBase += 1 - sameMonth(o); }
+        if (helps && c.lo > o.b) { out.buy++; out.buyHit += o.y; out.buyBase += sameMonth(o); }
+        else if (helps && c.hi < o.b) { out.sell++; out.sellHit += 1 - o.y; out.sellBase += 1 - sameMonth(o); }
         else out.hold++;
       }
     }
+    out.exact = exactness(seq, ov);
     return out;
+  }
+
+  // Cât de exacte sunt șansele afișate, măsurat cinstit: fiecare an e recalibrat doar cu anii dinainte, apoi comparăm
+  // ce am spus cu ce s-a întâmplat. Eroarea de calibrare = diferența medie, în puncte procentuale, dintre procentul
+  // spus și cel real, pe 10 grupe (de la cele mai mici la cele mai mari procente). Comparăm și cu „ca de obicei”.
+  // Cu un număr limitat de cazuri, chiar și procente perfecte ar arăta o eroare din întâmplare („pragul de zgomot”):
+  // o calculăm din numărul de cazuri pe grupă și din cât de mult se mișcă acțiunile împreună în aceeași lună.
+  function exactness(seq, ov = 1) {
+    if (seq.length < 200) return null;
+    const deff = designEffect(seq) * ov;
+    const ece = (key) => {
+      const s = seq.slice().sort((a, b) => a[key] - b[key]);
+      let e = 0, floor = 0;
+      for (let g = 0; g < 10; g++) {
+        const part = s.slice(Math.floor((g * s.length) / 10), Math.floor(((g + 1) * s.length) / 10));
+        if (!part.length) continue;
+        const pm = mean(part.map((o) => o[key])), w = part.length / s.length;
+        e += w * Math.abs(pm - mean(part.map((o) => o.y)));
+        floor += w * Math.sqrt((pm * (1 - pm) * deff) / part.length) * Math.sqrt(2 / Math.PI);
+      }
+      return { e, floor };
+    };
+    const ll = (p, y) => -(y ? Math.log(clip(p, 1e-4, 1)) : Math.log(clip(1 - p, 1e-4, 1)));
+    const llM = mean(seq.map((o) => ll(o.p, o.y))), llB = mean(seq.map((o) => ll(o.b, o.y))), llR = mean(seq.map((o) => ll(o.raw, o.y)));
+    const brM = mean(seq.map((o) => (o.p - o.y) ** 2)), brB = mean(seq.map((o) => (o.b - o.y) ** 2));
+    // Ce am spus și ce s-a întâmplat, pe cinci grupe după procentul afișat.
+    const s = seq.slice().sort((a, b) => a.p - b.p), table = [];
+    for (let g = 0; g < 5; g++) {
+      const part = s.slice(Math.floor((g * s.length) / 5), Math.floor(((g + 1) * s.length) / 5));
+      if (part.length) table.push({ said: mean(part.map((o) => o.p)), happened: mean(part.map((o) => o.y)), n: part.length });
+    }
+    const cal = ece("p"), raw = ece("raw");
+    return { n: seq.length, ece: cal.e, floor: cal.floor, eceRaw: raw.e, llSkill: llB > 0 ? 1 - llM / llB : 0,
+      llSkillRaw: llB > 0 ? 1 - llR / llB : 0, brierSkill: brB > 0 ? 1 - brM / brB : 0, table };
   }
 
   // docs: datele de antrenare ale fiecărei acțiuni; target: "up" (crește) sau "beat" (bate S&P 500).
@@ -1983,17 +2148,19 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     const hz = Number(String(target).replace(/^h/, "")) || HZ;
     const wf = walkForward(rows, hz);
     if (wf.oos.length < 300 || wf.perYear.length < 3) return info;
-    // Ferestrele de 40 sau 60 de zile se suprapun între observațiile aceleiași acțiuni (luate din 20 în 20 de zile).
-    const ov = Math.max(1, hz / HZ);
+    // Ferestrele se suprapun între observațiile aceleiași acțiuni (luate din 2 în 2 săptămâni): fiecare valorează mai puțin.
+    const ov = Math.max(1, hz / STEP);
     const deff = designEffect(wf.oos) * ov;
-    const cal = platt(wf.oos, deff);
+    const cal = platt(wf.oos, hz);
     const brier = mean(wf.oos.map((o) => (o.p - o.y) ** 2)), brierBase = mean(wf.oos.map((o) => (o.b - o.y) ** 2));
-    const final = trainModel(rows);
+    const final = trainModel(rows, wf.last);
     const groupsTbl = groupTable(wf.oos, deff);
+    const decisions = decisionBacktest(wf.oos, ov, hz);
     return {
       ...info,
       ready: true,
-      decisions: decisionBacktest(wf.oos, ov, hz),
+      decisions,
+      exact: decisions.exact,
       pnl: hz === HZ ? strategyBacktest(wf.oos) : null,
       final, cal, deff,
       n: wf.oos.length,
@@ -2010,15 +2177,15 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
   }
 
   // A ajutat modelul în anii nevăzuți? Da, dacă ordinea dată de el a contat sigur statistic.
-  const calHelps = (cal) => !!(cal && cal.b > 0 && cal.rawB > Z90 * cal.seB);
+  const calHelps = (cal) => !!(cal && cal.b > 0 && cal.Geff >= MIN_PERIODS && cal.rawB > tCrit(cal.Geff - 1) * cal.seB);
   const modelHelps = (m) => !!(m && m.ready && calHelps(m.cal));
 
   // „Sigur statistic” doar dacă (1) modelul a ajutat sigur în anii de test și (2) tot intervalul e de aceeași parte a mediei.
   function modelPredict(m, raw) {
     if (!m || !m.ready || !Array.isArray(raw) || raw.length !== RAW_N || !raw.every(fin)) return null;
-    const c = calibrate(m.cal, m.final.predict(design(raw)));
-    const sure = !modelHelps(m) ? null : c.lo > m.overall ? "up" : c.hi < m.overall ? "down" : null;
-    return { ...c, base: m.overall, edge: c.p - m.overall, sure };
+    const base = m.final.base, c = calibrate(m.cal, m.final.predict(design(raw)), base);
+    const sure = !modelHelps(m) ? null : c.lo > base ? "up" : c.hi < base ? "down" : null;
+    return { ...c, base, edge: c.p - base, sure };
   }
   /* model-core:end */
   const lcFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -2031,9 +2198,10 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
   // Ținta și stopul unui trade: ±1 abatere tipică pe 4 săptămâni, de la prețul de azi.
   const tradeLevels = (raw, price) => { const w = barrierOf(raw); return { w, tp: price * Math.exp(w), sl: price * Math.exp(-w) }; };
   const trainDocs = new Map();
-  const models = { up: null, beat: null, trade: null, h5: null, h10: null, h40: null, h60: null };
-  let exitStats = null; // în câte zile se închide de obicei trade-ul cu țintă și stop
-  const HOLD_LABEL = { 5: "o săptămână", 10: "două săptămâni", 20: "o lună", 40: "două luni", 60: "trei luni" };
+  const models = { up: null, beat: null, trade: null, h1: null, h2: null, h8: null, h12: null };
+  let exitStats = null; // după câte săptămâni se închide de obicei trade-ul cu țintă și stop
+  const HOLD_LABEL = { 1: "o săptămână", 2: "două săptămâni", 4: "o lună", 8: "două luni", 12: "trei luni" };
+  const wkText = (h) => (h === 1 ? "o săptămână" : `${h} săptămâni`);
   const holdModel = (h) => (h === HZ ? models.up : models[`h${h}`]);
   // Cât să ții: la fiecare orizont, cât de departe e probabilitatea de medie în direcția deciziei, raportat la timp
   // (un avantaj pe 3 luni valorează mai puțin pe unitate de timp decât același avantaj pe o lună).
@@ -2051,7 +2219,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     const withEdge = rows.filter((r) => r.edge >= 0.005);
     const noEdge = !withEdge.length;
     const best = noEdge ? rows.find((r) => r.h === HZ) || rows[0] : withEdge.reduce((a, b) => (b.score > a.score ? b : a));
-    const w = x[3] * Math.sqrt(best.h / 252);
+    const w = x[3] * Math.sqrt(best.h / 52);
     const [tp, sl] = dir === "BUY" ? [price * Math.exp(w), price * Math.exp(-w)] : [price * Math.exp(-w), price * Math.exp(w)];
     return { rows, best, tp, sl, w, noEdge };
   }
@@ -2067,9 +2235,24 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
   const SAME_COMPANY = { GOOG: "GOOGL", "BRK.A": "BRK.B", FOX: "FOXA", NWS: "NWSA", UA: "UAA", "LEN.B": "LEN", "HEI.A": "HEI" };
   const duplicateClass = (t) => !!SAME_COMPANY[t] && trainDocs.has(SAME_COMPANY[t]);
   const modelStocks = () => [...trainDocs.values()].filter((d) => d && d.tv === TV && !etf(d.ticker) && !duplicateClass(d.ticker)).length;
+  // Modelul lucrează pe bare săptămânale, din orice sursă: zilnicele Twelve Data se adună pe săptămâni.
+  function weeklyFor(bars, freq) {
+    const w = toWeekly(bars, freq, nyNow().date);
+    return { ...w, ind: indicators(w.bars, FREQ.W) };
+  }
+  // Semnalele de azi ale unei acțiuni, pentru model (null fără reperul S&P 500 sau pentru ETF-uri).
+  function modelX(t, bars, f) {
+    if (!spyData || etf(t)) return null;
+    const w = weeklyFor(bars, f.key);
+    return rawNow(w.bars, w.ind, spyData);
+  }
+  function spyFrom(bars, freq, day) {
+    const w = toWeekly(bars, freq, nyNow().date);
+    return w.bars.length > LOOK + 30 ? { day, ...spySeries(w.bars) } : null;
+  }
   {
     const hit = store.get(K.bars("SPY"));
-    if (hit && hit.freq === "D" && Array.isArray(hit.bars) && hit.bars.length > LOOK + 30) spyData = { day: hit.day, ...spySeries(hit.bars) };
+    if (hit && Array.isArray(hit.bars) && hit.bars.length) spyData = spyFrom(hit.bars, hit.freq, hit.day);
   }
 
   function scheduleModel() {
@@ -2260,7 +2443,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     const rule = decide(scores.composite);
     const honest = honestOdds(odds, ind.score[i], entry.ticker);
     const quality = checkBars(entry.weeks, f, entry.overview);
-    const x = f.key === "D" && spyData && !etf(entry.ticker) ? rawNow(entry.weeks, ind, spyData) : null;
+    const x = modelX(entry.ticker, entry.weeks, f);
     const model = modelFor(x);
     const est = bestEstimate(model, honest);
     const move = x ? barrierOf(x) : moveOf(entry.weeks, f);
@@ -2275,7 +2458,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
   function refreshDetailModel() {
     const { entry, a } = state;
     if (!entry || !a) return;
-    if (!a.x && a.f.key === "D" && spyData && !etf(entry.ticker)) a.x = rawNow(entry.weeks, a.ind, spyData);
+    if (!a.x) a.x = modelX(entry.ticker, entry.weeks, a.f);
     a.model = modelFor(a.x);
     a.est = bestEstimate(a.model, a.honest);
     a.decision = baseDecision(a.est, a.rule, a.scores.composite, a.quality.grade, a.events.next ? a.events.next.days : null, a.model.trade, a.model.beat,
@@ -2314,7 +2497,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       const spy = await getBars(mcp, "SPY");
       // Reperul trebuie să treacă aceleași verificări: o serie S&P 500 greșită ar strica toate etichetele „bate S&P 500”.
       const spyQ = checkBars(spy.bars, FREQ[spy.freq]);
-      if (spy.freq === "D" && spy.bars.length > LOOK + 30 && spyQ.grade !== "slabă" && !spyQ.stale) spyData = { day: today(), ...spySeries(spy.bars) };
+      if (spyQ.grade !== "slabă" && !spyQ.stale) spyData = spyFrom(spy.bars, spy.freq, today()) || spyData;
       const m = marketFromBars(spy.bars, FREQ[spy.freq]);
       if (m && (!marketDoc || marketDoc.day !== today())) {
         marketDoc = { ...m, day: today() };
@@ -2397,8 +2580,9 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     const q = checkBars(weeks, f);
     rec.q = { s: q.score, g: q.grade, stale: q.stale, adv: r1(q.adv / 1e6), bad: q.checks.filter((c) => !c.ok).map((c) => c.label) };
     let train = null;
-    if (f.key === "D" && spyData && !etf(t) && q.grade !== "slabă") {
-      const td = trainingData(weeks, ind, spyData, q.suspect);
+    if (spyData && !etf(t) && q.grade !== "slabă") {
+      const w = weeklyFor(weeks, f.key);
+      const td = trainingData(w.bars, w.ind, spyData, q.suspect.map((k) => weeks[k].d), w.partial);
       if (td.now) { rec.x = td.now; rec.tv = TV; }
       if (td.d.length >= 24) {
         train = { ticker: t, tv: TV, last: weeks[i].d, d: td.d, x: td.x, up: td.up, bt: td.bt, tb: td.tb, tt: td.tt, r: td.r, mr: td.mr };
@@ -2669,7 +2853,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     const list = [...dir.values()].sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999));
     const fresh = (t) => { const s = scans.get(t); return s && daysAgo(s.scannedAt) < CFG.staleDays; };
     // Scanările făcute înainte de model nu au datele de antrenare: le refacem înaintea celor vechi.
-    const noModel = (t) => { const s = scans.get(t); return s && !s.error && s.freq !== "W" && !etf(t) && (s.tv !== TV || !trainDocs.has(t)); };
+    const noModel = (t) => { const s = scans.get(t); return s && !s.error && !etf(t) && (s.tv !== TV || !trainDocs.has(t)); };
     const never = list.filter((d) => !scans.has(d.ticker));
     const missing = list.filter((d) => fresh(d.ticker) && noModel(d.ticker));
     const stale = list.filter((d) => scans.has(d.ticker) && !fresh(d.ticker))
@@ -2757,13 +2941,13 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       } : null,
       trade_target_before_stop: a.model.trade && a.x ? (() => {
         const lv = tradeLevels(a.x, ind.c[i]);
-        return { take_profit: r2(lv.tp), stop_loss: r2(lv.sl), horizon_days: HZ, prob_target_first: r4(a.model.trade.p),
+        return { take_profit: r2(lv.tp), stop_loss: r2(lv.sl), horizon_weeks: HZ, prob_target_first: r4(a.model.trade.p),
           interval_90: [r4(a.model.trade.lo), r4(a.model.trade.hi)], base_rate: r4(a.model.trade.base) };
       })() : null,
       holding_plan: (() => {
         const plan = holdingPlan(a.x, a.decision.d, ind.c[i]);
-        return plan ? { recommended_days: plan.best.h, take_profit: r2(plan.tp), stop_loss: r2(plan.sl),
-          per_horizon: plan.rows.map((r) => ({ days: r.h, prob_up: r4(r.p), base_rate: r4(r.base), sure: r.sure })) } : null;
+        return plan ? { recommended_weeks: plan.best.h, take_profit: r2(plan.tp), stop_loss: r2(plan.sl),
+          per_horizon: plan.rows.map((r) => ({ weeks: r.h, prob_up: r4(r.p), base_rate: r4(r.base), sure: r.sure })) } : null;
       })(),
       prob_beat_sp500: a.model.beat ? {
         prob: r4(a.model.beat.p),
@@ -2953,13 +3137,15 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       box.replaceChildren(el("span", { text:
         `Testat pe ${yrs}, doar pe ani pe care modelul nu i-a văzut: cele mai bune 20% după model ${tg.verb} în ${pct(top.act)} din cazuri (interval ${pct(top.lo)}–${pct(top.hi)}), cele mai slabe 20% în ${pct(bottom.act)}, media ${pct(m.overall)}. ` +
         (modelHelps(m) ? "Diferența e sigură statistic." : "Diferența nu e încă sigură statistic, așa că procentele rămân aproape de medie.") +
+        (m.exact ? ` Cât de exacte au fost procentele afișate: în medie la ${pp(m.exact.ece)} de ce s-a întâmplat` +
+          (m.exact.ece <= m.exact.floor * 1.25 ? `, în limita a ce se poate măsura cu atâtea cazuri (~${pp(m.exact.floor)}).` : ` (din întâmplare ar fi fost ~${pp(m.exact.floor)}).`) : "") +
         (bear && curTarget() === "up" ? " Piața e în scădere: în astfel de perioade urcă mai puține acțiuni, iar „Bate S&P 500” spune mai mult decât „Crește”." : "") +
         (() => { const pm = models.beat && models.beat.ready && models.beat.pnl ? models.beat.pnl : m.pnl; return pm ? ` Test de profit, după costuri: cumpărând lunar cele mai bune 20%, ${spct(pm.long.annual, 1)} pe an față de S&P 500 ${spct(pm.spx.annual, 1)} (detalii în analiza unei acțiuni).` : ""; })() }));
     } else {
       const k = modelStocks(), need = Math.max(1, MODEL_MIN_STOCKS - k);
       box.replaceChildren(el("span", { text: k >= MODEL_MIN_STOCKS
         ? "Modelul învățat nu are încă destule date (e nevoie de mai mulți ani de istoric). Până atunci, șansele vin din istoricul fiecărei acțiuni."
-        : `Modelul învățat din toate acțiunile pornește de la ${MODEL_MIN_STOCKS} acțiuni scanate cu prețuri zilnice (acum ${k}). Până atunci, șansele vin din istoricul fiecărei acțiuni.` }),
+        : `Modelul învățat din toate acțiunile pornește de la ${MODEL_MIN_STOCKS} acțiuni scanate (acum ${k}). Până atunci, șansele vin din istoricul fiecărei acțiuni.` }),
         k < MODEL_MIN_STOCKS && !scanJob && dirReady
           ? el("button", { class: "btn ghost tiny", type: "button", text: `Scanează încă ${need}`, onclick: () => startScan(need) }) : null);
     }
@@ -3012,7 +3198,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
           el("span", { class: "card-sub", text: `±${half} pp · de obicei ${pct(h.base)}` }),
           Array.isArray(s.x) && fin(s.x[3]) ? el("span", { class: "card-sub", text: cur === "trade"
             ? `țintă ${money(tradeLevels(s.x, s.price).tp)} · stop ${money(tradeLevels(s.x, s.price).sl)} (±${Math.round((Math.exp(barrierOf(s.x)) - 1) * 100)}%)`
-            : `mișcare tipică în 4 săpt.: ±${Math.round(s.x[3] * Math.sqrt(20 / 252) * 100)}%` }) : null,
+            : `mișcare tipică în 4 săpt.: ±${Math.round(barrierOf(s.x) * 100)}%` }) : null,
           (() => {
             const plan = Array.isArray(s.x) && s.tv === TV ? holdingPlan(s.x, statAction(scanEstimates(s).up), s.price) : null;
             return plan ? el("span", { class: "card-sub", text: `ține ~${HOLD_LABEL[plan.best.h]}` }) : null;
@@ -3284,7 +3470,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
     }
     return el("div", { class: "keynum" }, el("span", { class: "keynum-label", text: "Cât să ții" }),
       el("span", { class: "keynum-value" }, HOLD_LABEL[plan.best.h], " ",
-        el("small", { text: `${plan.best.h} zile de bursă · ieși mai devreme la ținta ${money(plan.tp)} sau la stopul ${money(plan.sl)}${plan.noEdge ? " · niciun orizont nu arată un avantaj" : plan.best.sure ? "" : " · estimare slabă"}` })));
+        el("small", { text: `${wkText(plan.best.h)} · ieși mai devreme la ținta ${money(plan.tp)} sau la stopul ${money(plan.sl)}${plan.noEdge ? " · niciun orizont nu arată un avantaj" : plan.best.sure ? "" : " · estimare slabă"}` })));
   }
 
   function renderVerdict(entry, a) {
@@ -3502,6 +3688,33 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       el("div", { class: "range-scale", "aria-hidden": "true" }, el("span", { text: "30%" }), el("span", { text: "55%" }), el("span", { text: "80%" })));
   }
 
+  // Cât de exacte sunt șansele: pe anii nevăzuți, fiecare an recalibrat doar cu anii dinainte, ce am spus și ce s-a întâmplat.
+  function exactBlock() {
+    const ks = ["up", "beat"].filter((k) => models[k] && models[k].ready && models[k].exact);
+    if (!ks.length) return null;
+    const ex = Object.fromEntries(ks.map((k) => [k, models[k].exact]));
+    const rows = ex[ks[0]].table.map((_, g) => el("tr", null,
+      el("td", { text: ["1 · cele mai mici", "2", "3", "4", "5 · cele mai mari"][g] || "" }),
+      ...ks.flatMap((k) => { const r = ex[k].table[g]; return r ? [el("td", { class: "r num", text: pct(r.said) }), el("td", { class: "r num", text: pct(r.happened) })] : [el("td"), el("td")]; })));
+    const line = (k) => {
+      const e = ex[k];
+      return `${TARGETS[k].label}: eroare medie ${pp(e.ece)}; cu atâtea cazuri, chiar și procente perfecte ar arăta din întâmplare ~${pp(e.floor)}` +
+        (e.ece <= e.floor * 1.25 ? ", deci procentele sunt exacte cât se poate măsura" : ", deci o parte din abatere e reală") +
+        `. Față de „ca de obicei”, procentele au fost ` +
+        (e.llSkill > 0.0005 ? `mai bune cu ${(e.llSkill * 100).toFixed(1).replace(".", ",")}% (scor logaritmic).` : "la fel de bune, nu mai bune: modelul nu a ajutat încă.");
+    };
+    return el("div", null,
+      el("h3", { text: "Cât de exacte sunt șansele" }),
+      el("p", { class: "note", text: "Pe anii nevăzuți, fiecare an recalibrat doar cu anii dinainte, exact cum vezi procentele azi: ce am spus și cât de des s-a întâmplat, pe cinci grupe de la cele mai mici la cele mai mari procente." }),
+      el("div", { class: "table-scroll" }, el("table", null,
+        el("thead", null,
+          el("tr", null, el("th"), ...ks.map((k) => el("th", { class: "r", colspan: "2", text: TARGETS[k].label }))),
+          el("tr", null, el("th", { text: "Grupa" }), ...ks.flatMap(() => [el("th", { class: "r", text: "am spus" }), el("th", { class: "r", text: "real" })]))),
+        el("tbody", null, rows))),
+      ...ks.map((k) => el("p", { class: "note", text: line(k) })),
+      ks.includes("up") ? el("p", { class: "note", text: "La „Crește” eroarea vine mai ales din piață: în aceeași lună multe acțiuni urcă sau coboară împreună, iar direcția pieței nu se poate prezice bine. Procentele sunt corecte în medie pe mulți ani, nu în fiecare lună; „Bate S&P 500” nu depinde de piață și e mai exact." } ) : null);
+  }
+
   // Cum s-ar fi descurcat regula de decizie în anii de test (fiecare an decis doar cu ce se știa înainte).
   function decisionText(t, k) {
     if (!t.total) return "";
@@ -3650,8 +3863,8 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
       }
     }
     if (a.x && fin(a.x[3])) {
-      const move = a.x[3] * Math.sqrt(20 / 252);
-      kids.push(el("p", { class: "note", text: `Mișcare tipică în 4 săptămâni: ±${pct(move)} (din volatilitatea ultimelor 60 de zile). Beta față de S&P 500: ${fin(a.x[10]) ? a.x[10].toFixed(2).replace(".", ",") : "n/a"} (1 = se mișcă la fel ca piața, peste 1 = îi amplifică mișcările, sub 1 = le atenuează).` }));
+      const move = barrierOf(a.x);
+      kids.push(el("p", { class: "note", text: `Mișcare tipică în 4 săptămâni: ±${pct(move)} (din volatilitatea ultimelor 26 de săptămâni). Beta față de S&P 500: ${fin(a.x[10]) ? a.x[10].toFixed(2).replace(".", ",") : "n/a"} (1 = se mișcă la fel ca piața, peste 1 = îi amplifică mișcările, sub 1 = le atenuează).` }));
     }
     const fdNow = finalDecisionFor(state.entry, a);
     const plan = holdingPlan(a.x, fdNow.d, state.entry.weeks[a.i].c);
@@ -3664,7 +3877,7 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
           el("tbody", null, plan.rows.map((r) => el("tr", r.h === plan.best.h ? { class: "best" } : null,
             el("td", { text: `${HOLD_LABEL[r.h]}${r.h === plan.best.h ? " ◀" : ""}` }), el("td", { class: "r num", text: pct(r.p) }),
             el("td", { class: "r num", text: pct(r.base) }), el("td", { class: "r num", text: `${spct(r.edge, 1).slice(0, -1)} pp` }), el("td", { text: r.sure ? "da" : "nu" })))))),
-        el("p", { class: "note", text: `Recomandat: ${HOLD_LABEL[plan.best.h]} (${plan.best.h} zile de bursă), ${plan.noEdge ? "orizontul standard al deciziei, pentru că niciun orizont nu arată un avantaj" : "orizontul cu cel mai bun avantaj pe unitate de timp"}. Ieși mai devreme dacă prețul atinge ținta ${money(plan.tp)} sau stopul ${money(plan.sl)} (±${pct(Math.exp(plan.w) - 1)}, o abatere tipică pe acest orizont).${exitStats ? ` În trecut, un trade cu țintă și stop la o abatere pe o lună s-a închis de obicei în ${exitStats.median} zile de bursă.` : ""}` })));
+        el("p", { class: "note", text: `Recomandat: ${HOLD_LABEL[plan.best.h]} (${wkText(plan.best.h)}), ${plan.noEdge ? "orizontul standard al deciziei, pentru că niciun orizont nu arată un avantaj" : "orizontul cu cel mai bun avantaj pe unitate de timp"}. Ieși mai devreme dacă prețul atinge ținta ${money(plan.tp)} sau stopul ${money(plan.sl)} (±${pct(Math.exp(plan.w) - 1)}, o abatere tipică pe acest orizont).${exitStats ? ` În trecut, un trade cu țintă și stop la o abatere pe o lună s-a închis de obicei după ${wkText(exitStats.median)}.` : ""}` })));
     }
     const tr = (k) => {
       const m = models[k];
@@ -3688,6 +3901,8 @@ footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; max-widt
         }).join(" ") + " Un model de încredere ar trebui să ajute în majoritatea anilor, nu doar într-unul bun." }),
         el("p", { class: "note", text: "Procentele de sus sunt recalibrate pe aceste rezultate: dacă ordinea dată de model nu a contat sigur, ele rămân aproape de medie." }),
         el("p", { class: "note", text: TARGET_KEYS.filter((k) => models[k] && models[k].ready && models[k].decisions).map((k) => decisionText(models[k].decisions, k)).join(" ") }))));
+    const eb = exactBlock();
+    if (eb) kids.push(eb);
     const pk = models.beat && models.beat.ready && models.beat.pnl ? "beat" : "up";
     const pb = pnlBlock(models[pk], pk);
     if (pb) kids.push(pb);

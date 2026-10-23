@@ -49,9 +49,11 @@ dovezi (vezi „Cum se ia decizia”).
    tipică pe 4 săptămâni, metoda celor trei bariere a lui López de Prado). A doua e de obicei mai previzibilă: semnalele spun mai mult despre care acțiuni se descurcă
    mai bine decât altele decât despre direcția pieței.
 3. **Verificat pe ani nevăzuți, apoi recalibrat.** Pentru fiecare an, modelul învață doar din anii anteriori și e
-   testat pe anul respectiv. Pe rezultatele acestor teste recalibrăm probabilitățile: dacă ordinea dată de model
-   nu a contat sigur statistic, procentele rămân aproape de medie. Raportul arată cât de des s-a întâmplat
-   lucrul estimat în fiecare cincime (de la cele mai slabe 20% la cele mai bune 20% după model).
+   testat pe anul respectiv. Pe rezultatele acestor teste recalibrăm probabilitățile (vezi „Cât de exacte sunt
+   procentele”): dacă ordinea dată de model nu a contat sigur statistic, procentele rămân aproape de medie. Raportul
+   arată cât de des s-a întâmplat lucrul estimat în fiecare cincime (de la cele mai slabe 20% la cele mai bune 20%).
+4. **Ferestre suprapuse.** La antrenare păstrăm o observație la jumătate de orizont (la 10 zile pentru 4 săptămâni):
+   estimarea e mai precisă decât cu ferestre separate, iar suprapunerea e socotită în intervale.
 
 ### Calitatea datelor și regulile de selecție
 
@@ -95,6 +97,29 @@ Trei lucruri fac diferența între un procent care arată bine și unul pe care 
    `python -m stockai --evaluate`. Comparăm cu „ca de obicei” (eroarea Brier) și verificăm calibrarea: când
    am spus 60%, a urcat chiar în ~60% din cazuri? De la ~100 de predicții verificate, rezultatele devin de încredere.
 
+### Cât de exacte sunt procentele
+
+Recalibrarea are trei reguli, verificate pe date simulate (cu și fără semnal) înainte de a fi adoptate:
+
+1. **Nivelul vine din media pe termen lung.** „Cât de des urcă o acțiune de obicei” depinde mult de piață și sare
+   de la un an la altul. Media tuturor anilor e mai stabilă decât câțiva ani de test, deci o păstrăm. Din anii de
+   test învățăm doar **cât să credem abaterile** unei acțiuni de la această medie (panta).
+2. **Nesiguranța e măsurată pe perioade** (estimare robustă „sandwich”, pe blocuri de luni). Acțiunile din aceeași
+   perioadă se mișcă împreună: asta face nesigur nivelul general, dar mult mai puțin diferențele dintre acțiuni.
+   Varianta veche trata totul ca nesigur și arunca semnale reale: pe date simulate cu semnal, scorul logaritmic al
+   modelului pe 3 luni a urcat de la −0,1% la +0,6% față de „ca de obicei”, iar al celui „crește” de la 0 la +0,1%.
+3. **Pragul pentru „modelul a ajutat” e strict.** Unilateral 99% (nu 95%) dintr-o distribuție t, cu numărul de
+   perioade care contează de fapt (Kish: un an cu predicții extreme nu se socotește ca zece), cel puțin 20 de astfel
+   de perioade și cel puțin 15 acțiuni. Cu mai puține, procentele rămân la medie. Pe date fără semnal: zero alarme
+   false și zero decizii BUY/SELL, la toate orizonturile.
+
+Raportul de antrenare și pagina arată **cât de exacte au fost procentele**, măsurat cinstit: fiecare an recalibrat
+doar cu anii dinainte, apoi ce am spus față de ce s-a întâmplat, pe cinci grupe, și eroarea medie în puncte.
+Lângă ea apare **pragul de zgomot**: eroarea pe care ar arăta-o, din întâmplare, chiar și procente perfecte cu atâtea
+cazuri. La „bate S&P 500” eroarea ajunge de obicei la acest prag (procentele sunt exacte cât se poate măsura). La
+„crește” e mai mare, pentru că în aceeași lună multe acțiuni urcă sau coboară împreună cu piața, iar direcția pieței
+nu se poate prezice bine: procentele sunt corecte în medie pe mulți ani, nu în fiecare lună.
+
 ### Cum se ia decizia: doar BUY sau SELL
 
 Nu există HOLD. Ca la un desk de trading, fiecare acțiune primește o **direcție**, iar forța dovezilor decide **cât**
@@ -134,7 +159,8 @@ două săptămâni, o lună, două luni, trei luni (`python -m stockai --train -
 câștigă orizontul cu cel mai mare avantaj raportat la timp (avantaj × √(20 / zile)): un avantaj de 5 puncte într-o
 săptămână valorează mai mult decât unul de 6 puncte în trei luni, pentru că banii se pot refolosi. Planul are și o
 **țintă** și un **stop** (o abatere tipică pe acel orizont): ieși mai devreme dacă prețul atinge una dintre ele.
-„Estimare slabă” înseamnă că modelul acelui orizont nu a ajutat sigur în anii de test.
+„Estimare slabă” înseamnă că modelul acelui orizont nu a ajutat sigur în anii de test. Dacă niciun orizont nu arată un avantaj,
+rămâne orizontul standard de o lună. În pagină, orizonturile sunt în săptămâni (1, 2, 4, 8, 12), pe bare săptămânale.
 
 ### Testul de profit
 
@@ -214,16 +240,23 @@ Aceeași logică, rescrisă în JavaScript, publicată ca pagină claude.ai. Dat
 din contul acelei persoane.
 
 - **„Șanse mari acum”**: clasamentul acțiunilor scanate (o cerere pe acțiune), plus trendul S&P 500;
-- **modelul învățat în pagină**: la fiecare scanare, pagina păstrează din 20 în 20 de zile (ferestre care nu se
-  suprapun) semnalele acțiunii și ce a urmat. De la 15 acțiuni scanate, învață din toate, se verifică an cu an pe
-  ani nevăzuți și ordonează clasamentul după **„Crește”** sau **„Bate S&P 500”**. Panoul „Modelul învățat” arată
-  cât de des au reușit cele mai bune 20% față de cele mai slabe 20% și ce semnale au contat;
+- **modelul învățat în pagină** lucrează pe **bare săptămânale**, din oricare sursă: zilnicele Twelve Data adunate
+  pe săptămâni, sau seria săptămânală ajustată (split-uri și dividende) din Alpha Vantage, cu până la ~20 de ani de
+  istoric. Așa învață și când Twelve Data nu răspunde, iar istoricul mai lung dă mai mulți ani de test. La fiecare
+  scanare, pagina păstrează din 2 în 2 săptămâni semnalele acțiunii și ce a urmat în următoarele 4 săptămâni. De la
+  15 acțiuni scanate, învață din toate, se verifică an cu an pe ani nevăzuți și ordonează clasamentul după
+  **„Crește”** sau **„Bate S&P 500”**. Panoul „Modelul învățat” arată cât de des au reușit cele mai bune 20% față de
+  cele mai slabe 20%, **cât de exacte au fost procentele** și ce semnale au contat. Pe date simulate, istoricul mai
+  lung și ferestrele suprapuse au crescut scorul logaritmic al modelului „bate S&P 500” de la 0,38% la 0,61% față de
+  „ca de obicei”, iar eroarea de calibrare a scăzut de la 2,2 la 1,7 puncte;
 - **~115 acțiuni importante cu numele lor** în baza de date a paginii (căutare după nume sau simbol);
   lista e în `stockai/universe.json`, iar acțiunile noi analizate se adaugă singure;
 - analiza completă include rezultatele trimestriale și insiderii (păstrate 7 zile în baza de date) și trendul pieței
   (o dată pe zi);
 - folosește **prețuri zilnice din Twelve Data** (medii pe 50 și 200 de zile, statistică pe 10 ani); dacă Twelve Data
-  nu răspunde, trece automat pe bare săptămânale din Alpha Vantage.
+  nu răspunde, trece automat pe bare săptămânale ajustate din Alpha Vantage și spune asta clar (conectorul Twelve Data
+  trebuie reconectat în claude.ai → Settings → Connectors). Atenție: planul gratuit Alpha Vantage are doar
+  **25 de cereri pe zi**, deci fără Twelve Data se scanează cel mult ~25 de acțiuni pe zi.
 
 Costul în cereri: scanarea, 1 cerere Twelve Data pe acțiune (planul gratuit are 800 pe zi, dar maximum 8 pe minut,
 deci ~8 secunde pe acțiune). Prima analiză completă a unei acțiuni: 4 cereri Twelve Data (prețuri, fundamentale,
@@ -236,7 +269,11 @@ rezultate, insideri) și 1 Alpha Vantage (știri). O dată pe zi, pagina cere ș
 - Chiar și cele mai bune modele publicate explică sub 1% din variația randamentelor lunare. Un model bun ridică
   șansele de la, de exemplu, 55% la 58–60% pentru cele mai bune acțiuni, nu la 80%.
 - Zilele similare din istoric **se suprapun**, deci `n` supraestimează câte cazuri independente există.
-- Lista de acțiuni conține companiile mari de **azi**. Testul pe trecut e deci ușor prea optimist (survivorship bias).
+- Lista de acțiuni conține companiile mari de **azi**. Testul pe trecut e deci ușor prea optimist (survivorship bias),
+  cu atât mai mult pe istoricul de ~20 de ani din Alpha Vantage.
+- Îmbunătățirile de exactitate au fost validate pe date simulate realiste (piață cu volatilitate care se schimbă,
+  beta și volatilitate diferite pe acțiuni), nu pe prețuri reale: din mediul de dezvoltare nu se pot descărca
+  prețuri. Pe datele tale reale, pagina și raportul de antrenare arată exactitatea măsurată.
 - Conectorul Twelve Data nu oferă prețuri ajustate pentru dividende, doar pentru split-uri. Pentru „bate S&P 500”
   diferența e mică (dividendele pe 4 săptămâni sunt ~0,1%), dar randamentele acțiunilor cu dividend mare sunt ușor subestimate.
 - Clasificarea insiderilor din Alpha Vantage e aproximativă (nu are codul tranzacției); SEC EDGAR e exact.

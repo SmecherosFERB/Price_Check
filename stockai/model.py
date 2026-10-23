@@ -264,76 +264,169 @@ def design_effect(residuals: np.ndarray, groups: np.ndarray) -> float:
     return 1 + (N / G - 1) * rho
 
 
+MIN_PERIODS = 20  # perioade independente (blocuri de luni) necesare ca să spunem că modelul „a ajutat”
+# Cu puține acțiuni, semnalele persistente ale fiecăreia fac testul instabil (pe date fără semnal, pragul e depășit
+# prea des); de la 15 acțiuni se comportă corect, ca în pagină.
+MIN_STOCKS = 15
+
+
+def t_crit(df: int) -> float:
+    """Pragul pentru „modelul a ajutat”: unilateral 99% din distribuția t (aproximare Cornish–Fisher). Bani reali
+    depind de el, deci cerem mai mult decât pragul obișnuit de 95% (Harvey, Liu și Zhu): pe date fără semnal, cel mult
+    ~1% din modele trec. Cu puține perioade, estimarea e ea însăși nesigură: și mai mult."""
+    z = 2.326
+    return z + (z**3 + z) / (4 * df) + (5 * z**5 + 16 * z**3 + 3 * z) / (96 * df * df) if df > 0 else float("inf")
+
+
+def period_blocks(months: np.ndarray, horizon: int) -> np.ndarray:
+    """Blocuri de luni destul de lungi cât ferestrele (`horizon` zile de bursă) să nu treacă dintr-un bloc în altul."""
+    size = int(np.ceil(horizon / 20)) + 1
+    idx = np.array([int(m[:4]) * 12 + int(m[5:7]) - 1 for m in months])
+    return idx // size
+
+
 @dataclass
 class Calibration:
-    a: float
+    """Recalibrarea pe anii nevăzuți.
+
+    Nivelul general („cât de des se întâmplă de obicei”) rămâne media pe termen lung a modelului: depinde mult de
+    piață și sare de la un an la altul, deci câțiva ani de test l-ar estima mai prost. Din anii de test învățăm doar
+    cât să credem abaterile unei acțiuni de la acest nivel (panta). Incertitudinea vine dintr-o estimare robustă pe
+    perioade („sandwich”): acțiunile din aceeași perioadă se mișcă împreună, ceea ce face nesigur nivelul, dar mult
+    mai puțin diferențele dintre acțiuni.
+    """
+
     b: float  # panta după micșorare (0 = modelul nu a ajutat sigur)
     raw_b: float
     se_b: float
-    cov: list[list[float]]
-    zm: float
-    deff: float
+    var_level: float  # incertitudinea nivelului general, pe scara logit
+    cov_level_b: float
+    xm: float  # abaterea medie a modelului de la media lui, în anii de test
+    periods: float  # câte perioade independente contează de fapt pentru pantă (Kish)
+    deff: float  # efectul de grup, pentru numărul de cazuri independente afișat
     overall: float  # cât de des s-a întâmplat, în anii de test
+    stocks: int | None = None  # câte acțiuni au intrat în test
 
     @property
     def helps(self) -> bool:
         """Ordinea dată de model a contat sigur statistic în anii nevăzuți."""
-        return self.b > 0 and self.raw_b > Z90 * self.se_b
+        enough = self.stocks is None or self.stocks >= MIN_STOCKS
+        return enough and self.b > 0 and self.periods >= MIN_PERIODS and self.raw_b > t_crit(self.periods - 1) * self.se_b
 
-    def apply(self, p: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        zc = _logit(np.asarray(p, dtype=float)) - self.zm
-        eta = self.a + self.b * zc
-        var = self.cov[0][0] + 2 * zc * self.cov[0][1] + zc * zc * self.cov[1][1]
-        sd = np.sqrt(np.maximum(var, 0))
+    def apply(self, p: np.ndarray, base: np.ndarray | float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        off = _logit(np.asarray(base, dtype=float))
+        x = _logit(np.asarray(p, dtype=float)) - off - self.xm
+        eta = off + self.b * x
+        sd = np.sqrt(np.maximum(self.var_level + 2 * x * self.cov_level_b + x * x * self.se_b**2, 0))
         return _sigmoid(eta), _sigmoid(eta - Z90 * sd), _sigmoid(eta + Z90 * sd)
 
 
-def fit_calibration(p: np.ndarray, y: np.ndarray, groups: np.ndarray, overlap: float = 1.0) -> Calibration:
-    """Platt pe predicțiile din anii nevăzuți; incertitudinea ține cont de efectul de grup.
+def fit_calibration(p: np.ndarray, y: np.ndarray, months: np.ndarray, base: np.ndarray | float,
+                    horizon: int = 20, overlap: float = 1.0, stocks: int | None = None) -> Calibration:
+    """Panta abaterilor (centrate) de la media modelului (`base`), cu varianță robustă pe blocuri de luni.
 
-    `overlap` > 1 când ferestrele se suprapun (rânduri la mai puțin de `horizon` zile): atunci și rândurile
-    aceleiași acțiuni din luni vecine se repetă, așa că incertitudinea crește în consecință.
+    Abaterile sunt centrate, ca panta să nu poată „înghiți” o diferență de nivel din anii de test. Nesiguranța
+    nivelului general vine din media reziduurilor, tot pe blocuri. `stocks`: câte acțiuni au intrat (cu prea puține,
+    testul nu e de încredere și modelul nu poate fi declarat util).
     """
-    z = _logit(p)
-    zm = float(z.mean())
-    X = np.column_stack([np.ones_like(z), z - zm])
-    w = np.array([float(_logit(np.array([y.mean()]))[0]), 0.0])
-    H = np.eye(2)
+    p, y = np.asarray(p, dtype=float), np.asarray(y, dtype=float)
+    off = _logit(np.broadcast_to(np.asarray(base, dtype=float), p.shape))
+    raw = _logit(p) - off
+    xm = float(raw.mean())
+    x = raw - xm
+    b, h = 1.0, 0.0
     for _ in range(50):
-        mu = _sigmoid(X @ w)
-        g = X.T @ (y - mu)
-        H = (X * (mu * (1 - mu))[:, None]).T @ X + 1e-9 * np.eye(2)
-        step = np.linalg.solve(H, g)
-        w += step
-        if np.abs(step).max() < 1e-8:
+        mu = _sigmoid(off + b * x)
+        h = float(np.sum(mu * (1 - mu) * x * x))
+        if h <= 1e-12:
+            b = 0.0
             break
-    deff = design_effect(y - p, groups) * max(1.0, overlap)
-    cov = np.linalg.inv(H) * deff
-    b, vb = float(w[1]), float(cov[1, 1])
-    keep = max(0.0, 1 - vb / (b * b)) if b > 0 else 0.0
-    return Calibration(a=float(w[0]), b=b * keep, raw_b=b, se_b=float(np.sqrt(vb)), cov=cov.tolist(), zm=zm,
-                       deff=float(deff), overall=float(y.mean()))
+        step = float(np.sum((y - mu) * x)) / h
+        b += step
+        if abs(step) < 1e-8:
+            break
+    mu = _sigmoid(off + b * x)
+    e, w = y - mu, mu * (1 - mu)
+    frame = pd.DataFrame({"g": period_blocks(months, horizon), "sb": e * x, "sl": e, "lev": w * x * x})
+    grouped = frame.groupby("g")[["sb", "sl", "lev"]].sum()
+    G = len(grouped)
+    adj = G / (G - 1) if G > 1 else 1.0
+    vb = float((grouped["sb"] ** 2).sum()) * adj / (h * h) if h > 1e-12 else float("inf")
+    sw = float(w.sum())
+    var_level = float((grouped["sl"] ** 2).sum()) * adj / (sw * sw) if sw > 0 else float("inf")
+    # Câte perioade contează de fapt pentru pantă (Kish): dacă un an cu predicții extreme cântărește cât restul,
+    # perioadele „efective” sunt mult mai puține decât cele numărate.
+    lev = grouped["lev"].to_numpy()
+    g_eff = float(lev.sum() ** 2 / (lev**2).sum()) if (lev**2).sum() > 0 else 0.0
+    # Cu prea puține acțiuni sau perioade efective, nici varianța nu e de încredere: procentele rămân la medie.
+    enough = g_eff >= MIN_PERIODS and (stocks is None or stocks >= MIN_STOCKS)
+    keep = max(0.0, 1 - vb / (b * b)) if enough and b > 0 and np.isfinite(vb) else 0.0
+    deff = design_effect(y - p, months) * max(1.0, overlap)
+    return Calibration(b=b * keep, raw_b=b, se_b=float(np.sqrt(vb)), var_level=var_level, cov_level_b=0.0, xm=xm,
+                       periods=g_eff, deff=float(deff), overall=float(y.mean()), stocks=stocks)
 
 
-def decision_backtest(p: np.ndarray, y: np.ndarray, months: np.ndarray, overlap: float = 1.0) -> dict[str, int]:
-    """Regula de decizie testată fără privit înainte: pentru fiecare an, recalibrarea și rata „de obicei” vin doar din
-    anii de test anteriori. BUY dacă tot intervalul de 90% e peste medie, SELL dacă e tot sub, altfel nicio poziție."""
+def exactness(p: np.ndarray, raw: np.ndarray, base: np.ndarray, y: np.ndarray, months: np.ndarray,
+              overlap: float = 1.0) -> dict[str, Any] | None:
+    """Cât de exacte au fost procentele, măsurat cinstit: fiecare an recalibrat doar cu anii dinainte.
+
+    Eroarea de calibrare = diferența medie, în puncte, dintre procentul spus și cel real, pe 10 grupe. Cu un număr
+    limitat de cazuri, chiar și procente perfecte ar arăta o eroare din întâmplare („pragul de zgomot”), calculată
+    din cazurile pe grupă și din cât de mult se mișcă acțiunile împreună în aceeași lună.
+    """
+    if len(p) < 200:
+        return None
+    deff = design_effect(y - p, months) * max(1.0, overlap)
+
+    def ece(q: np.ndarray) -> tuple[float, float]:
+        order = np.argsort(q, kind="stable")
+        err = floor = 0.0
+        for part in np.array_split(order, 10):
+            if len(part):
+                pm, w = float(q[part].mean()), len(part) / len(q)
+                err += w * abs(pm - float(y[part].mean()))
+                floor += w * np.sqrt(pm * (1 - pm) * deff / len(part)) * np.sqrt(2 / np.pi)
+        return err, floor
+
+    def logloss(q: np.ndarray) -> float:
+        q = np.clip(q, 1e-4, 1 - 1e-4)
+        return float(-np.mean(y * np.log(q) + (1 - y) * np.log(1 - q)))
+
+    err, floor = ece(p)
+    ll_base = logloss(base)
+    table = []
+    order = np.argsort(p, kind="stable")
+    for part in np.array_split(order, 5):
+        if len(part):
+            table.append({"said": float(p[part].mean()), "happened": float(y[part].mean()), "n": int(len(part))})
+    return {"n": int(len(p)), "ece": err, "floor": floor, "ece_raw": ece(raw)[0],
+            "ll_skill": 1 - logloss(p) / ll_base if ll_base else 0.0,
+            "ll_skill_raw": 1 - logloss(raw) / ll_base if ll_base else 0.0, "table": table}
+
+
+def decision_backtest(p: np.ndarray, y: np.ndarray, months: np.ndarray, overlap: float = 1.0,
+                      base: np.ndarray | None = None, horizon: int = 20, stocks: int | None = None) -> dict[str, Any]:
+    """Regula de decizie testată fără privit înainte: pentru fiecare an, recalibrarea vine doar din anii de test
+    anteriori, iar „de obicei” e media pe termen lung a modelului din acel moment. BUY dacă tot intervalul de 90% e
+    peste medie, SELL dacă e tot sub, altfel nicio poziție. Pe aceleași predicții măsurăm și cât de exacte au fost."""
+    base = np.full(len(p), float(np.mean(y))) if base is None else np.asarray(base, dtype=float)
     years = np.array([m[:4] for m in months])
     # Media lunii respective, ca un BUY dat într-o lună bună pentru toată piața să nu pară talent.
     month_mean = pd.Series(y).groupby(months).transform("mean").to_numpy()
-    out = {"buy": 0, "buy_hit": 0, "buy_same_month": 0.0, "sell": 0, "sell_hit": 0, "sell_same_month": 0.0,
-           "no_position": 0, "total": 0, "up": 0}
+    out: dict[str, Any] = {"buy": 0, "buy_hit": 0, "buy_same_month": 0.0, "sell": 0, "sell_hit": 0,
+                           "sell_same_month": 0.0, "no_position": 0, "total": 0, "up": 0}
+    seq_p, seq_raw, seq_b, seq_y, seq_m = [], [], [], [], []
     for year in sorted(set(years))[1:]:
         past, now = years < year, years == year
         if past.sum() < 200:
             continue
-        cal = fit_calibration(p[past], y[past], months[past], overlap)
-        base = float(y[past].mean())
-        pc, lo, hi = cal.apply(p[now])
+        cal = fit_calibration(p[past], y[past], months[past], base[past], horizon, overlap, stocks)
+        pc, lo, hi = cal.apply(p[now], base[now])
+        bb = base[now]
         yy = y[now].astype(int)
         mm = month_mean[now]
         # Fără un model care a ajutat sigur în anii dinainte, nicio decizie BUY/SELL.
-        buy, sell = (lo > base) & cal.helps, (hi < base) & cal.helps
+        buy, sell = (lo > bb) & cal.helps, (hi < bb) & cal.helps
         out["buy"] += int(buy.sum())
         out["buy_hit"] += int(yy[buy].sum())
         out["buy_same_month"] += float(mm[buy].sum())
@@ -343,6 +436,10 @@ def decision_backtest(p: np.ndarray, y: np.ndarray, months: np.ndarray, overlap:
         out["no_position"] += int((~buy & ~sell).sum())
         out["total"] += int(len(yy))
         out["up"] += int(yy.sum())
+        seq_p.append(pc); seq_raw.append(p[now]); seq_b.append(bb); seq_y.append(yy); seq_m.append(months[now])
+    if seq_p:
+        out["exact"] = exactness(np.concatenate(seq_p), np.concatenate(seq_raw), np.concatenate(seq_b),
+                                 np.concatenate(seq_y).astype(float), np.concatenate(seq_m), overlap)
     return out
 
 
@@ -378,8 +475,12 @@ def strategy_backtest(p: np.ndarray, fwd: np.ndarray, mkt: np.ndarray, months: n
             "beat_rate": float((res["long"] > res["spx"]).mean())}
 
 
+MODEL_FORMAT = 2  # 2: recalibrare robustă pe perioade, nivelul din media pe termen lung
+
+
 class ProbabilityModel:
     def __init__(self, horizon: int = 20, target: str = "up", C: float | None = None) -> None:
+        self.format = MODEL_FORMAT
         self.horizon = horizon
         self.target = target
         self.C = C
@@ -424,8 +525,8 @@ class ProbabilityModel:
         if self.calibration is None:
             nan = np.full_like(raw, np.nan)
             return {"p": raw, "lo": nan, "hi": nan, "base": self.base_rate, "raw": raw}
-        p, lo, hi = self.calibration.apply(raw)
-        return {"p": p, "lo": lo, "hi": hi, "base": self.calibration.overall, "raw": raw}
+        p, lo, hi = self.calibration.apply(raw, self.base_rate)
+        return {"p": p, "lo": lo, "hi": hi, "base": self.base_rate, "raw": raw}
 
     def coefficients(self) -> dict[str, float]:
         """Cât contează fiecare semnal (pe scară standardizată; pozitiv = crește probabilitatea)."""
@@ -443,7 +544,7 @@ class ProbabilityModel:
             model = pickle.load(fh)
         if not isinstance(model, ProbabilityModel):
             raise TypeError("fișierul nu conține un model StockAI")
-        if getattr(model, "features", None) != FEATURES:
+        if getattr(model, "features", None) != FEATURES or getattr(model, "format", 1) != MODEL_FORMAT:
             raise TypeError("modelul e dintr-o versiune mai veche; rulează din nou python -m stockai --train")
         return model
 
@@ -464,6 +565,7 @@ class BacktestReport:
     recalibration: Calibration | None = None
     decisions: dict[str, int] = field(default_factory=dict)  # testul regulii de decizie, vezi decision_backtest
     strategy: dict[str, Any] | None = None  # testul de profit, vezi strategy_backtest
+    exact: dict[str, Any] | None = None  # cât de exacte au fost procentele, vezi exactness
 
     @property
     def skill(self) -> float:
@@ -502,7 +604,19 @@ class BacktestReport:
                    f" (în aceleași luni, media {d['buy_same_month'] / d['buy']:.0%})" if d["buy"] else "niciun BUY sigur")
             sell = (f"SELL de {d['sell']} ori, corect în {d['sell_hit'] / d['sell']:.0%}"
                     f" (în aceleași luni, media {d['sell_same_month'] / d['sell']:.0%})" if d["sell"] else "niciun SELL sigur")
-            lines.append(f"  Regula de decizie, an de an fără privit înainte: {buy}; {sell}; în rest HOLD.")
+            lines.append(f"  Regula de decizie, an de an fără privit înainte: {buy}; {sell}; în rest fără poziție.")
+        ex = self.exact
+        if ex:
+            verdict = ("exacte cât se poate măsura" if ex["ece"] <= ex["floor"] * 1.25 else "o parte din abatere e reală")
+            better = (f"mai bune decât „ca de obicei” cu {ex['ll_skill']:.1%} (scor logaritmic)" if ex["ll_skill"] > 0.0005
+                      else "nu mai bune decât „ca de obicei”: modelul nu a ajutat încă")
+            lines.append(
+                f"  Cât de exacte au fost procentele afișate (fiecare an recalibrat doar cu anii dinainte): eroare medie"
+                f" {ex['ece'] * 100:.1f} puncte; din întâmplare, cu atâtea cazuri, ~{ex['floor'] * 100:.1f} puncte ({verdict});"
+                f" {better}."
+            )
+            for row in ex["table"]:
+                lines.append(f"    am spus {row['said']:.1%} → s-a întâmplat {row['happened']:.1%} (n={row['n']})")
         lines.append("  Calibrare brută (probabilitate prezisă → cât de des s-a întâmplat):")
         for c in self.calibration:
             lines.append(f"    {c['predicted']:.1%} → {c['actual']:.1%}  (n={c['n']})")
@@ -565,8 +679,10 @@ def walk_forward(data: pd.DataFrame, horizon: int = 20, min_train_years: int = 3
     report.brier_base = float(np.mean((b - y) ** 2))
     report.auc = float(roc_auc_score(y, p)) if len(set(y)) > 1 else float("nan")
     report.overall_up = float(y.mean())
-    report.recalibration = fit_calibration(p, y, g, overlap)
-    report.decisions = decision_backtest(p, y, g, overlap)
+    stocks = int(data["ticker"].nunique()) if "ticker" in data else None
+    report.recalibration = fit_calibration(p, y, g, b, horizon, overlap, stocks)
+    report.decisions = decision_backtest(p, y, g, overlap, b, horizon, stocks)
+    report.exact = report.decisions.get("exact")
     if rets and horizon == 20 and target in ("up", "beat"):
         report.strategy = strategy_backtest(p, np.concatenate(rets), np.concatenate(mkts), g)
     edges = np.quantile(p, np.linspace(0, 1, 11))

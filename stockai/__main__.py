@@ -154,7 +154,10 @@ def train(tickers: list[str], settings: Settings, with_earnings: bool, target: s
             q = md.earnings(t)
             if q:
                 earnings[t] = q
-    data = build_dataset(prices, market["Close"], earnings, horizon=settings.horizon_days, target=target)
+    # O observație la jumătate de orizont: ferestrele se suprapun pe jumătate, iar estimarea e mai precisă decât cu
+    # ferestre separate (suprapunerea e socotită în intervale).
+    data = build_dataset(prices, market["Close"], earnings, horizon=settings.horizon_days, target=target,
+                         step=max(1, settings.horizon_days // 2))
     for ticker, why in data.attrs.get("excluded", {}).items():
         print(f"  exclus din model: {ticker} ({why})", file=sys.stderr)
     if data.attrs.get("days_dropped_near_splits"):

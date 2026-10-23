@@ -88,6 +88,14 @@ Mai multe surse nu înseamnă automat predicții mai bune. Ce contează:
      avantajul cel mai mare raportat la timp;
    - *testul de profit după costuri*: portofoliul lunar cu cele mai bune 20% acțiuni după model, comparat cu S&P 500,
      și varianta long–short, doar pe ani nevăzuți;
+   - *recalibrare cu nivel pe termen lung și pantă robustă*: nivelul „de obicei” rămâne media pe termen lung, iar
+     panta (cât credem abaterile unei acțiuni) are varianță robustă pe perioade (Cameron, Gelbach și Miller), cu
+     perioadele efective după Kish și prag t unilateral de 99% (Harvey, Liu și Zhu); pe date simulate, zero alarme
+     false pe zgomot și mai mult semnal păstrat decât varianta veche;
+   - *exactitatea măsurată cinstit*: eroarea de calibrare pe anii nevăzuți, cu fiecare an recalibrat doar din anii
+     dinainte, comparată cu pragul de zgomot (eroarea pe care ar arăta-o din întâmplare procente perfecte);
+   - *bare săptămânale și istoric lung*: în pagină, modelul învață din bare săptămânale (Twelve Data adunat pe
+     săptămâni sau Alpha Vantage ajustat, ~20 de ani), cu ferestre suprapuse la 2 săptămâni;
    - *combinarea prognozelor* (Rapach, Strauss și Zhou, 2010): prognoza finală e jumătate modelul complet, jumătate
      media modelelor cu câte un singur semnal. Pe date simulate, varianta combinată a dat mai multe BUY-uri corecte cu
      aceeași precizie, și zero alarme false pe zgomot; doar modelele simple au dat 390 de BUY-uri greșite.
