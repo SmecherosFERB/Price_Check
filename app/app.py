@@ -166,6 +166,9 @@ def require_admin(request: Request, cred: HTTPBasicCredentials = Depends(securit
 
 # ---------- cautarea ----------
 
+HIDDEN_KEYS = ("title", "url", "price", "store", "store_id", "reason", "missing")
+
+
 def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: dict, final: bool = True) -> dict:
     """Din rezultatele brute ale magazinelor -> oferte filtrate, sortate, fara duplicate."""
     extra_acc = word_set(settings["extra_accessory_words"])
@@ -230,7 +233,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         "summary": {"min": min(prices) if prices else None, "max": max(prices) if prices else None,
                     "median": statistics.median(prices) if prices else None, "offers": len(capped),
                     "stores_with_offers": len({o["store_id"] for o in capped})},
-        "hidden": {"counts": counts, "items": hidden[:200]},
+        "hidden": {"counts": counts, "items": [{k: h.get(k) for k in HIDDEN_KEYS if h.get(k) is not None}
+                                               for h in hidden[:200]]},
         "did_you_mean": did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300))
         if final and not capped else [],
         "broader": (relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None))
