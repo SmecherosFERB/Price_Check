@@ -127,3 +127,11 @@ def test_typo_correction():
     assert correct_query("redmi nota 13", vocab) == "redmi note 13"
     assert correct_query("canon eos r50", vocab) == "canon eos r50"      # nimic de corectat
     assert correct_query("husa iphone 15", vocab) == "husa iphone 15"    # cuvinte necunoscute fara vecin apropiat raman
+
+
+def test_brand_may_be_missing_from_title():
+    from matching import reject_reason
+    assert reject_reason("iPhone 16 128GB Negru", "apple iphone 16", False) is None
+    assert reject_reason("Galaxy S24 128GB", "samsung galaxy s24", False) is None
+    assert reject_reason("Xiaomi Galaxy S24 clone", "samsung galaxy s24", False) == "alt model"
+    assert reject_reason("iPhone 15 128GB", "apple iphone 16", False) == "alt model"

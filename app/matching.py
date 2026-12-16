@@ -258,12 +258,24 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
     return None
 
 
+BRANDS = {"apple", "samsung", "xiaomi", "huawei", "honor", "oppo", "realme", "oneplus", "motorola", "nokia", "google",
+          "sony", "microsoft", "nintendo", "lenovo", "asus", "acer", "dell", "hp", "msi", "gigabyte", "logitech", "razer",
+          "canon", "nikon", "fujifilm", "panasonic", "gopro", "dji", "garmin", "philips", "jbl", "bose", "sennheiser",
+          "lg", "tcl", "hisense", "dyson", "bosch", "anker", "huawei", "vivo", "nothing"}
+
+
 def missing_group(title: str, query: str) -> str | None:
     """Explica de ce titlul e alt model: ce lipseste ("lipsește „128gb”") sau ce varianta e."""
     words = norm(title).split()
     qwords = set(norm(query).split())
-    for group in query_groups(query):
+    groups = query_groups(query)
+    title_brands = {w for w in words if w in BRANDS}
+    for group in groups:
         if not group_in_title(words, group, qwords):
+            # marca poate lipsi din titlu ("iPhone 16" pentru "apple iphone 16"), daca nu e alta marca
+            # si restul cautarii (modelul) se potriveste
+            if (len(group) == 1 and group[0] in BRANDS and not title_brands and len(groups) > 1):
+                continue
             variant = _variant_after(words, "".join(group))
             g = " ".join(group)
             return f"e „{g} {variant}”, nu „{g}”" if variant else f"lipsește „{g}”"
