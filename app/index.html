@@ -100,6 +100,7 @@ details.hidden{margin-top:18px;background:var(--panel);border:1px solid var(--li
 details.hidden summary{cursor:pointer;font-weight:600}
 details.hidden .r{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;align-items:center}
 details.hidden .r a{text-decoration:none}
+.hf{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.hf a{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);cursor:pointer;color:var(--mut);text-decoration:none}.hf a.on{background:var(--acc-bg,var(--panel2));color:var(--txt);border-color:var(--acc,var(--line));font-weight:600}
 .why{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--mut);white-space:nowrap}
 .foot{color:var(--mut);font-size:12.5px;margin-top:26px;text-align:center}
 .modal{position:fixed;inset:0;background:rgba(2,6,23,.55);display:none;place-items:center;z-index:60;padding:16px}
@@ -337,9 +338,13 @@ function render(){
   const hc=d.hidden?.counts||{}, hn=Object.values(hc).reduce((a,b)=>a+b,0);
   if(hn&&d.type==='final'){
     h+=`<details class="hidden"><summary>${hn} rezultate ascunse — ${Object.entries(hc).map(([k,v])=>`${v} ${esc(k)}`).join(', ')}</summary>`+
-      d.hidden.items.map(x=>`<div class="r"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} lei</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(${esc(x.missing)})</span>`:''}</span></div>`).join('')+'</details>';
+      (Object.keys(hc).length>1&&d.hidden.items.length?`<div class="hf"><a class="on" data-f="">Toate</a>${Object.entries(hc).map(([k,v])=>`<a data-f="${esc(k)}">${esc(k)} (${v})</a>`).join('')}</div>`:'')+
+      d.hidden.items.map(x=>`<div class="r" data-r="${esc(x.reason)}"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} lei</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(${esc(x.missing)})</span>`:''}</span></div>`).join('')+'</details>';
   }
   $('out').innerHTML=h;
+  $('out').querySelectorAll('.hf a').forEach(a=>a.onclick=()=>{
+    $('out').querySelectorAll('.hf a').forEach(b=>b.classList.toggle('on',b===a));
+    $('out').querySelectorAll('details.hidden .r').forEach(r=>r.style.display=!a.dataset.f||r.dataset.r===a.dataset.f?'':'none')});
   $('sort').value=state.sort;
   $('sort').onchange=e=>{state.sort=e.target.value;LS.set('sort',state.sort);render()};
   const keep=(id,key)=>{const el=$(id);el.oninput=()=>{state[key]=el.value;const pos=el.selectionStart;render();const n=$(id);n.focus();try{n.setSelectionRange(pos,pos)}catch{}}};
