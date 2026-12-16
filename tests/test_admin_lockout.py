@@ -70,3 +70,22 @@ def test_store_fields_are_validated(monkeypatch, tmp_path):
     sid = r.json()["id"]
     assert c.put(f"/api/admin/stores/{sid}", json={"color": "#12ab34"}, auth=auth).status_code == 200
     assert c.put(f"/api/admin/stores/{sid}", json={"search_url": "ftp://x"}, auth=auth).status_code == 400
+
+
+def test_export_import_roundtrip_with_watches(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    import app as appmod
+    import db
+    appmod._failed_logins.clear()
+    c = TestClient(appmod.app)
+    auth = ("admin", "admin")
+    db.add_watch("canon eos r50 backup", {}, 2900.0)
+    r = c.get("/api/admin/export", auth=auth)
+    assert r.status_code == 200 and "pretradar-backup-" in r.headers["content-disposition"]
+    data = r.json()
+    assert any(w["q"] == "canon eos r50 backup" for w in data["watches"])
+    data["stores"].append({"id": "rau", "name": "Rau", "search_url": "ftp://x/{q}"})
+    res = c.post("/api/admin/import", json=data, auth=auth).json()
+    assert res["ok"] and res["skipped"] == 1 and res["watches"] >= 1
+    assert c.post("/api/admin/import", json={"settings": {"retries": "x"}}, auth=auth).status_code == 400

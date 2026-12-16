@@ -310,7 +310,7 @@ $('testNotify').onclick=async()=>{try{await api('notify-test',{method:'POST'});t
 // ---------- securitate ----------
 $('savePw').onclick=async()=>{if($('pw1').value!==$('pw2').value)return toast('Parolele nu coincid',true);
   try{await api('password',{method:'POST',body:{password:$('pw1').value}});toast('Parola a fost schimbată');setTimeout(()=>location.reload(),1200)}catch(e){toast(e.message,true)}};
-$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('import',{method:'POST',body:await f.text()});toast(`Importat · ${r.added} magazine noi`)}catch(err){toast(err.message,true)}};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('import',{method:'POST',body:await f.text()});toast(`Importat · ${r.added} magazine noi · ${r.watches||0} produse urmărite${r.skipped?` · ${r.skipped} magazine invalide sărite`:""}`);loadStores?.();loadSettings?.()}catch(err){toast(err.message,true)}};
 
 show((location.hash||'#overview').slice(1));
 </script>

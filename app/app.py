@@ -635,24 +635,40 @@ async def admin_clear_cache():
 @app.get("/api/admin/export", dependencies=[Depends(require_admin)])
 async def admin_export():
     keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin")
-    data = {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()]}
+    data = {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
+            "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()]}
+    name = time.strftime("pretradar-backup-%Y-%m-%d.json")
     return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json",
-                    headers={"Content-Disposition": "attachment; filename=pretradar-export.json"})
+                    headers={"Content-Disposition": f"attachment; filename={name}"})
 
 
 @app.post("/api/admin/import", dependencies=[Depends(require_admin)])
 async def admin_import(body: dict = Body(...)):
     if isinstance(body.get("settings"), dict):
-        db.save_settings(body["settings"])
-    added = 0
+        try:
+            db.save_settings(body["settings"])
+        except ValueError as e:
+            raise HTTPException(400, f"Fișierul are setări invalide: {e}") from None
+    added, skipped, watches = 0, 0, 0
     have = {s["id"] for s in db.stores()}
     for s in body.get("stores") or []:
+        try:
+            check_store_fields(s, new=s.get("id") not in have)
+        except HTTPException:
+            skipped += 1
+            continue
+        if s.get("platform") not in PLATFORMS:
+            s["platform"] = "generic"
         if s.get("id") in have:
             db.update_store(s["id"], s)
-        elif s.get("name") and s.get("search_url"):
+        else:
             db.add_store(s)
             added += 1
-    return {"ok": True, "added": added}
+    for w in body.get("watches") or []:
+        if isinstance(w, dict) and str(w.get("q") or "").strip():
+            db.add_watch(str(w["q"]).strip(), w.get("opts") or {}, w.get("target"))
+            watches += 1
+    return {"ok": True, "added": added, "skipped": skipped, "watches": watches}
 
 
 # ---------- pagini ----------
