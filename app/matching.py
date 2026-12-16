@@ -379,6 +379,10 @@ def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 
 def did_you_mean(query: str, titles, limit: int = 5) -> list[str]:
     """Cand nu gasim modelul exact: modele apropiate din ce au gasit magazinele."""
     names = [model_name(t) for t in titles if not is_accessory(t, query)]
+    first = norm(query).split()[:1]
+    if first and len(first[0]) >= 3 and not has_digit(first[0]):
+        # marca / primul cuvant trebuie sa apara (altfel "iPad Pro" ar fi sugestie pentru "oppo ... pro")
+        names = [n for n in names if first[0] in norm(n).replace(" ", "") or first[0] not in BRANDS | KNOWN_WORDS]
     return rank_suggestions(query, names, limit=limit, min_score=0.45, strict=False)
 
 

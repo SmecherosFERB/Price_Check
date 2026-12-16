@@ -149,3 +149,9 @@ def test_category_words_are_optional_with_a_model():
 def test_did_you_mean_offers_close_models():
     from matching import did_you_mean
     assert "OPPO Enco Air5 Pro" in did_you_mean("oppo enco buds 5 pro", ["OPPO Enco Air5 Pro"])
+
+
+def test_did_you_mean_keeps_the_brand():
+    from matching import did_you_mean
+    out = did_you_mean("oppo enco buds 5 pro", ["OPPO Enco Air5 Pro", 'iPad Pro 11" M5'])
+    assert out == ["OPPO Enco Air5 Pro"]
