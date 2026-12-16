@@ -51,14 +51,16 @@ button,input,select{font:inherit;color:inherit}
 .pop label:hover{background:var(--panel2)}
 .pop .row{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
 .pop .hint{font-size:12px;color:var(--mut);padding:2px 8px 8px}
-.chip.shchip{padding:0;gap:0;overflow:visible}
-.chip.shchip .sw{display:inline-flex;align-items:center;gap:7px;padding:7px 10px 7px 12px;cursor:pointer}
-.chip.shchip .sw i{width:26px;height:15px;border-radius:9px;background:var(--line);position:relative;transition:background .15s;flex:none}
-.chip.shchip .sw i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s}
-.chip.shchip.on .sw i{background:#0d9488}.chip.shchip.on .sw i::after{left:13px}
-.chip.shchip.on{color:#0f766e;border-color:color-mix(in srgb,#0d9488 50%,var(--line));background:color-mix(in srgb,#0d9488 9%,var(--panel))}
-.chip.shchip .sites{padding:7px 12px 7px 9px;border-left:1px solid var(--line);font-weight:600;cursor:pointer}
-.chip.shchip:not(.on) .sites{opacity:.55}
+.chip.tg{padding:0;gap:0;overflow:visible;--tg:var(--acc);--tg-txt:var(--acc-d)}
+.chip.tg.shchip{--tg:#0d9488;--tg-txt:#0f766e}
+[data-theme=dark] .chip.tg{--tg-txt:#6ee7b7}[data-theme=dark] .chip.tg.shchip{--tg-txt:#5eead4}
+.chip.tg .sw{display:inline-flex;align-items:center;gap:7px;padding:7px 10px 7px 12px;cursor:pointer}
+.chip.tg .sw i{width:26px;height:15px;border-radius:9px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.chip.tg .sw i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s}
+.chip.tg.on .sw i{background:var(--tg)}.chip.tg.on .sw i::after{left:13px}
+.chip.tg.on{color:var(--tg-txt);border-color:color-mix(in srgb,var(--tg) 50%,var(--line));background:color-mix(in srgb,var(--tg) 9%,var(--panel))}
+.chip.tg .sites{padding:7px 12px 7px 9px;border-left:1px solid var(--line);font-weight:600;cursor:pointer}
+.chip.tg:not(.on) .sites{opacity:.55}
 .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--panel2);color:var(--mut)}
 .progress{height:3px;background:var(--line);border-radius:3px;overflow:hidden;margin:14px 0 4px;opacity:0;transition:opacity .2s}
@@ -159,9 +161,10 @@ details.hidden .r a{text-decoration:none}
   </form>
 
   <div class="opts">
-    <span class="chip" id="storesChip">🏬 Magazine: <b id="storesCount">toate</b>
+    <span class="chip tg" id="storesChip" title="Caută în magazinele online (eMAG, Altex, Flanco…)">
+      <label class="sw"><input type="checkbox" id="shopsOn"><i></i>🏬 Magazine</label><span class="sites" id="storesSites"><b id="storesCount">toate</b> ▾</span>
       <div class="pop" id="storesPop" onclick="event.stopPropagation()"></div></span>
-    <span class="chip shchip" id="shChip" title="Caută și în anunțuri second hand (OLX, Publi24, Lajumate, Vinted…)">
+    <span class="chip tg shchip" id="shChip" title="Caută și în anunțuri second hand (OLX, Publi24, Lajumate, Vinted…)">
       <label class="sw"><input type="checkbox" id="sh"><i></i>♻️ Second hand</label><span class="sites" id="shSites"><b id="shCount">toate</b> ▾</span>
       <div class="pop" id="shPop" onclick="event.stopPropagation()"></div></span>
     <label class="chip">Max / magazin <select id="per"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="0">toate</option></select></label>
@@ -195,8 +198,8 @@ applyTheme(LS.get('theme',matchMedia('(prefers-color-scheme: dark)').matches?'da
 $('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(t);LS.set('theme',t)};
 
 // ---------- optiuni ----------
-let STORES=[], SH=[], selected=new Set(LS.get('stores',[])), shSelected=new Set(LS.get('shStores',[])), shOnly=LS.get('shOnly',false), state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:''};
-function syncChips(){document.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked));$('shChip').classList.toggle('on',$('sh').checked)}
+let STORES=[], SH=[], selected=new Set(LS.get('stores',[])), shSelected=new Set(LS.get('shStores',[])), state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:''};
+function syncChips(){document.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked));$('shChip').classList.toggle('on',$('sh').checked);$('storesChip').classList.toggle('on',$('shopsOn').checked)}
 async function loadConfig(){
   const [cfg,stores]=await Promise.all([fetch('api/config').then(r=>r.json()),fetch('api/stores').then(r=>r.json())]);
   STORES=stores.filter(s=>s.kind!=='sh'); SH=stores.filter(s=>s.kind==='sh');
@@ -206,24 +209,22 @@ async function loadConfig(){
   $('per').value=String(o?.per??cfg.default_per_store); $('lim').value=String(o?.lim??cfg.default_limit);
   if(!$('lim').value){const op=document.createElement('option');op.textContent=cfg.default_limit;$('lim').append(op);$('lim').value=String(cfg.default_limit)}
   $('instock').checked=o?.instock??cfg.hide_out_of_stock; $('refurb').checked=o?.refurb??cfg.include_refurbished; $('acc').checked=o?.acc??cfg.include_accessories;
-  $('sh').checked=!!o?.sh;
+  $('sh').checked=!!o?.sh; $('shopsOn').checked=o?.shops??!LS.get('shOnly',false);
   syncChips(); renderStoresPop(); renderShPop();
 }
-function saveOpts(){LS.set('opts',{per:+$('per').value,lim:+$('lim').value,instock:$('instock').checked,refurb:$('refurb').checked,acc:$('acc').checked,sh:$('sh').checked})}
+function saveOpts(){LS.set('opts',{per:+$('per').value,lim:+$('lim').value,instock:$('instock').checked,refurb:$('refurb').checked,acc:$('acc').checked,sh:$('sh').checked,shops:$('shopsOn').checked})}
 const storeRow=s=>`<span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}
       ${s.comparator?'<span class="tag">comparator</span>':''}${s.paused?'<span class="tag">în pauză</span>':''}${s.verified?'':'<span class="tag" title="Netestat încă de pe serverul tău">netestat</span>'}`;
 function renderShPop(){
   const all=shSelected.size===0;
-  $('shCount').textContent=(all?`toate (${SH.length})`:`${shSelected.size} din ${SH.length}`)+(shOnly?' · doar SH':'');
+  $('shCount').textContent=all?`toate (${SH.length})`:`${shSelected.size} din ${SH.length}`;
   $('shPop').innerHTML=`<div class="hint">Site-uri de anunțuri second hand. Se caută în ele doar când butonul ♻️ e pornit.</div>
     <div class="row"><button class="ghost" id="shA">Toate</button></div>`+
-    SH.map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${all||shSelected.has(s.id)?'checked':''}>${storeRow(s)}</label>`).join('')+
-    `<label style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><input type="checkbox" id="shOnlyBox" ${shOnly?'checked':''}>Caută doar second hand (fără magazine)</label>`;
+    SH.map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${all||shSelected.has(s.id)?'checked':''}>${storeRow(s)}</label>`).join('');
   $('shPop').querySelectorAll('input[value]').forEach(i=>i.onchange=()=>{
     const ids=[...$('shPop').querySelectorAll('input[value]:checked')].map(x=>x.value);
     shSelected=new Set(ids.length===SH.length?[]:ids); LS.set('shStores',[...shSelected]); renderShPop(); $('shPop').classList.add('open')});
   $('shA').onclick=()=>{shSelected=new Set();LS.set('shStores',[]);renderShPop();$('shPop').classList.add('open')};
-  $('shOnlyBox').onchange=e=>{shOnly=e.target.checked;LS.set('shOnly',shOnly);if(shOnly&&!$('sh').checked){$('sh').checked=true;syncChips();saveOpts()}renderShPop();$('shPop').classList.add('open')};
 }
 function renderStoresPop(){
   const all=selected.size===0;
@@ -236,11 +237,12 @@ function renderStoresPop(){
   $('sa').onclick=()=>{selected=new Set();LS.set('stores',[]);renderStoresPop();$('storesPop').classList.add('open')};
   $('sn').onclick=()=>{selected=new Set(STORES.filter(s=>!s.comparator).map(s=>s.id));LS.set('stores',[...selected]);renderStoresPop();$('storesPop').classList.add('open')};
 }
-$('storesChip').onclick=e=>{e.stopPropagation();$('shPop').classList.remove('open');$('storesPop').classList.toggle('open')};
+$('storesSites').onclick=e=>{e.stopPropagation();$('shPop').classList.remove('open');$('storesPop').classList.toggle('open')};
+$('storesChip').querySelector('.sw').onclick=e=>e.stopPropagation();
 $('shSites').onclick=e=>{e.stopPropagation();$('storesPop').classList.remove('open');$('shPop').classList.toggle('open')};
 $('shChip').querySelector('.sw').onclick=e=>e.stopPropagation();
 document.addEventListener('click',()=>{$('storesPop').classList.remove('open');$('shPop').classList.remove('open');closeAc()});
-['per','lim','instock','refurb','acc','sh'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();saveOpts();if($('q').value.trim().length>1)run()}));
+['per','lim','instock','refurb','acc','sh','shopsOn'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();saveOpts();if($('q').value.trim().length>1)run()}));
 
 // ---------- autocompletare ----------
 let acItems=[], acSel=-1, acTimer=null, acReq=0;
@@ -285,6 +287,7 @@ async function run(e){
   if(e&&e.preventDefault)e.preventDefault();
   const exact=exactNext; exactNext=false;
   const q=$('q').value.trim(); if(q.length<2)return;
+  if(!$('shopsOn').checked&&!$('sh').checked){$('out').innerHTML='<div class="empty">Ai oprit și 🏬 Magazine, și ♻️ Second hand. Pornește cel puțin unul ca să pot căuta.</div>';return}
   acReq++; clearTimeout(acTimer); closeAc(); $('q').blur(); addRecent(q); history.replaceState(null,'','?q='+encodeURIComponent(q));
   if(ctrl)ctrl.abort(); ctrl=new AbortController();
   $('b').disabled=true; $('b').textContent='Caut…';
@@ -292,7 +295,8 @@ async function run(e){
   setProgress(0,1,'Pornesc căutarea…');
   const p=new URLSearchParams({q,limit:$('lim').value,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
-  if($('sh').checked){p.set('sh',1);if(shSelected.size)p.set('sh_stores',[...shSelected].join(','));if(shOnly)p.set('shops',0)}
+  if(!$('shopsOn').checked)p.set('shops',0);
+  if($('sh').checked){p.set('sh',1);if(shSelected.size)p.set('sh_stores',[...shSelected].join(','))}
   if(exact)p.set('exact',1);
   try{
     const r=await fetch('api/search?'+p,{signal:ctrl.signal});
@@ -464,7 +468,7 @@ function askWatch(q,existing){
     ${existing?`<button class="ghost" id="wdel">Nu mai urmări</button>`:''}<button class="ghost" onclick="$('modal').classList.remove('open')">Anulează</button></div>`;
   $('modal').classList.add('open');
   $('wsave').onclick=async()=>{$('wsave').disabled=true;$('wsave').textContent='Salvez…';
-    await fetch('api/watches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,target:$('wt').value,stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,sh:$('sh').checked,sh_stores:[...shSelected]})});
+    await fetch('api/watches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,target:$('wt').value,stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,sh:$('sh').checked,sh_stores:[...shSelected],shops:$('shopsOn').checked})});
     $('modal').classList.remove('open');await loadWatches();render()};
   $('wdel')?.addEventListener('click',async()=>{await fetch('api/watches/'+existing.id,{method:'DELETE'});$('modal').classList.remove('open');await loadWatches();render()});
 }

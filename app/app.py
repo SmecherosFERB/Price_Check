@@ -105,7 +105,8 @@ async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -
 async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None = None,
                      sh_ids: set | None = None) -> dict:
     """Cautare completa (fara streaming), folosita de produsele urmarite."""
-    chosen = choose_stores(",".join(store_ids or []), bool(opts.get("sh")), ",".join(sh_ids or []))
+    chosen = choose_stores(",".join(store_ids or []), bool(opts.get("sh")), ",".join(sh_ids or []),
+                           opts.get("shops") is not False)
     opts = {**opts, "sh_ids": {s["id"] for s in chosen if s.get("kind") == "sh"}}
     names = {s["id"]: s["name"] for s in chosen}
     res = await asyncio.gather(*(fetch_store(s, q, settings) for s in chosen))
@@ -135,7 +136,7 @@ async def notify(settings: dict, title: str, message: str, url: str | None = Non
 async def refresh_watch(w: dict, settings: dict):
     o = w["opts"] or {}
     opts = parse_opts(5, o.get("per_store"), o.get("accessories"), o.get("refurb"), True, settings)
-    data = await run_search(w["q"], {**opts, "sh": bool(o.get("sh"))}, settings, set(o.get("stores") or []),
+    data = await run_search(w["q"], {**opts, "sh": bool(o.get("sh")), "shops": o.get("shops")}, settings, set(o.get("stores") or []),
                             set(o.get("sh_stores") or []))
     best = next((x for x in data["offers"] if x["url"] == data["best_url"]), None)
     old = w.get("best")
@@ -519,7 +520,7 @@ async def api_add_watch(body: dict = Body(...)):
         raise HTTPException(400, "Prețul țintă trebuie să fie un număr (ex: 2500)") from None
     if target is not None and target <= 0:
         target = None
-    opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb", "sh", "sh_stores")}
+    opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb", "sh", "sh_stores", "shops")}
     wid = db.add_watch(q, opts, target)
     w = next(x for x in db.watches() if x["id"] == wid)
     await refresh_watch(w, db.settings())
