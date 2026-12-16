@@ -211,11 +211,20 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
     qwords = set(norm(query).split())
     if blocked and any(b in f" {nt} " for b in (f" {w} " for w in blocked)):
         return "cuvânt blocat"
-    for group in query_groups(query):
-        if not group_in_title(words, group, qwords):
-            return "alt model"
     if not allow_accessories and is_accessory(title, query, extra_accessories):
         return "accesoriu"
+    if missing_group(title, query):
+        return "alt model"
+    return None
+
+
+def missing_group(title: str, query: str) -> str | None:
+    """Prima parte din cautare care lipseste din titlu (ex. "128gb"), pentru explicatii."""
+    words = norm(title).split()
+    qwords = set(norm(query).split())
+    for group in query_groups(query):
+        if not group_in_title(words, group, qwords):
+            return " ".join(group)
     return None
 
 
@@ -291,3 +300,22 @@ def did_you_mean(query: str, titles, limit: int = 5) -> list[str]:
     """Cand nu gasim modelul exact: modele apropiate din ce au gasit magazinele."""
     names = [model_name(t) for t in titles if not is_accessory(t, query)]
     return rank_suggestions(query, names, limit=limit, min_score=0.45)
+
+
+_SPEC_RE = re.compile(r"\d+(?:[.,]\d+)?\s*(gb|tb|mb|mah|hz|inch|mp|wh)$")
+_SPEC_WORDS = {"ram", "rom", "memorie", "stocare", "dual", "sim", "dualsim", "5g", "4g", "lte", "wifi", "cu", "si",
+               "de", "la"}
+
+
+def relaxed_query(q: str) -> str | None:
+    """Varianta mai scurta a cautarii pentru magazinele care nu gasesc nimic la textul complet
+    ("samsung galaxy s24 256gb negru" -> "samsung galaxy s24"). Filtrarea se face tot cu textul complet,
+    deci rezultatele raman exacte; doar lista de candidati e mai larga."""
+    words = q.split()
+    kept = [w for w in words
+            if norm(w) not in COLOR_OF and norm(w) not in _SPEC_WORDS and not _SPEC_RE.match(norm(w))]
+    # numar simplu de capacitate (128/256/512/1024) dupa modelul deja pastrat
+    kept = [w for i, w in enumerate(kept) if not (i >= 2 and norm(w) in {"64", "128", "256", "512", "1024"})]
+    if len(kept) < 2 or len(kept) == len(words):
+        return None
+    return " ".join(kept)

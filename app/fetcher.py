@@ -99,6 +99,12 @@ def explain(status: int | None = None, exc: Exception | None = None) -> str:
             return "nu a răspuns la timp"
         if isinstance(exc, httpx.ConnectError):
             return "nu se poate conecta"
+        if isinstance(exc, httpx.ProxyError):
+            return "proxy-ul serverului a refuzat conexiunea"
+        if isinstance(exc, (httpx.RemoteProtocolError, httpx.ReadError)):
+            return "conexiune întreruptă de magazin"
+        if isinstance(exc, httpx.TooManyRedirects):
+            return "prea multe redirecționări"
         if isinstance(exc, ValueError):
             return "răspuns necunoscut"
         return type(exc).__name__

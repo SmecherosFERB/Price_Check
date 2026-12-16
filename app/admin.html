@@ -68,7 +68,7 @@ td .actions{flex-wrap:nowrap;gap:5px}td .ghost{padding:5px 9px;font-size:12px}td
 .list li{padding:5px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
 .list{list-style:none;margin:0;padding:0}
 section{display:none}section.on{display:block}
-@media(max-width:900px){.layout{grid-template-columns:1fr}aside{position:static;height:auto}aside .bottom{position:static;margin-top:10px}.grid4{grid-template-columns:repeat(2,1fr)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:20;height:auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}aside .logo{margin:0;flex:none}aside .logo span{display:none}aside nav{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}aside nav::-webkit-scrollbar{display:none}aside nav a{white-space:nowrap;margin:0;padding:7px 10px;font-size:13px}aside .bottom{position:static;margin:0;display:flex;gap:6px;flex:none}aside .bottom .ghost:first-child{display:none}.grid4{grid-template-columns:repeat(2,1fr)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
 </style>
 </head>
 <body>

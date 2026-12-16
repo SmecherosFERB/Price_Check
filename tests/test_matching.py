@@ -49,3 +49,11 @@ def test_number_written_together_or_apart():
 
 def test_accessories_option():
     assert matches("Husa pentru OPPO Enco Buds 5 Pro", Q, True)
+
+
+def test_relaxed_query_drops_colour_and_capacity():
+    from matching import relaxed_query
+    assert relaxed_query("samsung galaxy s24 256gb negru") == "samsung galaxy s24"
+    assert relaxed_query("iphone 16 pro 256 alb") == "iphone 16 pro"
+    assert relaxed_query("oppo enco buds 5 pro") is None
+    assert relaxed_query("negru 256gb") is None

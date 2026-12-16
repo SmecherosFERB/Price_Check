@@ -14,8 +14,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 import db
 import detect
 import fetcher
-from matching import (clean_query, did_you_mean, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
-                      rank_suggestions, reject_reason, relevance, word_set)
+from matching import (clean_query, did_you_mean, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
+                      missing_group, rank_suggestions, reject_reason, relevance, word_set)
 from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania, parse_shopmania_offers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,11 +54,24 @@ async def lifespan(_app):
 app.router.lifespan_context = lifespan
 
 
+async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -> dict:
+    """Cauta intr-un magazin; daca textul complet nu da nimic, reincearca o data cu varianta scurta."""
+    res = await fetcher.fetch(s, q, settings, use_cache=use_cache)
+    short = relaxed_query(q)
+    if short and not res.get("items") and not res.get("error") and res.get("source") in ("live", "cache"):
+        again = await fetcher.fetch(s, short, settings, use_cache=use_cache)
+        if again.get("items"):
+            again["relaxed"] = short
+            again["seconds"] = round(res.get("seconds", 0) + again.get("seconds", 0), 2)
+            return again
+    return res
+
+
 async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None = None) -> dict:
     """Cautare completa (fara streaming), folosita de produsele urmarite."""
     chosen = [s for s in db.stores(enabled_only=True) if not store_ids or s["id"] in store_ids]
     names = {s["id"]: s["name"] for s in chosen}
-    res = await asyncio.gather(*(fetcher.fetch(s, q, settings) for s in chosen))
+    res = await asyncio.gather(*(fetch_store(s, q, settings) for s in chosen))
     data = aggregate(q, {s["id"]: r for s, r in zip(chosen, res)}, opts, settings, names)
     data.pop("_all_titles", None)
     return data
@@ -146,14 +159,16 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             if reason is None and it["out_of_stock"] and opts["in_stock"]:
                 reason = "fără stoc"
             if reason:
-                hidden.append({**it, "reason": reason})
+                extra = {"missing": missing_group(it["title"], q)} if reason == "alt model" else {}
+                hidden.append({**it, "reason": reason, **extra})
             else:
                 it["score"] = relevance(it["title"], q)
                 offers.append(it)
                 matched += 1
         status.append({"id": sid, "store": store_names.get(sid, sid), "found": len(res["items"]),
                        "matched": matched, "error": res.get("error"), "seconds": round(res.get("seconds") or 0, 1),
-                       "source": res.get("source"), "age": round(res["age"]) if res.get("age") else None})
+                       "source": res.get("source"), "age": round(res["age"]) if res.get("age") else None,
+                       "relaxed": res.get("relaxed")})
 
     offers.sort(key=lambda o: (o["out_of_stock"], o["price"]))
     seen, uniq = set(), []
@@ -239,7 +254,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     names = {s["id"]: s["name"] for s in chosen}
 
     async def run_one(s):
-        return s["id"], await fetcher.fetch(s, q, settings, use_cache=not fresh)
+        return s["id"], await fetch_store(s, q, settings, use_cache=not fresh)
 
     tasks = [asyncio.create_task(run_one(s)) for s in chosen]
     deadline = time.time() + float(settings["search_deadline"])

@@ -345,5 +345,6 @@ def stats() -> dict:
         "prices": q("SELECT COUNT(*) AS n FROM prices")[0]["n"],
         "names": q("SELECT COUNT(*) AS n FROM names")[0]["n"],
         "db_path": DB_PATH,
-        "db_size_kb": round(os.path.getsize(DB_PATH) / 1024) if os.path.exists(DB_PATH) else 0,
+        "db_size_kb": round(sum(os.path.getsize(DB_PATH + ext) for ext in ("", "-wal", "-shm")
+                                if os.path.exists(DB_PATH + ext)) / 1024),
     }
