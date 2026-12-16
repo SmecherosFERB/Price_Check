@@ -102,3 +102,12 @@ def test_suggestions_need_the_important_words():
     out = rank_suggestions("airpods pro", ["Apple airpods pro", "oppo enco air5 pro", "Cellular Line Pro Urban"])
     assert out == ["Apple airpods pro"]
     assert rank_suggestions("samsng galaxy s24", ["Samsung Galaxy S24"]) == ["Samsung Galaxy S24"]
+
+
+def test_playstation_aliases_and_games():
+    from matching import reject_reason
+    assert reject_reason("Consola Sony PlayStation 5 Slim Digital", "ps5", False) is None
+    assert reject_reason("Consola Sony PS5 Slim", "playstation 5", False) is None
+    assert reject_reason("Consola Sony PlayStation 5 Pro", "ps5", False) == "alt model"
+    assert reject_reason("Joc EA FC 25 PS5", "ps5", False) == "accesoriu"
+    assert reject_reason("Joc EA FC 25 PS5", "joc fc 25 ps5", False) is None

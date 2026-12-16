@@ -9,7 +9,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    "compatibil", "compatibila", "compatibile", "pentru", "inlocuire", "replacement",
                    "case", "cover", "strap", "charger", "cable", "stand", "holder", "mount", "cage", "grip",
                    "geanta", "rucsac", "filtru", "trepied", "telecomanda", "manson", "bumper", "lens", "protector",
-                   "acopera", "etui", "toc", "breloc", "sleeve", "pouch"}
+                   "acopera", "etui", "toc", "breloc", "sleeve", "pouch", "joc", "jocuri"}
 
 # "Cage pentru Canon EOS R50": un cuvant de legatura inainte de produsul cautat => e accesoriu pentru el
 FOR_WORDS = {"pentru", "for", "compatibil", "compatibila", "compatibile", "fits", "destinat", "destinata"}
@@ -52,6 +52,7 @@ def norm(text: str) -> str:
     # generatii: "(2nd generation)", "gen 2", "generatia a 2-a", "2. gen" -> "2"
     text = re.sub(r"\(?\b(\d{1,2})\s*(?:st|nd|rd|th|\.)?\s*gen(?:eration|eratie|eratia)?\b\)?", r" \1 ", text)
     text = re.sub(r"\(?\bgen(?:eration|eratia|eratie)?\s*(?:a\s+)?(\d{1,2})(?:\s*-?\s*a)?\b\)?", r" \1 ", text)
+    text = re.sub(r"\bplay\s*station\s*(\d)\b", r"ps\1", text)  # "PlayStation 5" = "PS5"
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
 
