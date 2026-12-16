@@ -106,6 +106,17 @@ def price_from_element(el) -> float | None:
 
 # ---------- potrivire ----------
 
+COLOR_GROUPS = [{"negru", "black", "neagra", "negri", "negre", "midnight", "onyx"},
+                {"alb", "white", "alba", "albi", "albe", "starlight"},
+                {"albastru", "blue", "albastra", "bleumarin", "navy"},
+                {"rosu", "red", "rosie"}, {"verde", "green"}, {"galben", "yellow", "galbena"},
+                {"gri", "grey", "gray", "graphite", "grafit"}, {"argintiu", "silver", "argintie"},
+                {"auriu", "gold", "aurie"}, {"roz", "pink"}, {"mov", "purple", "violet", "lavender", "lila"},
+                {"portocaliu", "orange"}, {"maro", "brown"}, {"bej", "beige", "crem", "cream"}]
+COLOR_OF = {w: g for g in COLOR_GROUPS for w in g}
+UNIT_RE = r"(gb|tb|mb|mah|w|hz|inch|in|mp|mm|cm|l|kg|g|m|v|wh|k)"
+
+
 def has_digit(tok: str) -> bool:
     return any(ch.isdigit() for ch in tok)
 
@@ -118,7 +129,9 @@ def query_groups(query: str) -> list[list[str]]:
     """
     groups: list[list[str]] = []
     for tok in norm(query).split():
-        if groups and has_digit(tok) and not has_digit(groups[-1][-1]):
+        # doar numerele simple ("buds 5", "iphone 16", "16e") se lipesc de cuvantul dinainte;
+        # codurile de model ("s24", "r50", "a55") sunt complete singure
+        if groups and tok[0].isdigit() and not has_digit(groups[-1][-1]):
             groups[-1].append(tok)
         elif groups and tok in VARIANT_WORDS and any(has_digit(t) for t in groups[-1]):
             groups[-1].append(tok)
@@ -135,6 +148,15 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
     """Grupul trebuie sa apara ca cuvinte intregi, unul langa altul ("buds 5" sau "buds5")."""
     target = "".join(group)
     with_number = has_digit(target)
+    if len(group) == 1 and target in COLOR_OF:
+        # "negru" gaseste si "Black"; un titlu fara nicio culoare ramane (nu stim culoarea),
+        # unul cu alta culoare ("White") e respins
+        if any(w in COLOR_OF[target] for w in words):
+            return True
+        return not any(w in COLOR_OF for w in words)
+    if target.isdigit():  # "256" gaseste si "256GB", dar nu "2560"
+        if any(re.fullmatch(target + UNIT_RE + "?", w) for w in words):
+            return True
     for i in range(len(words)):
         acc = ""
         for j in range(i, len(words)):

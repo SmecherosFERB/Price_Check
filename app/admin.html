@@ -93,6 +93,7 @@ section{display:none}section.on{display:block}
     <div class="card"><h2>Cele mai căutate</h2><ul class="list" id="popular"></ul></div>
     <div class="card"><h2>Căutări recente</h2><ul class="list" id="recent"></ul></div>
   </div>
+  <div class="card"><h2>Jurnal magazine <span class="mut">(blocări, pauze, erori — de la ultima pornire)</span></h2><ul class="list" id="events"></ul></div>
 </section>
 
 <section id="stores">
@@ -182,6 +183,7 @@ async function loadOverview(){
     ['Căutări total',d.stats.searches],['Prețuri salvate',d.stats.prices],['Nume pentru autocompletare',d.stats.names],['Baza de date',d.stats.db_size_kb+' KB']]
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
   $('popular').innerHTML=d.popular.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}×</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
+  $('events').innerHTML=d.events.map(e=>`<li><span><span class="tag ${e.kind==='pause'?'warn':'bad'}">${e.kind==='pause'?'pauză':'eroare'}</span> <b>${esc(e.store)}</b> <span class="mut">${esc(e.text)}</span></span><span class="mut">${ago(e.ts)}</span></li>`).join('')||'<li class="mut">Nicio problemă.</li>';
   $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} oferte · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
 }
 
@@ -222,7 +224,10 @@ async function testStore(id,btn){
     const s=STORES.find(x=>x.id===id);
     $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} produse</span>`} <span class="mut">în ${r.seconds}s</span></p>
       ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} lei</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
-      ${r.found?'':'<p class="mut">Nu a găsit produse. Verifică adresa de căutare sau încearcă platforma „Generic”.</p>'}
+      <div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b> · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · titlu pagină: <i>${esc(r.page_title||'—')}</i><br>
+        <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>
+      ${r.hint?`<div class="alert">${esc(r.hint)}. De pe serverul tău de acasă poate merge; dacă nu, oprește magazinul — ofertele lui apar adesea și prin ShopMania.</div>`:''}
+      ${r.found?'':(r.hint?'':'<p class="mut">Nu a găsit produse. Verifică adresa de căutare (deschide linkul de mai sus) sau încearcă platforma „Generic”.</p>')}
       <div class="actions" style="margin-top:12px"><button class="ghost" onclick="$('modal').classList.remove('open')">Închide</button></div>`;
     $('modal').classList.add('open');
   }catch(e){toast(e.message,true)} finally{btn.disabled=false;btn.textContent='Test';loadStores()}

@@ -306,6 +306,7 @@ function render(){
     <label class="chip">Sortare <select id="sort">
       <option value="price">Preț crescător</option><option value="price_desc">Preț descrescător</option><option value="relevance">Cea mai bună potrivire</option>
       <option value="discount">Reducere</option><option value="store">Magazin</option></select></label>
+    ${d.type==='final'&&list.length?`<button class="star" id="csvBtn" title="Descarcă ofertele ca fișier CSV (Excel)">⬇ CSV</button>`:''}
     ${d.type==='final'?`<button class="star ${watched?'on':''}" id="watchBtn">${watched?'★ Urmărit':'☆ Urmărește prețul'}</button>`:''}</div>`;
   if(!list.length)h+=`<div class="empty">${d.remaining?'Aștept răspunsul magazinelor…':'Nicio ofertă potrivită. Încearcă un nume mai scurt sau vezi mai jos ce am ascuns.'}</div>`;
   h+='<div class="list">'+list.map((o,i)=>{
@@ -338,6 +339,10 @@ function render(){
   const keep=(id,key)=>{const el=$(id);el.oninput=()=>{state[key]=el.value;const pos=el.selectionStart;render();const n=$(id);n.focus();try{n.setSelectionRange(pos,pos)}catch{}}};
   keep('flt','filter');keep('pmin','pmin');keep('pmax','pmax');
   $('watchBtn')?.addEventListener('click',()=>askWatch(d.query,watched));
+  $('csvBtn')?.addEventListener('click',()=>{
+    const rows=[['Magazin','Produs','Pret (lei)','Pret vechi','Stoc','Vanzator','Link'],...list.map(o=>[o.store,o.title,o.price,o.old_price??'',o.stock??'',o.seller??'',o.url])];
+    const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`pretradar-${d.query.replace(/\W+/g,'-')}.csv`;a.click()});
   $('moreErr')?.addEventListener('click',()=>{state.showErr=!state.showErr;$('errs').classList.toggle('open',state.showErr)});
   $('out').querySelectorAll('.dym a').forEach(a=>a.onclick=()=>pick(a.dataset.q));
   $('out').querySelectorAll('.hist:not(.offs)').forEach(a=>a.onclick=()=>showHistory(a.dataset.u,a.dataset.t));
@@ -408,6 +413,7 @@ function askWatch(q,existing){
 }
 
 $('f').addEventListener('submit',run);
+document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('q').focus();$('q').select()}});
 loadWatches();
 loadConfig().then(()=>{const p=new URLSearchParams(location.search).get('q'); if(p){$('q').value=p;run()}});
 </script>

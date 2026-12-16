@@ -83,3 +83,12 @@ def test_clean_query():
     assert clean_query("pret iphone 16 ieftin") == "iphone 16"
     assert clean_query("cel mai ieftin Samsung S24") == "Samsung S24"
     assert clean_query("oferta") == "oferta"
+
+
+def test_colors_ro_en_and_bare_capacity():
+    assert matches("Apple iPhone 16 128GB Black", "iphone 16 negru", False)
+    assert not matches("Apple iPhone 16 128GB White", "iphone 16 negru", False)
+    assert matches("Apple iPhone 16 128GB", "iphone 16 negru", False)  # fara culoare in titlu: ramane
+    assert matches("Samsung Galaxy S24 256GB Onyx Black", "samsung s24 256", False)
+    assert not matches("Samsung Galaxy S24 128GB", "samsung s24 256", False)
+    assert not matches("Monitor 2560x1440", "monitor 256", False)

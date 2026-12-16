@@ -1,6 +1,7 @@
 """PretRadar - cauta un produs in magazinele din Romania si arata cele mai ieftine oferte."""
 import asyncio
 import json
+from contextlib import asynccontextmanager
 import os
 import statistics
 import time
@@ -42,10 +43,15 @@ def rate_limited(ip: str, per_minute: int) -> bool:
 security = HTTPBasic(realm="PretRadar admin")
 
 
-@app.on_event("startup")
-async def startup():
+@asynccontextmanager
+async def lifespan(_app):
     db.seed_stores(BUILTIN_STORES)
-    asyncio.create_task(watch_loop())
+    task = asyncio.create_task(watch_loop())
+    yield
+    task.cancel()
+
+
+app.router.lifespan_context = lifespan
 
 
 async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None = None) -> dict:
@@ -396,7 +402,7 @@ async def health():
 @app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
 async def admin_overview():
     return {"stats": db.stats(), "popular": db.popular_searches(15), "recent": db.recent_searches(20),
-            "default_password": db.admin_password_is_default()}
+            "default_password": db.admin_password_is_default(), "events": list(fetcher.EVENTS)[:60]}
 
 
 @app.get("/api/admin/settings", dependencies=[Depends(require_admin)])
@@ -487,10 +493,13 @@ async def admin_test_store(store_id: str, body: dict = Body(default={})):
     if not s:
         raise HTTPException(404, "Magazin inexistent")
     q = (body.get("q") or "samsung").strip()
-    res = await fetcher.fetch(s, q, db.settings(), use_cache=False, respect_cooldown=False)
-    if res["items"] and not s["verified"]:
+    res = await fetcher.probe(s, q, db.settings())
+    if res["items"]:
         db.update_store(store_id, {"verified": True})
+        db.reset_store(store_id)
     return {"found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2),
+            "status": res.get("status"), "url": res["url"], "final_url": res.get("final_url"),
+            "page_title": res.get("page_title"), "bytes": res.get("bytes"), "hint": res.get("hint"),
             "sample": [{k: i.get(k) for k in ("title", "price", "old_price", "stock", "url")} for i in res["items"][:5]]}
 
 

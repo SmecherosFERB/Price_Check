@@ -6,8 +6,9 @@
 - rezultatele se tin in cache; daca un magazin nu raspunde, folosim ultimele rezultate bune
 """
 import asyncio
+import re
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
@@ -29,6 +30,11 @@ _host_last: dict[str, float] = {}
 _host_lock: dict[str, asyncio.Lock] = {}
 _cache: OrderedDict = OrderedDict()   # (store_id, query) -> (ts, items)
 _inflight: dict = {}                  # aceeasi cautare in curs -> o singura cerere catre magazin
+EVENTS: deque = deque(maxlen=300)     # jurnal pentru admin: blocari, pauze, erori
+
+
+def log_event(store: dict, kind: str, text: str):
+    EVENTS.appendleft({"ts": time.time(), "store": store.get("name"), "kind": kind, "text": text})
 
 
 def client() -> httpx.AsyncClient:
@@ -97,6 +103,48 @@ def explain(status: int | None = None, exc: Exception | None = None) -> str:
     if status == 404:
         return "adresa de căutare nu există (404)"
     return f"HTTP {status}"
+
+
+def diagnose(status: int, body: str) -> str | None:
+    """Ce fel de pagina am primit: captcha, protectie Cloudflare, pagina goala..."""
+    low = body[:20000].lower()
+    if "just a moment" in low or "cf-chl" in low or "challenge-platform" in low:
+        return "Cloudflare cere verificare de browser (anti-bot)"
+    if "captcha" in low or "awswaf" in low:
+        return "Magazinul cere captcha (trafic considerat automat)"
+    if status == 200 and len(body) < 2000:
+        return "Pagina primită e aproape goală (probabil se încarcă din JavaScript)"
+    return None
+
+
+async def probe(store: dict, q: str, settings: dict) -> dict:
+    """Pentru butonul Test din admin: o cerere directa, cu tot ce trebuie pentru diagnostic."""
+    url = build_url(store["search_url"], q)
+    headers = JSON_HEADERS if is_json(store["platform"]) else HTML_HEADERS
+    host = urlparse(url).netloc
+    t0 = time.time()
+    sem = await _polite_slot(host, settings)
+    try:
+        r = await client().get(url, headers=headers, timeout=float(settings["store_timeout"]))
+    except Exception as e:  # noqa: BLE001
+        return {"url": url, "status": None, "error": explain(exc=e), "seconds": time.time() - t0, "items": []}
+    finally:
+        sem.release()
+    body = r.text
+    out = {"url": url, "final_url": str(r.url), "status": r.status_code, "bytes": len(body),
+           "seconds": time.time() - t0, "items": [], "error": None, "hint": diagnose(r.status_code, body)}
+    title = re.search(r"<title[^>]*>(.*?)</title>", body[:50000], re.I | re.S)
+    out["page_title"] = re.sub(r"\s+", " ", title.group(1)).strip()[:120] if title else None
+    if r.status_code not in (200, 206):
+        out["error"] = explain(r.status_code)
+    else:
+        try:
+            out["items"] = parse_store(store["platform"], body, str(r.url))
+        except Exception as e:  # noqa: BLE001
+            out["error"] = explain(exc=ValueError(str(e)))
+    db.record_store_result(store["id"], bool(out["items"]) or (out["error"] is None), out["seconds"],
+                           found=len(out["items"]), error=out["error"])
+    return out
 
 
 async def fetch(store: dict, q: str, settings: dict, use_cache: bool = True, respect_cooldown: bool = True) -> dict:
@@ -181,6 +229,12 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
     db.record_store_result(store["id"], False, seconds, error=error, cooldown_until=cooldown_until,
                            streak_limit=int(settings["failures_before_cooldown"]),
                            cooldown_seconds=settings["cooldown_minutes"] * 60)
+    after = db.store(store["id"]) or {}
+    if (after.get("cooldown_until") or 0) > time.time():
+        until = time.strftime("%H:%M", time.localtime(after["cooldown_until"]))
+        log_event(store, "pause", f"{error} → pauză până la {until}")
+    else:
+        log_event(store, "error", f"{error} (căutare: {q})")
     stale = cache_get(key, settings["stale_ttl"])
     if stale:
         return {"items": stale[1], "error": error, "seconds": seconds, "source": "stale", "age": time.time() - stale[0]}
