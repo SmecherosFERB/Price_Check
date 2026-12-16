@@ -260,6 +260,10 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
     return None
 
 
+CATEGORY_WORDS = {"telefon", "telefoane", "smartphone", "mobil", "casti", "laptop", "laptopuri", "notebook",
+                  "televizor", "televizoare", "tv", "tableta", "monitor", "consola", "ceas", "smartwatch", "boxa",
+                  "aparat", "foto", "camera", "imprimanta", "router", "aspirator", "frigider", "procesor",
+                  "placa", "video", "obiectiv", "drona", "trotineta", "wireless", "bluetooth", "gaming"}
 BRANDS = {"apple", "samsung", "xiaomi", "huawei", "honor", "oppo", "realme", "oneplus", "motorola", "nokia", "google",
           "sony", "microsoft", "nintendo", "lenovo", "asus", "acer", "dell", "hp", "msi", "gigabyte", "logitech", "razer",
           "canon", "nikon", "fujifilm", "panasonic", "gopro", "dji", "garmin", "philips", "jbl", "bose", "sennheiser",
@@ -272,11 +276,15 @@ def missing_group(title: str, query: str) -> str | None:
     qwords = set(norm(query).split())
     groups = query_groups(query)
     title_brands = {w for w in words if w in BRANDS}
+    has_model = any(has_digit("".join(g)) for g in groups)
     for group in groups:
         if not group_in_title(words, group, qwords):
             # marca poate lipsi din titlu ("iPhone 16" pentru "apple iphone 16"), daca nu e alta marca
             # si restul cautarii (modelul) se potriveste
             if (len(group) == 1 and group[0] in BRANDS and not title_brands and len(groups) > 1):
+                continue
+            # "telefon", "casti", "laptop" pot lipsi din titlu cand cautarea are si un model cu cifre
+            if len(group) == 1 and group[0] in CATEGORY_WORDS and has_model:
                 continue
             variant = _variant_after(words, "".join(group))
             g = " ".join(group)
@@ -428,14 +436,19 @@ def correct_query(q: str, vocab: dict[str, int]) -> str:
     return " ".join(out) if changed else q
 
 
-def fallback_queries(q: str) -> list[str]:
-    """Variante tot mai scurte pentru un magazin care nu gaseste nimic: fara culoare/capacitate, apoi fara marca."""
-    out = []
-    short = relaxed_query(q) or q
-    if short != q:
-        out.append(short)
-    words = short.split()
-    no_brand = [w for w in words if norm(w) not in BRANDS]
-    if len(no_brand) >= 2 and len(no_brand) < len(words) and any(has_digit(norm(w)) for w in no_brand):
-        out.append(" ".join(no_brand))
-    return out
+def fallback_queries(q: str, limit: int = 2) -> list[str]:
+    """Variante tot mai scurte pentru un magazin care nu gaseste nimic: fara culoare/capacitate,
+    fara cuvinte de categorie ("telefon"), apoi fara marca. Cel mult `limit`, ca sa nu insistam."""
+    out: list[str] = []
+
+    def add(words):
+        text = " ".join(words)
+        if text and text != q and text not in out and any(has_digit(norm(w)) for w in words) and len(norm(text)) >= 4:
+            out.append(text)
+
+    words = (relaxed_query(q) or q).split()
+    add(words)
+    no_cat = [w for w in words if norm(w) not in CATEGORY_WORDS]
+    add(no_cat)
+    add([w for w in no_cat if norm(w) not in BRANDS])
+    return out[:limit]

@@ -135,3 +135,12 @@ def test_brand_may_be_missing_from_title():
     assert reject_reason("Galaxy S24 128GB", "samsung galaxy s24", False) is None
     assert reject_reason("Xiaomi Galaxy S24 clone", "samsung galaxy s24", False) == "alt model"
     assert reject_reason("iPhone 15 128GB", "apple iphone 16", False) == "alt model"
+
+
+def test_category_words_are_optional_with_a_model():
+    from matching import fallback_queries, reject_reason
+    assert reject_reason("Samsung Galaxy S24 256GB", "telefon samsung galaxy s24", False) is None
+    assert reject_reason("Sony WH-1000XM5 negru", "casti sony wh-1000xm5", False) is None
+    assert reject_reason("Samsung Galaxy S24", "casti samsung", False) == "alt model"   # fara model: ramane strict
+    assert fallback_queries("telefon samsung galaxy s24") == ["samsung galaxy s24", "galaxy s24"]
+    assert fallback_queries("casti sony wh-1000xm5") == ["sony wh-1000xm5", "wh-1000xm5"]
