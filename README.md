@@ -34,7 +34,10 @@ Pentru actualizare: în Dockge, **Update** pe stack.
 - **Magazine:** activare/oprire, editare, test, ieșire din pauză.
 - **Adaugă magazine din linkuri:** lipești linkul unui magazin (sau al unei pagini cu rezultate). Aplicația recunoaște
   platforma (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro sau generic), face un test și îl salvează.
-- **Setări globale:** timeout-uri, cache, cereri simultane, pauze, praguri, cuvinte blocate.
+- **Setări globale:** timeout-uri, cache, cereri simultane, pauze, praguri, cuvinte blocate. Valorile sunt verificate
+  și ținute în limite sigure (un timeout 0 sau o greșeală de tastare nu strică aplicația).
+- **Prezentare:** cele mai căutate, căutări recente, **căutări fără rezultate** (unde lipsește un magazin) și jurnalul
+  de blocări/pauze.
 - **Backup:** export/import JSON.
 
 ## Protecții, ca magazinele să nu ne limiteze
