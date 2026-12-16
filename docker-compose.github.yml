@@ -1,0 +1,15 @@
+# PretRadar - varianta care construieste imaginea direct din GitHub.
+# Lipeste in Dockge ca stack nou. Nu are nevoie de .env.
+# Repo-ul e privat: inlocuieste TOKEN cu un GitHub token (Contents: read) sau fa repo-ul public
+# si scrie doar https://github.com/smecherosferb/PRICE-CHECKER.git
+services:
+  pretradar:
+    build:
+      context: https://TOKEN@github.com/smecherosferb/PRICE-CHECKER.git
+    image: pretradar:latest
+    restart: unless-stopped
+    ports:
+      - "8180:8000"
+    environment:
+      CACHE_TTL: "600"        # secunde cat tine minte o cautare
+      STORE_TIMEOUT: "15"     # secunde de asteptare per magazin

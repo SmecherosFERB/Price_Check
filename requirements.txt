@@ -1,9 +1,0 @@
-anthropic>=1.8,<2
-pandas>=2.2
-numpy>=1.26
-yfinance>=1.0
-pydantic>=2.7
-python-dotenv>=1.0
-requests>=2.31
-scikit-learn>=1.4
-pytest>=8
