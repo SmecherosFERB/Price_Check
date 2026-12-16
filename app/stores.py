@@ -51,8 +51,8 @@ def _price_element(node, stop=None):
     el = node.parent
     while el.parent is not None and el.parent is not stop:
         txt = el.parent.get_text(" ", strip=True)
-        if len(txt) > 40 or len(_CURRENCY_NODE.findall(txt)) > 1:
-            break
+        if len(txt) > 40 or len(_CURRENCY_NODE.findall(txt)) > 1 or el.parent.find("a", href=True):
+            break  # pretul nu contine linkul produsului: ne oprim inainte de card
         el = el.parent
     return el
 
@@ -401,17 +401,28 @@ def parse_shopify(body: str, base: str):
     return out
 
 
+def _num(v):
+    """Pret din numar, text sau obiect ({"value": 1299.99} / {"amount": ...})."""
+    if isinstance(v, dict):
+        v = v.get("value") or v.get("amount") or v.get("final") or v.get("current")
+    return parse_price(v) if v not in (None, "", 0, "0") else None
+
+
 def parse_fenrir(body: str, base: str):
     """Altex si Media Galaxy folosesc acelasi API de catalog (fenrir.<site>)."""
-    host = urlparse(base).netloc.replace("fenrir.", "")
-    site, cdn = host, "lcdn." + host
     d = json.loads(body)
     prods = d.get("products") or (d.get("data") or {}).get("products") or d.get("items") or []
+    return _fenrir_items(prods, base)
+
+
+def _fenrir_items(prods, base: str) -> list[dict]:
+    host = urlparse(base).netloc.replace("fenrir.", "").replace("www.", "")
+    site, cdn = host, "lcdn." + host
     out = []
     for x in prods:
-        price = parse_price(x.get("price"))
-        special = parse_price(x.get("special_price") or x.get("final_price"))
-        regular = parse_price(x.get("regular_price") or x.get("old_price"))
+        price = _num(x.get("price"))
+        special = _num(x.get("special_price") or x.get("final_price"))
+        regular = _num(x.get("regular_price") or x.get("old_price"))
         if special and (not price or special < price):
             regular, price = regular or price, special
         url = x.get("url")
@@ -424,10 +435,77 @@ def parse_fenrir(body: str, base: str):
         if st is None and "in_stock" in x:
             st = x["in_stock"]
         stock = None if st is None else ("In stoc" if st in (1, True, "in_stock", "1") else "Stoc epuizat")
+        if not price or not (x.get("name") or x.get("title")):
+            continue
         out.append({"title": x.get("name") or x.get("title"), "url": urljoin(f"https://{site}/", url or ""),
                     "price": price, "old_price": regular if regular and price and regular > price else None,
-                    "image": img, "stock": stock})
+                    "image": img if isinstance(img, str) else None, "stock": stock})
     return out
+
+
+_PRICE_KEYS = ("price", "final_price", "special_price", "regular_price")
+
+
+def _looks_like_product(x) -> bool:
+    return (isinstance(x, dict) and isinstance(x.get("name") or x.get("title"), str)
+            and any(x.get(k) not in (None, "", 0) for k in _PRICE_KEYS)
+            and bool(x.get("url_key") or x.get("url") or x.get("sku")))
+
+
+def _walk_products(node, found: list, depth: int = 0):
+    if depth > 40 or len(found) > 500:
+        return
+    if isinstance(node, dict):
+        if _looks_like_product(node):
+            found.append(node)
+            return
+        for v in node.values():
+            _walk_products(v, found, depth + 1)
+    elif isinstance(node, list):
+        for v in node:
+            _walk_products(v, found, depth + 1)
+
+
+def _json_blobs(html: str):
+    """JSON-urile dintr-o pagina Next.js: __NEXT_DATA__, application/json si fragmentele self.__next_f."""
+    for m in re.finditer(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', html, re.S):
+        try:
+            yield json.loads(m.group(1))
+        except ValueError:
+            pass
+    chunks = []
+    for m in re.finditer(r'self\.__next_f\.push\(\[\d+,\s*("(?:[^"\\]|\\.)*")\]\)', html, re.S):
+        try:
+            chunks.append(json.loads(m.group(1)))
+        except ValueError:
+            pass
+    text = "".join(chunks)
+    dec, i = json.JSONDecoder(), 0
+    while True:
+        i = text.find("{", i)
+        if i < 0:
+            break
+        try:
+            obj, end = dec.raw_decode(text, i)
+            yield obj
+            i = end
+        except ValueError:
+            i += 1
+
+
+def parse_altex(html: str, base: str) -> list[dict]:
+    """Pagina de cautare altex.ro/cauta/?q= (Next.js): produsele din datele paginii, altfel din HTML."""
+    if html.lstrip().startswith("{"):
+        return parse_fenrir(html, base)
+    found: list = []
+    for blob in _json_blobs(html):
+        _walk_products(blob, found)
+    items, seen = [], set()
+    for it in _fenrir_items(found, base):
+        if it["url"] not in seen:
+            seen.add(it["url"])
+            items.append(it)
+    return items or parse_generic(html, base)
 
 
 def parse_woocommerce(body: str, base: str):
@@ -499,6 +577,7 @@ PLATFORMS: dict[str, dict] = {
     "pcgarage": {"parse": parse_pcgarage, "label": "PC Garage"},
     "evomag": {"parse": parse_evomag, "label": "evoMAG"},
     "fenrir": {"parse": parse_fenrir, "json": True, "label": "Altex / Media Galaxy (API)"},
+    "altex": {"parse": parse_altex, "label": "Altex (pagina de căutare)"},
     "magento": {"parse": parse_magento, "label": "Magento 2", "template": "{base}/catalogsearch/result/?q={q+}"},
     "shopify": {"parse": parse_shopify, "json": True, "label": "Shopify",
                 "template": "{base}/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10"},
@@ -517,8 +596,8 @@ PLATFORMS: dict[str, dict] = {
 BUILTIN_STORES = [
     {"id": "emag", "name": "eMAG", "platform": "emag", "color": "#005EB8",
      "search_url": "https://www.emag.ro/search/{q}", "homepage": "https://www.emag.ro"},
-    {"id": "altex", "name": "Altex", "platform": "fenrir", "color": "#E4002B",
-     "search_url": "https://fenrir.altex.ro/v2/catalog/search/{q}?size=48", "homepage": "https://altex.ro"},
+    {"id": "altex", "name": "Altex", "platform": "altex", "color": "#E4002B",
+     "search_url": "https://altex.ro/cauta/?q={q+}", "homepage": "https://altex.ro"},
     {"id": "mediagalaxy", "name": "Media Galaxy", "platform": "fenrir", "color": "#6A1B9A",
      "search_url": "https://fenrir.mediagalaxy.ro/v2/catalog/search/{q}?size=48",
      "homepage": "https://mediagalaxy.ro"},

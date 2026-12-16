@@ -59,6 +59,9 @@ def template_from_form(html: str, base: str) -> str | None:
     return None
 
 
+HOST_PLATFORMS = {"altex.ro": "altex"}
+
+
 def detect_platform(html: str) -> str | None:
     for name, rx in SIGNATURES:
         if rx.search(html):
@@ -92,6 +95,9 @@ async def analyse(client, url: str, headers: dict) -> dict:
         notes.append(f"pagina principala nu s-a deschis ({type(e).__name__})")
 
     platform = detect_platform(html) if html else None
+    host = urlparse(base).netloc.replace("www.", "")
+    if host in HOST_PLATFORMS:  # site-uri cu parser dedicat (ex: altex.ro/cauta/?q=)
+        platform = HOST_PLATFORMS[host]
     from_link = template_from_search_url(url)
     if platform and PLATFORMS[platform].get("template") and (PLATFORMS[platform].get("json") or not from_link):
         search_url = PLATFORMS[platform]["template"].replace("{base}", base)

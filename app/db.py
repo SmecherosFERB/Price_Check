@@ -175,8 +175,21 @@ def admin_password_is_default() -> bool:
 STORE_FIELDS = ("name", "search_url", "platform", "color", "enabled", "verified", "comparator", "homepage", "notes")
 
 
+# adrese vechi ale magazinelor incorporate, inlocuite automat la pornire (doar daca adminul nu le-a schimbat)
+OUTDATED_URLS = {
+    "altex": {"https://fenrir.altex.ro/v2/catalog/search/{q}?size=48"},
+}
+
+
 def seed_stores(builtin: list[dict]):
     """Adauga magazinele incorporate care lipsesc (nu le suprascrie pe cele editate de admin)."""
+    by_id = {s["id"]: s for s in builtin}
+    for sid, old_urls in OUTDATED_URLS.items():
+        new = by_id.get(sid)
+        row = q("SELECT search_url FROM stores WHERE id=?", (sid,))
+        if new and row and row[0]["search_url"] in old_urls:
+            x("UPDATE stores SET search_url=?, platform=?, cooldown_until=0, fail_streak=0 WHERE id=?",
+              (new["search_url"], new["platform"], sid))
     existing = {r["id"] for r in q("SELECT id FROM stores")}
     for s in builtin:
         if s["id"] in existing:

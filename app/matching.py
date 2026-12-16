@@ -107,8 +107,13 @@ def price_from_element(el) -> float | None:
         return None
     sup = el.find("sup")
     if sup is not None:
-        whole = "".join(t for t in el.find_all(string=True, recursive=False))
-        whole = re.sub(r"\D", "", whole)
+        # partea intreaga = textul dinaintea <sup>, oricat de adanc ("<span>3.999</span><sup>,99</sup>")
+        before = []
+        for t in el.find_all(string=True):
+            if sup in t.parents:
+                break
+            before.append(str(t))
+        whole = re.sub(r"\D", "", "".join(before)[-12:])
         dec = re.sub(r"\D", "", sup.get_text())[:2] or "0"
         if whole:
             return float(f"{whole}.{dec}") or None
