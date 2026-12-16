@@ -69,7 +69,7 @@ td .actions{flex-wrap:nowrap;gap:5px}td .ghost{padding:5px 9px;font-size:12px}td
 .list li{padding:5px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
 .list{list-style:none;margin:0;padding:0}
 section{display:none}section.on{display:block}
-@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:20;height:auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}aside .logo{margin:0;flex:none}aside .logo span{display:none}aside nav{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}aside nav::-webkit-scrollbar{display:none}aside nav a{white-space:nowrap;margin:0;padding:7px 10px;font-size:13px}aside .bottom{position:static;margin:0;display:flex;gap:6px;flex:none}aside .bottom .ghost:first-child{display:none}.grid4{grid-template-columns:repeat(2,1fr)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:20;height:auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}aside .logo{margin:0;flex:none}aside .logo span{display:none}aside nav{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}aside nav::-webkit-scrollbar{display:none}aside nav a{white-space:nowrap;margin:0;padding:7px 10px;font-size:13px}aside .bottom{position:static;margin:0;display:flex;gap:6px;flex:none}aside #ver{display:none!important}aside .bottom .ghost:first-child{display:none}.grid4{grid-template-columns:repeat(2,1fr)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
 </style>
 </head>
 <body>
@@ -83,7 +83,7 @@ section{display:none}section.on{display:block}
     <a data-s="settings">⚙️ Setări globale</a>
     <a data-s="security">🔒 Securitate & backup</a>
   </nav>
-  <div class="bottom"><a class="ghost" href="/">← Căutare</a><button class="ghost" id="theme" title="Temă deschisă / închisă" aria-label="Schimbă tema">◐</button></div>
+  <div class="bottom"><span class="mut" id="ver" style="font-size:11px;display:block;margin:0 4px 8px"></span><a class="ghost" href="/">← Căutare</a><button class="ghost" id="theme" title="Temă deschisă / închisă" aria-label="Schimbă tema">◐</button></div>
 </aside>
 <main>
 
@@ -180,6 +180,7 @@ function show(s){document.querySelectorAll('nav a').forEach(a=>a.classList.toggl
 // ---------- prezentare ----------
 async function loadOverview(){
   const d=await api('overview'), st=await api('stores');
+  $('ver').textContent=d.version?`versiune ${d.version} · pornit ${ago(d.started)}`:'';
   const active=st.stores.filter(s=>s.enabled), paused=st.stores.filter(s=>s.paused), ok=active.filter(s=>s.last_ok&&!s.last_error);
   $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ Folosești o parolă implicită sau slabă (de ex. <b>admin</b> / <b>schimba-ma</b>). Schimb-o din <a href="#security" onclick="show(\'security\')">Securitate</a> sau setează variabila ADMIN_PASSWORD în compose.</div>':'';
   $('statsGrid').innerHTML=[['Magazine active',active.length+' / '+st.stores.length],['Funcționează',ok.length],['În pauză',paused.length],['Căutări (24h)',d.stats.searches_24h],

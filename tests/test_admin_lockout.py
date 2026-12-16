@@ -89,3 +89,11 @@ def test_export_import_roundtrip_with_watches(monkeypatch, tmp_path):
     res = c.post("/api/admin/import", json=data, auth=auth).json()
     assert res["ok"] and res["skipped"] == 1 and res["watches"] >= 1
     assert c.post("/api/admin/import", json={"settings": {"retries": "x"}}, auth=auth).status_code == 400
+
+
+def test_health_reports_code_version(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    import app as appmod
+    v = TestClient(appmod.app).get("/api/health").json()["version"]
+    assert len(v) == 7 and v == appmod.VERSION

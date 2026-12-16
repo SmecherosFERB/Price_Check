@@ -1,5 +1,6 @@
 """PretRadar - cauta un produs in magazinele din Romania si arata cele mai ieftine oferte."""
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -24,6 +25,21 @@ REASON_ORDER = {"peste limita per magazin": 0, "resigilat / second-hand": 1, "ac
                 "duplicat": 4, "cuvânt blocat": 5, "fără stoc": 1}
 
 app = FastAPI(title="PretRadar", docs_url=None, redoc_url=None)
+
+
+def _code_version() -> str:
+    """Amprenta codului (primele 7 caractere): se schimba la fiecare actualizare din Dockge."""
+    h = hashlib.sha1()
+    base = os.path.dirname(os.path.abspath(__file__))
+    for name in sorted(os.listdir(base)):
+        if name.endswith((".py", ".html")):
+            with open(os.path.join(base, name), "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()[:7]
+
+
+VERSION = _code_version()
+STARTED = time.time()
 _hits: dict[str, list[float]] = {}
 
 
@@ -476,7 +492,7 @@ async def api_config():
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "stores": len(db.stores(enabled_only=True))}
+    return {"ok": True, "stores": len(db.stores(enabled_only=True)), "version": VERSION, "started": STARTED}
 
 
 # ---------- admin ----------
@@ -484,7 +500,7 @@ async def health():
 @app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
 async def admin_overview():
     return {"stats": db.stats(), "popular": db.popular_searches(15), "recent": db.recent_searches(20),
-            "zero": db.zero_result_searches(15),
+            "zero": db.zero_result_searches(15), "version": VERSION, "started": STARTED,
             "default_password": db.admin_password_is_default(), "events": list(fetcher.EVENTS)[:60]}
 
 
