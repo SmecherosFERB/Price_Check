@@ -46,6 +46,13 @@ Pentru actualizare: în Dockge, **Update** pe stack.
 Unele magazine mari (eMAG, Flanco, PC Garage etc.) au protecție anti-bot. De pe un server de acasă din România
 merg de obicei; dacă un magazin te blochează, apare „blocat” / „pauză” și aplicația merge mai departe cu celelalte.
 
+## Securitate
+
+- admin cu parolă (hash PBKDF2); după 10 parole greșite de la același IP în 10 minute, login-ul e blocat temporar;
+- antete `nosniff`, `SAMEORIGIN`, `no-referrer`; răspunsurile admin nu se salvează în cache;
+- `X-Forwarded-For` e crezut doar de la proxy-uri din rețele private (Nginx Proxy Manager, Traefik etc.).
+  Dacă proxy-ul tău e în altă parte, setează `FORWARDED_ALLOW_IPS` în compose.
+
 ## Dezvoltare
 
 ```bash
