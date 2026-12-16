@@ -138,9 +138,12 @@ section{display:none}section.on{display:block}
 </section>
 
 <section id="security">
-  <h1>Securitate & backup</h1><p class="sub">Parola de admin și exportul configurației.</p>
+  <h1>Securitate & backup</h1><p class="sub">Acces la admin și exportul configurației.</p>
   <div class="two">
-    <div class="card"><h2>Schimbă parola de admin</h2>
+    <div class="card" id="authOff" style="display:none"><h2>Acces fără parolă</h2>
+      <p class="mut">Adminul e deschis, fără utilizator și parolă — potrivit pentru un server privat, accesibil doar din rețeaua ta.</p>
+      <p class="mut">Dacă vrei totuși parolă (de ex. expui aplicația pe internet), adaugă în compose <code>ADMIN_AUTH: "on"</code> și <code>ADMIN_PASSWORD: "parola-ta"</code>, apoi Update.</p></div>
+    <div class="card" id="authOn"><h2>Schimbă parola de admin</h2>
       <div class="field"><label>Parolă nouă (minim 6 caractere)</label><input type="password" id="pw1"></div>
       <div class="field" style="margin-top:10px"><label>Repetă parola</label><input type="password" id="pw2"></div>
       <div class="actions" style="margin-top:12px"><button class="btn" id="savePw">Schimbă parola</button></div>
@@ -180,6 +183,7 @@ function show(s){document.querySelectorAll('nav a').forEach(a=>a.classList.toggl
 // ---------- prezentare ----------
 async function loadOverview(){
   const d=await api('overview'), st=await api('stores');
+  $('authOff').style.display=d.auth?'none':'';$('authOn').style.display=d.auth?'':'none';
   $('ver').textContent=d.version?`versiune ${d.version} · pornit ${ago(d.started)}`:'';
   const active=st.stores.filter(s=>s.enabled), paused=st.stores.filter(s=>s.paused), ok=active.filter(s=>s.last_ok&&!s.last_error);
   $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ Folosești o parolă implicită sau slabă (de ex. <b>admin</b> / <b>schimba-ma</b>). Schimb-o din <a href="#security" onclick="show(\'security\')">Securitate</a> sau setează variabila ADMIN_PASSWORD în compose.</div>':'';

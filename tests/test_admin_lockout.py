@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 def test_admin_locks_out_after_many_wrong_passwords(monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ADMIN_AUTH", "on")
     monkeypatch.setattr("time.sleep", lambda s: None)
     from fastapi.testclient import TestClient
     import app as appmod
@@ -97,3 +98,16 @@ def test_health_reports_code_version(monkeypatch, tmp_path):
     import app as appmod
     v = TestClient(appmod.app).get("/api/health").json()["version"]
     assert len(v) == 7 and v == appmod.VERSION
+
+
+def test_admin_is_open_by_default_on_a_private_server(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("ADMIN_AUTH", raising=False)
+    from fastapi.testclient import TestClient
+    import app as appmod
+    c = TestClient(appmod.app)
+    assert c.get("/admin").status_code == 200
+    ov = c.get("/api/admin/overview").json()
+    assert ov["auth"] is False and ov["default_password"] is False
+    monkeypatch.setenv("ADMIN_AUTH", "on")
+    assert c.get("/api/admin/overview").status_code == 401

@@ -5,10 +5,9 @@ Caută un produs și compară ofertele din magazinele online din România, în t
 ## Pornire în Dockge
 
 Lipește `docker-compose.yml` ca stack nou și apasă **Deploy**. Imaginea se construiește direct din acest repo.
-Schimbă `ADMIN_PASSWORD` înainte de prima pornire.
 
 - Căutare: `http://IP-SERVER:8180`
-- Admin: `http://IP-SERVER:8180/admin` (utilizator: orice, parola: `ADMIN_PASSWORD`)
+- Admin: `http://IP-SERVER:8180/admin` — fără utilizator și parolă (aplicația e pe serverul tău privat)
 
 Datele (magazine, setări, istoric de prețuri) stau în volumul `pretradar-data`, deci rămân la actualizări.
 Pentru actualizare: în Dockge, **Update** pe stack.
@@ -55,7 +54,9 @@ merg de obicei; dacă un magazin te blochează, apare „blocat” / „pauză�
 
 ## Securitate
 
-- admin cu parolă (hash PBKDF2); după 10 parole greșite de la același IP în 10 minute, login-ul e blocat temporar;
+- adminul e deschis implicit. Dacă expui aplicația pe internet, pune în compose `ADMIN_AUTH: "on"` și
+  `ADMIN_PASSWORD: "..."`: atunci se cere parola (hash PBKDF2), iar după 10 parole greșite de la același IP
+  în 10 minute login-ul e blocat temporar;
 - antete `nosniff`, `SAMEORIGIN`, `no-referrer`; răspunsurile admin nu se salvează în cache;
 - `X-Forwarded-For` e crezut doar de la proxy-uri din rețele private (Nginx Proxy Manager, Traefik etc.).
   Dacă proxy-ul tău e în altă parte, setează `FORWARDED_ALLOW_IPS` în compose.

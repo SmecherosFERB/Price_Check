@@ -1,6 +1,6 @@
 # PretRadar - compara preturi in magazinele din Romania.
 # Lipeste in Dockge ca stack nou si apasa Deploy. Imaginea se construieste direct din GitHub.
-# Panoul de admin: http://IP-SERVER:8180/admin (utilizator: orice, parola: ADMIN_PASSWORD de mai jos).
+# Panoul de admin: http://IP-SERVER:8180/admin (fara utilizator si parola - serverul e privat).
 services:
   pretradar:
     build:
@@ -10,8 +10,10 @@ services:
     restart: unless-stopped
     ports:
       - "8180:8000"
-    environment:
-      ADMIN_PASSWORD: "schimba-ma"   # parola initiala de admin (o poti schimba apoi din panou)
+    # Daca expui aplicatia pe internet si vrei parola la admin, decomenteaza:
+    # environment:
+    #   ADMIN_AUTH: "on"
+    #   ADMIN_PASSWORD: "parola-ta"
     volumes:
       - pretradar-data:/data          # baza de date: magazine, setari, istoric preturi
 

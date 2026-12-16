@@ -57,7 +57,7 @@ def rate_limited(ip: str, per_minute: int) -> bool:
         for k in [k for k, v in _hits.items() if not v or now - v[-1] > 60]:
             _hits.pop(k, None)
     return limited
-security = HTTPBasic(realm="PretRadar admin")
+security = HTTPBasic(realm="PretRadar admin", auto_error=False)
 
 
 @asynccontextmanager
@@ -166,14 +166,21 @@ _failed_logins: dict[str, list[float]] = {}
 LOGIN_MAX_FAILS, LOGIN_WINDOW = 10, 600
 
 
-def require_admin(request: Request, cred: HTTPBasicCredentials = Depends(security)):
+def auth_enabled() -> bool:
+    """Implicit adminul e deschis (aplicatia sta pe un server privat). Parola se cere doar cu ADMIN_AUTH=on."""
+    return os.getenv("ADMIN_AUTH", "off").strip().lower() in ("1", "on", "true", "yes", "da")
+
+
+def require_admin(request: Request, cred: HTTPBasicCredentials | None = Depends(security)):
+    if not auth_enabled():
+        return True
     ip = request.client.host if request.client else "?"
     now = time.time()
     fails = [t for t in _failed_logins.get(ip, []) if now - t < LOGIN_WINDOW]
     if len(fails) >= LOGIN_MAX_FAILS:
         wait = int(LOGIN_WINDOW - (now - fails[0])) // 60 + 1
         raise HTTPException(429, f"Prea multe parole greșite. Încearcă din nou peste {wait} min.")
-    if not db.check_admin_password(cred.password):
+    if cred is None or not db.check_admin_password(cred.password):
         fails.append(now)
         _failed_logins[ip] = fails
         fetcher.log_event({"name": "Admin"}, "warn", f"parolă greșită de la {ip} ({len(fails)}/{LOGIN_MAX_FAILS})")
@@ -501,7 +508,7 @@ async def health():
 async def admin_overview():
     return {"stats": db.stats(), "popular": db.popular_searches(15), "recent": db.recent_searches(20),
             "zero": db.zero_result_searches(15), "version": VERSION, "started": STARTED,
-            "default_password": db.admin_password_is_default(), "events": list(fetcher.EVENTS)[:60]}
+            "auth": auth_enabled(), "default_password": auth_enabled() and db.admin_password_is_default(), "events": list(fetcher.EVENTS)[:60]}
 
 
 @app.get("/api/admin/settings", dependencies=[Depends(require_admin)])
