@@ -317,6 +317,7 @@ function render(){
   h+='<div class="list">'+list.map((o,i)=>{
     const isBest=o.url===d.best_url, dp=disc(o);
     const lowNow=o.history&&o.price<=o.history.min+0.01&&o.history.max>o.price;
+    const drop=o.history&&o.history.max>o.price?Math.round((1-o.price/o.history.max)*100):0;
     return `<div class="item ${isBest?'best':''} ${o.out_of_stock?'oos':''}">
       <div class="rank">${i+1}</div>
       <a class="thumb" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${o.image?`<img src="${esc(o.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a>
@@ -326,7 +327,7 @@ function render(){
           ${o.out_of_stock?'<span class="b oos">FĂRĂ STOC</span>':''}
           ${o.refurbished?'<span class="b ref">RESIGILAT / SH</span>':''}
           ${o.suspect?'<span class="b sus" title="Prețul e mult sub celelalte oferte. Poate fi accesoriu, alt model sau o greșeală.">⚠ VERIFICĂ</span>':''}
-          ${lowNow?'<span class="b low">minim 30 zile</span>':''}
+          ${lowNow?'<span class="b low">minim 30 zile</span>':''}${drop>=3?`<span class="b low" title="Față de cel mai mare preț văzut în ultimele 30 de zile (${fmt(o.history.max)} lei)">↓ ${drop}%</span>`:''}
           ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}</div></div>
       <div class="price">${o.price_from?'<span class="from">de la</span>':''}<b>${fmt(o.price)}</b><small>lei</small>
         ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
