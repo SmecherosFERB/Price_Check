@@ -429,6 +429,10 @@ _suggest_cache: dict[str, tuple[float, list]] = {}
 @app.get("/api/suggest")
 async def api_suggest(q: str = Query("", max_length=100)):
     q = q.strip()
+    if db.settings().get("autocorrect", True) and len(q.split()) > 1:
+        # corectam cuvintele deja scrise complet; ultimul poate fi inca pe jumatate
+        head, last = q.rsplit(" ", 1)
+        q = f"{correct_query(head, db.vocabulary())} {last}"
     words = norm(q).split()
     if not words or len("".join(words)) < 2:
         popular = [p["q"] for p in db.popular_searches(8)]
