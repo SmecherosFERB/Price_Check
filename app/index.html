@@ -108,6 +108,8 @@ details.hidden .r a{text-decoration:none}
 .modal h3{margin:0 0 4px;font-size:16px}
 .skel{height:108px;border-radius:var(--r);background:linear-gradient(90deg,var(--panel) 0%,var(--panel2) 50%,var(--panel) 100%);background-size:200% 100%;animation:sk 1.2s infinite;border:1px solid var(--line)}
 @keyframes sk{to{background-position:-200% 0}}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.quick span{font-size:12px;color:var(--mut);align-self:center;margin-right:2px}
+.quick a{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--panel2);text-decoration:none;cursor:pointer}.quick a:hover{color:var(--acc-d)}
 .watch{margin:22px 0 6px}
 .watch h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -154,6 +156,7 @@ details.hidden .r a{text-decoration:none}
     <label class="chip" data-t="acc"><input type="checkbox" id="acc">Accesorii</label>
   </div>
 
+  <div class="quick" id="quick"></div>
   <div class="watch" id="watch"></div>
   <div class="progress" id="prog"><div></div></div>
   <div class="ptext" id="ptext"></div>
@@ -229,7 +232,9 @@ async function suggest(){
   renderAc([['Căutări recente',rec.map(t=>({text:t,icon:'🕘'}))],['Produse',d.suggestions.filter(s=>!rec.includes(s)).map(t=>({text:t}))]]);
 }
 $('q').addEventListener('input',()=>{clearTimeout(acTimer);acTimer=setTimeout(suggest,220)});
-$('q').addEventListener('focus',()=>{if(!$('q').value.trim())suggest()});
+let touched=false; ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>touched=true,{once:true,capture:true}));
+$('q').addEventListener('focus',()=>{if(touched&&!$('q').value.trim())suggest()});
+$('q').addEventListener('click',()=>{if(!$('q').value.trim()&&!$('ac').classList.contains('open'))suggest()});
 $('q').addEventListener('keydown',e=>{
   if(!$('ac').classList.contains('open'))return;
   const els=$('ac').querySelectorAll('.it');
@@ -247,7 +252,7 @@ async function run(e){
   acReq++; clearTimeout(acTimer); closeAc(); $('q').blur(); addRecent(q); history.replaceState(null,'','?q='+encodeURIComponent(q));
   if(ctrl)ctrl.abort(); ctrl=new AbortController();
   $('b').disabled=true; $('b').textContent='Caut…';
-  state.data=null; $('watch').innerHTML=''; $('out').innerHTML='<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>';
+  state.data=null; $('watch').innerHTML=''; $('quick').innerHTML=''; $('out').innerHTML='<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>';
   setProgress(0,1,'Pornesc căutarea…');
   const p=new URLSearchParams({q,limit:$('lim').value,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
@@ -414,7 +419,13 @@ function askWatch(q,existing){
 
 $('f').addEventListener('submit',run);
 document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('q').focus();$('q').select()}});
+async function loadQuick(){
+  const rec=recent().slice(0,6), pop=(await fetch('api/suggest?q=').then(r=>r.json()).catch(()=>({popular:[]}))).popular.filter(p=>!rec.includes(p)).slice(0,6);
+  $('quick').innerHTML=(rec.length?'<span>Recente:</span>'+rec.map(t=>`<a data-q="${esc(t)}">${esc(t)}</a>`).join(''):'')+(pop.length?'<span style="margin-left:8px">Populare:</span>'+pop.map(t=>`<a data-q="${esc(t)}">${esc(t)}</a>`).join(''):'');
+  $('quick').querySelectorAll('a').forEach(a=>a.onclick=()=>pick(a.dataset.q));
+}
 loadWatches();
+if(!location.search.includes('q='))loadQuick();
 loadConfig().then(()=>{const p=new URLSearchParams(location.search).get('q'); if(p){$('q').value=p;run()}});
 </script>
 </body>

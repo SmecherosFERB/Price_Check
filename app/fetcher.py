@@ -27,6 +27,7 @@ TEMPORARY_CODES = {500, 502, 503, 504, 520, 522, 524}
 _client: httpx.AsyncClient | None = None
 _host_sem: dict[str, asyncio.Semaphore] = {}
 _host_last: dict[str, float] = {}
+_host_limit: dict[str, int] = {}
 _host_lock: dict[str, asyncio.Lock] = {}
 _cache: OrderedDict = OrderedDict()   # (store_id, query) -> (ts, items)
 _inflight: dict = {}                  # aceeasi cautare in curs -> o singura cerere catre magazin
@@ -65,7 +66,10 @@ def clear_cache():
 
 async def _polite_slot(host: str, settings: dict):
     """Asteapta randul la acelasi site: limita de cereri simultane + pauza minima intre cereri."""
-    sem = _host_sem.setdefault(host, asyncio.Semaphore(max(1, int(settings["per_host_concurrency"]))))
+    limit = max(1, int(settings["per_host_concurrency"]))
+    if _host_limit.get(host) != limit:  # setarea s-a schimbat din admin
+        _host_sem[host], _host_limit[host] = asyncio.Semaphore(limit), limit
+    sem = _host_sem[host]
     await sem.acquire()
     lock = _host_lock.setdefault(host, asyncio.Lock())
     async with lock:
@@ -201,8 +205,8 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
             break  # dupa un timeout nu mai reincercam: am pierde tot timpul cautarii
         if r is not None:
             if r.status_code in (200, 206):
-                try:
-                    items = parse_store(store["platform"], r.text, str(r.url))
+                try:  # parsarea pe un fir separat, ca sa nu blocheze celelalte magazine
+                    items = await asyncio.to_thread(parse_store, store["platform"], r.text, str(r.url))
                     error = None
                 except Exception as e:  # noqa: BLE001
                     error = explain(exc=e if isinstance(e, ValueError) else ValueError(str(e)))

@@ -30,7 +30,10 @@ DEFAULT_SETTINGS = {
     "blocked_words": "",            # titlurile care contin aceste cuvinte nu apar niciodata
     "suggest_from_web": True,       # autocompletare si din ShopMania
     "api_rate_per_minute": 30,
-    "watch_interval_hours": 6.0,    # la cate ore reverificam produsele urmarite (0 = oprit)      # cautari pe minut de la acelasi IP (protejeaza serverul); 0 = fara limita
+    "watch_interval_hours": 6.0,    # la cate ore reverificam produsele urmarite (0 = oprit)
+    "notify_url": "",               # ntfy.sh/<topic>, webhook Discord sau orice URL care primeste POST
+    "notify_drop_percent": 5.0,     # anunta si cand pretul scade cu cel putin atat (%)
+    "keep_history_days": 180,       # cat timp pastram istoricul de preturi si cautari      # cautari pe minut de la acelasi IP (protejeaza serverul); 0 = fara limita
 }
 
 _lock = threading.RLock()
@@ -324,6 +327,15 @@ def update_watch(watch_id: int, best: dict | None, offers: int):
       "WHERE id=?", (now, prev, best["price"], best["url"], best["store"], best["title"],
                      min(lowest, best["price"]) if lowest else best["price"], offers, watch_id))
     x("INSERT INTO watch_points(watch_id, ts, best) VALUES(?,?,?)", (watch_id, now, best["price"]))
+
+
+def cleanup(days: int):
+    cutoff = time.time() - days * 86400
+    day = time.strftime("%Y-%m-%d", time.localtime(cutoff))
+    x("DELETE FROM prices WHERE day < ?", (day,))
+    x("DELETE FROM searches WHERE ts < ?", (cutoff,))
+    x("DELETE FROM watch_points WHERE ts < ?", (cutoff,))
+    x("DELETE FROM names WHERE last_seen < ? AND hits < 3", (cutoff,))
 
 
 def stats() -> dict:

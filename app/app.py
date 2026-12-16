@@ -64,14 +64,41 @@ async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None =
     return data
 
 
+async def notify(settings: dict, title: str, message: str, url: str | None = None):
+    """Trimite o notificare: ntfy (text simplu), Discord (JSON) sau orice webhook (text)."""
+    target = (settings.get("notify_url") or "").strip()
+    if not target.startswith("http"):
+        return False
+    try:
+        if "discord.com/api/webhooks" in target or "discordapp.com/api/webhooks" in target:
+            await fetcher.client().post(target, json={"content": f"**{title}**\n{message}\n{url or ''}"}, timeout=10)
+        else:
+            headers = {"Title": title.encode("ascii", "ignore").decode(), "Tags": "moneybag"}
+            if url:
+                headers["Click"] = url
+            await fetcher.client().post(target, content=message.encode(), headers=headers, timeout=10)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def refresh_watch(w: dict, settings: dict):
     o = w["opts"] or {}
     opts = parse_opts(5, o.get("per_store"), o.get("accessories"), o.get("refurb"), True, settings)
     data = await run_search(w["q"], opts, settings, set(o.get("stores") or []))
     best = next((x for x in data["offers"] if x["url"] == data["best_url"]), None)
+    old = w.get("best")
     db.update_watch(w["id"], best, data["total"])
-    if best:
-        db.record_prices([best])
+    if not best:
+        return
+    db.record_prices([best])
+    price, target = best["price"], w.get("target")
+    hit_now = target and price <= target and not (old is not None and old <= target)
+    drop = old and price < old and (old - price) / old * 100 >= float(settings["notify_drop_percent"])
+    if hit_now or drop:
+        why = f"a ajuns la ținta de {target:.2f} lei" if hit_now else f"a scăzut de la {old:.2f} lei"
+        await notify(settings, f"PretRadar: {w['q']}",
+                     f"{w['q']}: {price:.2f} lei la {best['store']} ({why}).", best["url"])
 
 
 async def watch_loop():
@@ -81,6 +108,7 @@ async def watch_loop():
         try:
             settings = db.settings()
             hours = float(settings["watch_interval_hours"])
+            db.cleanup(int(settings["keep_history_days"]))
             if hours > 0:
                 for w in db.watches():
                     if time.time() - (w["last_run"] or 0) >= hours * 3600:
@@ -163,7 +191,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                     "median": statistics.median(prices) if prices else None, "offers": len(capped),
                     "stores_with_offers": len({o["store_id"] for o in capped})},
         "hidden": {"counts": counts, "items": hidden[:200]},
-        "did_you_mean": did_you_mean(q, all_titles) if not capped else [],
+        "did_you_mean": did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300)) if not capped else [],
         "_all_titles": all_titles,
     }
 
@@ -413,6 +441,24 @@ async def admin_settings():
 @app.put("/api/admin/settings", dependencies=[Depends(require_admin)])
 async def admin_save_settings(values: dict = Body(...)):
     return db.save_settings(values)
+
+
+@app.post("/api/admin/notify-test", dependencies=[Depends(require_admin)])
+async def admin_notify_test():
+    ok = await notify(db.settings(), "PretRadar", "Test: notificările funcționează.", None)
+    if not ok:
+        raise HTTPException(400, "Nu am putut trimite. Verifică adresa de notificare din setări.")
+    return {"ok": True}
+
+
+@app.post("/api/admin/stores/disable-blocked", dependencies=[Depends(require_admin)])
+async def admin_disable_blocked():
+    n = 0
+    for s in db.stores(enabled_only=True):
+        if (s["last_error"] or "").startswith(("blocat", "în pauză")) and not s["last_ok"]:
+            db.update_store(s["id"], {"enabled": False})
+            n += 1
+    return {"disabled": n}
 
 
 @app.post("/api/admin/password", dependencies=[Depends(require_admin)])

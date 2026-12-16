@@ -11,6 +11,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--acc-d)}nav a,.logo,.ghost{color:inherit}
 .layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
 aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh}
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.4px;text-decoration:none;color:inherit;margin:0 6px 22px}
@@ -100,7 +101,7 @@ section{display:none}section.on{display:block}
   <h1>Magazine</h1><p class="sub">Activează, editează și testează magazinele în care se caută. Un magazin care ne blochează intră automat pe pauză.</p>
   <div class="card" style="padding:6px 10px">
     <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Termen de test (implicit: samsung)" style="max-width:280px">
-      <button class="ghost" id="testAll">▶ Testează toate active</button><span class="mut" id="testInfo"></span></div>
+      <button class="ghost" id="testAll">▶ Testează toate active</button><button class="ghost" id="offBlocked" title="Oprește magazinele care ne-au blocat și n-au mers niciodată">⏸ Oprește magazinele blocate</button><span class="mut" id="testInfo"></span></div>
     <table><thead><tr><th>Activ</th><th>Magazin</th><th>Platformă</th><th>Stare</th><th>Ultimul test</th><th></th></tr></thead><tbody id="storeRows"></tbody></table>
   </div>
 </section>
@@ -131,7 +132,7 @@ section{display:none}section.on{display:block}
 <section id="settings">
   <h1>Setări globale</h1><p class="sub">Se aplică tuturor căutărilor. Valorile implicite sunt alese ca magazinele să nu ne limiteze.</p>
   <div class="card"><div class="form" id="setForm"></div>
-    <div class="actions" style="margin-top:16px"><button class="btn" id="saveSet">Salvează setările</button><button class="ghost" id="clearCache">Golește cache-ul</button></div></div>
+    <div class="actions" style="margin-top:16px"><button class="btn" id="saveSet">Salvează setările</button><button class="ghost" id="clearCache">Golește cache-ul</button><button class="ghost" id="testNotify">🔔 Trimite notificare de test</button></div></div>
 </section>
 
 <section id="security">
@@ -232,6 +233,7 @@ async function testStore(id,btn){
     $('modal').classList.add('open');
   }catch(e){toast(e.message,true)} finally{btn.disabled=false;btn.textContent='Test';loadStores()}
 }
+$('offBlocked').onclick=async()=>{const r=await api('stores/disable-blocked',{method:'POST'});toast(`${r.disabled} magazine oprite`);loadStores()};
 $('testAll').onclick=async()=>{
   const act=STORES.filter(s=>s.enabled);let n=0,ok=0;$('testAll').disabled=true;
   await Promise.all(act.map(async s=>{try{const r=await api('stores/'+s.id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});if(r.found)ok++}catch{}n++;$('testInfo').textContent=`${n}/${act.length} testate · ${ok} funcționează`}));
@@ -284,6 +286,9 @@ const SET_META={
   hide_out_of_stock:['Ascunde produsele fără stoc implicit',''],suggest_from_web:['Autocompletare și din ShopMania','Sugestii mai bune pentru produse noi.'],
   extra_accessory_words:['Cuvinte de accesorii în plus','Separate prin virgulă. Titlurile care încep cu ele sunt tratate ca accesorii.'],
   api_rate_per_minute:['Căutări pe minut per IP','Protejează serverul de folosire abuzivă. 0 = fără limită.'],
+  notify_url:['Notificări (URL)','ntfy: https://ntfy.sh/subiectul-tau (aplicația ntfy pe telefon) · Discord: linkul de webhook. Primești mesaj când un produs urmărit atinge ținta sau scade.'],
+  notify_drop_percent:['Anunță scăderi de preț de minim (%)',''],
+  keep_history_days:['Păstrează istoricul (zile)','Prețurile și căutările mai vechi se șterg automat.'],
   watch_interval_hours:['Reverificare produse urmărite (ore)','La câte ore se recaută automat produsele urmărite. 0 = oprit.'],
   blocked_words:['Cuvinte blocate','Separate prin virgulă. Titlurile care le conțin nu apar niciodată.'],
 };
@@ -297,6 +302,7 @@ async function loadSettings(){
 $('saveSet').onclick=async()=>{const v={};$('setForm').querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.type==='checkbox'?i.checked:i.value);
   try{await api('settings',{method:'PUT',body:v});toast('Setări salvate')}catch(e){toast(e.message,true)}};
 $('clearCache').onclick=async()=>{await api('cache/clear',{method:'POST'});toast('Cache golit')};
+$('testNotify').onclick=async()=>{try{await api('notify-test',{method:'POST'});toast('Notificare trimisă')}catch(e){toast(e.message,true)}};
 
 // ---------- securitate ----------
 $('savePw').onclick=async()=>{if($('pw1').value!==$('pw2').value)return toast('Parolele nu coincid',true);
