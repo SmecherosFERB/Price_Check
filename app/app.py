@@ -200,7 +200,13 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                        "source": res.get("source"), "age": round(res["age"]) if res.get("age") else None,
                        "relaxed": res.get("relaxed")})
 
-    offers.sort(key=lambda o: (o["out_of_stock"], o["price"]))
+    # pretul suspect se calculeaza inainte de duplicate, ca la acelasi titlu sa ramana oferta credibila
+    ref = sorted({(o["url"], o["price"]) for o in offers if not o["out_of_stock"] and not o.get("price_from")})
+    med = statistics.median([p for _, p in ref]) if len(ref) >= 3 else None
+    for o in offers:
+        o["suspect"] = bool(med and o["price"] < med * float(settings["suspect_ratio"]))
+
+    offers.sort(key=lambda o: (o["out_of_stock"], o["suspect"], o["price"]))
     seen, uniq = set(), []
     for o in offers:
         keys = {("u", o["url"]), ("t", o["store_id"], norm(o["title"]))}
@@ -209,11 +215,6 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             continue
         seen |= keys
         uniq.append(o)
-
-    ref = [o["price"] for o in uniq if not o["out_of_stock"] and not o.get("price_from")]
-    med = statistics.median(ref) if len(ref) >= 3 else None
-    for o in uniq:
-        o["suspect"] = bool(med and o["price"] < med * float(settings["suspect_ratio"]))
 
     # locurile per magazin merg intai la ofertele in stoc si cu pret credibil
     per, capped = {}, []

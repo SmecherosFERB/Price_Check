@@ -31,3 +31,15 @@ def test_aggregate_caps_dedupes_and_prefers_credible_prices(monkeypatch, tmp_pat
     assert {"duplicat", "accesoriu", "alt model", "peste limita per magazin"} <= reasons
     assert d["best_url"] == "https://b.ro/p1"
     assert not d["did_you_mean"] and d["broader"] is None
+
+
+def test_duplicate_title_keeps_the_credible_price(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    import db
+    results = {"a": {"items": [_item("Canon EOS R50 Body", 300, "a", 1), _item("Canon EOS R50 Body", 3000, "a", 2)]},
+               "b": {"items": [_item("Canon EOS R50 Body", 2950, "b", 1), _item("Canon EOS R50 Kit", 3300, "b", 2)]}}
+    opts = {"limit": 30, "per_store": 3, "accessories": False, "refurb": False, "in_stock": False}
+    d = appmod.aggregate("canon eos r50", results, opts, db.settings(), {"a": "A", "b": "B"})
+    assert ("a", 3000) in [(o["store_id"], o["price"]) for o in d["offers"]]
+    assert all(o["price"] != 300 for o in d["offers"])
