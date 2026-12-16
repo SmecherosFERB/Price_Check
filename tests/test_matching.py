@@ -73,3 +73,32 @@ def test_generation_phrases_match_plain_number():
         assert reject_reason(title, "airpods pro 2", False) is None, title
     assert reject_reason("Apple AirPods Pro 3", "airpods pro 2", False) == "alt model"
     assert reject_reason("Apple iPad 10th gen 64GB", "ipad 10", False) is None
+
+
+def test_screen_sizes_and_slash_capacity():
+    from matching import reject_reason, relaxed_query
+    assert reject_reason('Televizor LG 55" OLED', "lg 55 inch", False) is None
+    assert reject_reason('Televizor LG 65" OLED', "lg 55 inch", False) == "alt model"
+    assert reject_reason("Televizor LED Samsung, 139 cm, 4K", "tv samsung 55 inch", False) is None
+    assert reject_reason('Laptop ASUS 14" i5', "laptop asus 15.6 inch", False) == "alt model"
+    assert reject_reason('Laptop ASUS 15.6" i5', "laptop asus 15.6 inch", False) is None
+    assert reject_reason("Xiaomi Redmi Note 13 8/256GB", "redmi note 13 8gb 256gb", False) is None
+    assert reject_reason("Televizor Samsung 55 inch", "samsung 55", False) is None
+    assert reject_reason("Notebook Lenovo IdeaPad", "laptop lenovo ideapad", False) is None
+    assert relaxed_query("tv samsung 55 inch negru") == "tv samsung 55"
+
+
+def test_trailing_case_is_accessory_but_charging_case_is_not():
+    from matching import is_accessory
+    assert is_accessory("Native Union Airpods Pro 3 Case - Black", "airpods pro")
+    assert is_accessory("Samsung Galaxy S24 Clear Case", "samsung galaxy s24")
+    assert not is_accessory("Apple AirPods Pro 2 with MagSafe Charging Case (USB-C)", "airpods pro 2")
+    assert not is_accessory("Casti Apple AirPods 4 cu carcasa de incarcare", "airpods 4")
+    assert not is_accessory("Samsung Galaxy S24 256GB + Husa cadou", "samsung galaxy s24")
+
+
+def test_suggestions_need_the_important_words():
+    from matching import rank_suggestions
+    out = rank_suggestions("airpods pro", ["Apple airpods pro", "oppo enco air5 pro", "Cellular Line Pro Urban"])
+    assert out == ["Apple airpods pro"]
+    assert rank_suggestions("samsng galaxy s24", ["Samsung Galaxy S24"]) == ["Samsung Galaxy S24"]

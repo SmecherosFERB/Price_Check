@@ -38,8 +38,14 @@ CATEGORY_WORDS = {"casti", "telefon", "mobil", "smartphone", "tableta", "laptop"
                   "procesor", "sursa", "unitate", "telefoane", "mobile", "tws", "inteligent", "smart"}
 
 
+_INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|inchi\b|inci\b|toli\b|in\b)", re.I)
+_SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", re.I)
+
+
 def norm(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
+    text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
     text = re.sub(r"(?<=[a-z0-9])\+", " plus", text)  # "S24+" -> "s24 plus", "Pro+" -> "pro plus"
     text = re.sub(r"(?<=\d)(pro|max|plus|ultra|lite|mini)\b", r" \1", text)  # "5pro" -> "5 pro"
     # generatii: "(2nd generation)", "gen 2", "generatia a 2-a", "2. gen" -> "2"
@@ -117,6 +123,10 @@ COLOR_GROUPS = [{"negru", "black", "neagra", "negri", "negre", "midnight", "onyx
                 {"auriu", "gold", "aurie"}, {"roz", "pink"}, {"mov", "purple", "violet", "lavender", "lila"},
                 {"portocaliu", "orange"}, {"maro", "brown"}, {"bej", "beige", "crem", "cream"}]
 COLOR_OF = {w: g for g in COLOR_GROUPS for w in g}
+SYNONYM_GROUPS = [{"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
+                  {"telefon", "smartphone", "telefoane"}, {"casti", "headphones", "earbuds", "headset"},
+                  {"ceas", "smartwatch"}, {"boxa", "difuzor", "speaker"}, {"aparat", "camera"}]
+SYNONYMS = {w: g for g in SYNONYM_GROUPS for w in g}
 UNIT_RE = r"(gb|tb|mb|mah|w|hz|inch|in|mp|mm|cm|l|kg|g|m|v|wh|k)"
 
 
@@ -134,7 +144,8 @@ def query_groups(query: str) -> list[list[str]]:
     for tok in norm(query).split():
         # doar numerele simple ("buds 5", "iphone 16", "16e") se lipesc de cuvantul dinainte;
         # codurile de model ("s24", "r50", "a55") sunt complete singure
-        if groups and tok[0].isdigit() and not has_digit(groups[-1][-1]):
+        is_spec = re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE, tok)  # "55inch", "256gb": specificatie, nu model
+        if groups and tok[0].isdigit() and not is_spec and not has_digit(groups[-1][-1]):
             groups[-1].append(tok)
         elif groups and tok in VARIANT_WORDS and any(has_digit(t) for t in groups[-1]):
             groups[-1].append(tok)
@@ -157,6 +168,18 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
         if any(w in COLOR_OF[target] for w in words):
             return True
         return not any(w in COLOR_OF for w in words)
+    inch = re.fullmatch(r"(\d+)inch", target)
+    if inch:  # 55" = 55 inch = 139 cm
+        cm = round(int(inch.group(1)) * 2.54)
+        sizes = {f"{c}cm" for c in range(cm - 1, cm + 2)}
+        for k, w in enumerate(words):
+            if w == target or w in sizes or (w.isdigit() and f"{w}cm" in sizes and k + 1 < len(words)
+                                              and words[k + 1] == "cm"):
+                return True
+        return False
+    if len(group) == 1 and target in SYNONYMS:
+        if any(w in SYNONYMS[target] for w in words):
+            return True
     if target.isdigit():  # "256" gaseste si "256GB", dar nu "2560"
         if any(re.fullmatch(target + UNIT_RE + "?", w) for w in words):
             return True
@@ -164,7 +187,7 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
         acc = ""
         for j in range(i, len(words)):
             acc += words[j]
-            if acc == target:
+            if acc == target or (with_number and target[-1].isdigit() and re.fullmatch(re.escape(target) + UNIT_RE, acc)):
                 nxt = words[j + 1] if j + 1 < len(words) else None
                 if with_number and nxt and nxt not in qwords and is_variant_word(nxt):
                     break  # e alt model (ex: cautam "buds 5", titlul e "buds 5 pro")
@@ -177,12 +200,25 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
     return False
 
 
+TRAILING_ACCESSORY = {"case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
+                      "huse", "folii", "tempered"}
+CHARGING_WORDS = {"charging", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
+                  "with", "including", "include"}
+GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gift"}
+
+
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
     words = norm(title).split()
     qn = norm(query).split()
     qwords = set(qn)
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords for w in words[:3]):
         return True
+    # "AirPods Pro Case", "Galaxy S24 Cover": huse/folii numite dupa produs (dar nu "charging case")
+    for i, w in enumerate(words):
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        if (w in TRAILING_ACCESSORY and w not in qwords and i > 0 and words[i - 1] not in CHARGING_WORDS
+                and nxt not in GIFT_WORDS):
+            return True
     # "X pentru <produsul cautat>": cuvantul de legatura apare inainte de primul cuvant cautat
     if qn and not (qwords & FOR_WORDS):
         first = next((i for i, w in enumerate(words) if w == qn[0] or w.startswith(qn[0])), None)
@@ -293,6 +329,8 @@ def _score(candidate: str, query: str) -> float:
             hits += 0.7
         else:
             best = max(difflib.SequenceMatcher(None, q, w).ratio() for w in cw)
+            if best <= 0.75 and len(q) >= 4 and not has_digit(q):
+                return 0.0  # un cuvant important ("airpods") lipseste cu totul: nu e o sugestie buna
             hits += best * 0.6 if best > 0.75 else 0
     coverage = hits / len(qw)
     brevity = min(1.0, len(qw) / len(cw)) * 0.15
@@ -322,7 +360,7 @@ def did_you_mean(query: str, titles, limit: int = 5) -> list[str]:
 
 
 _SPEC_RE = re.compile(r"\d+(?:[.,]\d+)?\s*(gb|tb|mb|mah|hz|inch|mp|wh)$")
-_SPEC_WORDS = {"ram", "rom", "memorie", "stocare", "dual", "sim", "dualsim", "5g", "4g", "lte", "wifi", "cu", "si",
+_SPEC_WORDS = {"inch", "inci", "inchi", "toli", "ram", "rom", "memorie", "stocare", "dual", "sim", "dualsim", "5g", "4g", "lte", "wifi", "cu", "si",
                "de", "la"}
 
 
