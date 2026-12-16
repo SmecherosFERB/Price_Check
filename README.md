@@ -7,8 +7,7 @@ Cauta un produs si arata cele mai ieftine oferte din magazinele din Romania (eMA
 **Varianta 1 - totul intr-un fisier:** lipeste `docker-compose.yml` ca stack nou. Nu are nevoie de nimic altceva.
 
 **Varianta 2 - din GitHub:** lipeste `docker-compose.github.yml` ca stack nou. Imaginea se construieste
-direct din acest repo (`Dockerfile` + folderul `app/`). Repo-ul e privat, deci pune un token in link
-sau fa repo-ul public.
+direct din acest repo (`Dockerfile` + folderul `app/`).
 
 Apoi deschide `http://IP-SERVER:8180`.
 

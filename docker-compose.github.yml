@@ -1,11 +1,9 @@
-# PretRadar - varianta care construieste imaginea direct din GitHub.
+# PretRadar - construieste imaginea direct din GitHub (repo public).
 # Lipeste in Dockge ca stack nou. Nu are nevoie de .env.
-# Repo-ul e privat: inlocuieste TOKEN cu un GitHub token (Contents: read) sau fa repo-ul public
-# si scrie doar https://github.com/smecherosferb/PRICE-CHECKER.git#claude/nifty-rubin-3dldev
 services:
   pretradar:
     build:
-      context: https://TOKEN@github.com/smecherosferb/PRICE-CHECKER.git#claude/nifty-rubin-3dldev
+      context: https://github.com/smecherosferb/PRICE-CHECKER.git#claude/nifty-rubin-3dldev
     image: pretradar:latest
     restart: unless-stopped
     ports:
