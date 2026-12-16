@@ -51,3 +51,22 @@ def test_settings_are_clamped_and_validated(monkeypatch, tmp_path):
     assert db.settings()["default_limit"] != 10   # nimic salvat cand o valoare e invalida
     with pytest.raises(ValueError):
         db.save_settings({"notify_url": "ntfy.sh/x"})
+
+
+def test_store_fields_are_validated(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    import app as appmod
+    appmod._failed_logins.clear()
+    c = TestClient(appmod.app)
+    auth = ("admin", "admin")
+    bad = [{"name": "X", "search_url": "javascript:alert(1)/{q}"},
+           {"name": "X", "search_url": "https://x.ro/cauta"},
+           {"name": "X", "search_url": "https://x.ro/cauta?q={q}", "color": "red;background:url(x)"}]
+    for body in bad:
+        assert c.post("/api/admin/stores", json=body, auth=auth).status_code == 400
+    r = c.post("/api/admin/stores", json={"name": "Magazin Test", "search_url": "https://x.ro/cauta?q={q}"}, auth=auth)
+    assert r.status_code == 200
+    sid = r.json()["id"]
+    assert c.put(f"/api/admin/stores/{sid}", json={"color": "#12ab34"}, auth=auth).status_code == 200
+    assert c.put(f"/api/admin/stores/{sid}", json={"search_url": "ftp://x"}, auth=auth).status_code == 400

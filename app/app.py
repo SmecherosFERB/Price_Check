@@ -1,8 +1,9 @@
 """PretRadar - cauta un produs in magazinele din Romania si arata cele mai ieftine oferte."""
 import asyncio
 import json
-from contextlib import asynccontextmanager
 import os
+import re
+from contextlib import asynccontextmanager
 import statistics
 import time
 from urllib.parse import quote_plus
@@ -534,10 +535,22 @@ async def admin_stores():
             "platforms": {k: v["label"] for k, v in PLATFORMS.items()}}
 
 
+def check_store_fields(body: dict, new: bool):
+    """Adresa de cautare: http(s) cu {q}; culoarea: #rrggbb (intra in pagina, deci o verificam)."""
+    if new and not (body.get("name") or "").strip():
+        raise HTTPException(400, "Magazinul trebuie să aibă un nume")
+    if new or "search_url" in body:
+        url = (body.get("search_url") or "").strip()
+        if not url.startswith(("https://", "http://")) or "{q" not in url:
+            raise HTTPException(400, "Adresa de căutare trebuie să înceapă cu https:// și să conțină {q} sau {q+}")
+        body["search_url"] = url
+    if body.get("color") and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", body["color"]):
+        raise HTTPException(400, "Culoarea trebuie să fie de forma #1A73E8")
+
+
 @app.post("/api/admin/stores", dependencies=[Depends(require_admin)])
 async def admin_add_store(body: dict = Body(...)):
-    if not body.get("name") or "{q" not in (body.get("search_url") or ""):
-        raise HTTPException(400, "Trebuie nume și o adresă de căutare care conține {q} sau {q+}")
+    check_store_fields(body, new=True)
     if body.get("platform") not in PLATFORMS:
         body["platform"] = "generic"
     return db.add_store(body)
@@ -576,6 +589,7 @@ async def admin_detect(body: dict = Body(...)):
 
 @app.put("/api/admin/stores/{store_id}", dependencies=[Depends(require_admin)])
 async def admin_update_store(store_id: str, body: dict = Body(...)):
+    check_store_fields(body, new=False)
     if "platform" in body and body["platform"] not in PLATFORMS:
         raise HTTPException(400, "Platformă necunoscută")
     s = db.update_store(store_id, body)
