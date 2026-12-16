@@ -17,7 +17,7 @@ Pentru actualizare: în Dockge, **Update** pe stack.
 
 - **Căutare live:** rezultatele apar pe măsură ce răspunde fiecare magazin.
 - **Model exact:** „Buds 5 Pro” nu arată Buds 3 Pro, „iPhone 15” nu arată iPhone 15 Pro, „EOS R50” nu arată R50 V.
-- **Înțelege titlurile:** 55" = 55 inch = 139 cm, „8/256GB”, „2nd generation” = „Gen 2” = „2”, tv = televizor, laptop = notebook.
+- **Înțelege titlurile:** 55" = 55 inch = 139 cm, „8/256GB”, „2nd generation” = „Gen 2” = „2”, tv = televizor, laptop = notebook, PS5 = PlayStation 5 (jocurile și husele nu apar când cauți consola/telefonul).
 - **Reîncercare scurtă:** dacă un magazin nu găsește „samsung galaxy s24 256gb negru”, mai caută o dată „samsung galaxy s24” (rezultatele rămân filtrate exact).
 - **Explică ce ascunde:** „e iphone 15 pro, nu iphone 15”, „lipsește 128gb”, „accesoriu”; buton „Caută mai larg” când nu e nimic.
 - **Accesorii ascunse:** „Cage pentru Canon EOS R50” sau „Husă pentru…” nu apar (opțional se pot include).
@@ -25,7 +25,7 @@ Pentru actualizare: în Dockge, **Update** pe stack.
 - **⚠ VERIFICĂ** pe prețurile suspect de mici față de restul ofertelor.
 - **Limită per magazin**, fără duplicate; lista cu tot ce s-a ascuns și de ce.
 - **Autocompletare** din produsele văzute, căutările populare și ShopMania; „Poate te referi la…” când nu există modelul.
-- **Istoric de preț** pe 30 de zile pentru fiecare ofertă.
+- **Istoric de preț** pe 30 de zile pentru fiecare ofertă, cu insigne „minim 30 zile” și „↓ X%” față de maximul lunii.
 
 ## Admin
 
