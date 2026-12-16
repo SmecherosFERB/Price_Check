@@ -111,3 +111,11 @@ def test_admin_is_open_by_default_on_a_private_server(monkeypatch, tmp_path):
     assert ov["auth"] is False and ov["default_password"] is False
     monkeypatch.setenv("ADMIN_AUTH", "on")
     assert c.get("/api/admin/overview").status_code == 401
+
+
+def test_watch_target_is_validated(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    import app as appmod
+    c = TestClient(appmod.app)
+    assert c.post("/api/watches", json={"q": "canon eos r50", "target": "ieftin"}).status_code == 400

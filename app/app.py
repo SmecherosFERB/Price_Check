@@ -464,8 +464,15 @@ async def api_add_watch(body: dict = Body(...)):
     q = clean_query(" ".join(str(body.get("q") or "").split()))
     if len(q) < 2:
         raise HTTPException(400, "Căutare prea scurtă")
+    if not body.get("exact") and db.settings().get("autocorrect", True):
+        q = correct_query(q, db.vocabulary())
     target = body.get("target")
-    target = float(target) if target not in (None, "") else None
+    try:
+        target = float(str(target).replace(",", ".")) if target not in (None, "") else None
+    except ValueError:
+        raise HTTPException(400, "Prețul țintă trebuie să fie un număr (ex: 2500)") from None
+    if target is not None and target <= 0:
+        target = None
     opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb")}
     wid = db.add_watch(q, opts, target)
     w = next(x for x in db.watches() if x["id"] == wid)
