@@ -336,7 +336,7 @@ def model_name(title: str) -> str:
     return " ".join(words[:7]).strip(" -")
 
 
-def _score(candidate: str, query: str) -> float:
+def _score(candidate: str, query: str, strict: bool = True) -> float:
     cn, qn = norm(candidate), norm(query)
     cw, qw = cn.split(), qn.split()
     if not qw or not cw:
@@ -352,7 +352,7 @@ def _score(candidate: str, query: str) -> float:
             hits += 0.7
         else:
             best = max(difflib.SequenceMatcher(None, q, w).ratio() for w in cw)
-            if best <= 0.75 and len(q) >= 4 and not has_digit(q):
+            if strict and best <= 0.75 and len(q) >= 4 and not has_digit(q):
                 return 0.0  # un cuvant important ("airpods") lipseste cu totul: nu e o sugestie buna
             hits += best * 0.6 if best > 0.75 else 0
     coverage = hits / len(qw)
@@ -361,7 +361,7 @@ def _score(candidate: str, query: str) -> float:
     return coverage + brevity + prefix
 
 
-def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 0.55) -> list[str]:
+def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 0.55, strict: bool = True) -> list[str]:
     seen, scored = set(), []
     for c in candidates:
         name = model_name(c) if len(c) > 40 or "," in c else c.strip()
@@ -369,7 +369,7 @@ def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 
         if not key or key in seen or key == norm(query):
             continue
         seen.add(key)
-        s = _score(name, query)
+        s = _score(name, query, strict)
         if s >= min_score:
             scored.append((s, len(name), name))
     scored.sort(key=lambda x: (-x[0], x[1]))
@@ -379,7 +379,7 @@ def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 
 def did_you_mean(query: str, titles, limit: int = 5) -> list[str]:
     """Cand nu gasim modelul exact: modele apropiate din ce au gasit magazinele."""
     names = [model_name(t) for t in titles if not is_accessory(t, query)]
-    return rank_suggestions(query, names, limit=limit, min_score=0.45)
+    return rank_suggestions(query, names, limit=limit, min_score=0.45, strict=False)
 
 
 _SPEC_RE = re.compile(r"\d+(?:[.,]\d+)?\s*(gb|tb|mb|mah|hz|inch|mp|wh)$")

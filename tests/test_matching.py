@@ -144,3 +144,8 @@ def test_category_words_are_optional_with_a_model():
     assert reject_reason("Samsung Galaxy S24", "casti samsung", False) == "alt model"   # fara model: ramane strict
     assert fallback_queries("telefon samsung galaxy s24") == ["samsung galaxy s24", "galaxy s24"]
     assert fallback_queries("casti sony wh-1000xm5") == ["sony wh-1000xm5", "wh-1000xm5"]
+
+
+def test_did_you_mean_offers_close_models():
+    from matching import did_you_mean
+    assert "OPPO Enco Air5 Pro" in did_you_mean("oppo enco buds 5 pro", ["OPPO Enco Air5 Pro"])
