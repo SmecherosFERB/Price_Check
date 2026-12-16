@@ -295,9 +295,10 @@ function render(){
     <div class="stat"><span>Oferte potrivite</span><b>${d.total}</b></div>
     <div class="stat"><span>Magazine cu oferte</span><b>${s.stores_with_offers} / ${d.stores.length}</b></div></div>`;
   const short=e=>/pauză/.test(e)?'pauză':/blocat/.test(e)?'blocat':/timp|lent/.test(e)?'timeout':/404/.test(e)?'adresă greșită':'eroare';
-  const pill=st=>{const bad=st.error&&st.source!=='stale';
-    const tip=`${st.found} produse găsite, ${st.matched} potrivite · ${st.seconds}s${st.source==='cache'?' · din cache':''}${st.source==='stale'?' · rezultate mai vechi':''}${st.relaxed?' · căutat ca „'+st.relaxed+'”':''}${st.error?' · '+st.error:''}`;
-    return `<span class="pill ${bad?'err':st.source==='stale'?'stale':'ok'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):st.matched}</b>${st.source==='stale'?' (vechi)':''}</span>`};
+  const shownBy={};(d.offers||[]).forEach(o=>shownBy[o.store_id]=(shownBy[o.store_id]||0)+1);
+  const pill=st=>{const bad=st.error&&st.source!=='stale';const sh=shownBy[st.id]||0;
+    const tip=`${st.found} produse găsite, ${st.matched} potrivite${st.matched>sh?`, ${sh} afișate (limita per magazin)`:''} · ${st.seconds}s${st.source==='cache'?' · din cache':''}${st.source==='stale'?' · rezultate mai vechi':''}${st.relaxed?' · căutat ca „'+st.relaxed+'”':''}${st.error?' · '+st.error:''}`;
+    return `<span class="pill ${bad?'err':st.source==='stale'?'stale':'ok'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):(st.matched>sh?`${sh}/${st.matched}`:st.matched)}</b>${st.source==='stale'?' (vechi)':''}</span>`};
   const okS=d.stores.filter(st=>!st.error||st.source==='stale').sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&st.source!=='stale');
   h+='<div class="pills">'+okS.map(pill).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} în așteptare…</span>`:'')+
     (badS.length?`<span class="pill err more" id="moreErr">${badS.length} indisponibile ▾</span><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(pill).join('')}</div>`:'')+'</div>';
