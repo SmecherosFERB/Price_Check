@@ -494,7 +494,10 @@ async def admin_settings():
 
 @app.put("/api/admin/settings", dependencies=[Depends(require_admin)])
 async def admin_save_settings(values: dict = Body(...)):
-    return db.save_settings(values)
+    try:
+        return db.save_settings(values)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
 
 
 @app.post("/api/admin/notify-test", dependencies=[Depends(require_admin)])

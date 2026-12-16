@@ -303,7 +303,7 @@ async function loadSettings(){
     return `<div class="field ${full?'full':''}"><label>${label}</label><input type="${full?'text':'number'}" step="any" data-k="${k}" value="${esc(v)}">${help?`<div class="help">${help}</div>`:''}</div>`}).join('');
 }
 $('saveSet').onclick=async()=>{const v={};$('setForm').querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.type==='checkbox'?i.checked:i.value);
-  try{await api('settings',{method:'PUT',body:v});toast('Setări salvate')}catch(e){toast(e.message,true)}};
+  try{await api('settings',{method:'PUT',body:v});toast('Setări salvate (valorile în afara limitelor au fost ajustate)');loadSettings()}catch(e){toast(e.message,true)}};
 $('clearCache').onclick=async()=>{await api('cache/clear',{method:'POST'});toast('Cache golit')};
 $('testNotify').onclick=async()=>{try{await api('notify-test',{method:'POST'});toast('Notificare trimisă')}catch(e){toast(e.message,true)}};
 

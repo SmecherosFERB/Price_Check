@@ -38,3 +38,16 @@ def test_zero_result_searches(monkeypatch, tmp_path):
     db.log_search("iphone 15", "iphone 15", 4)
     zero = [z["q"] for z in db.zero_result_searches()]
     assert "model inexistent xyz" in zero and "iphone 15" not in zero
+
+
+def test_settings_are_clamped_and_validated(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import pytest
+    import db
+    out = db.save_settings({"store_timeout": "0", "per_host_concurrency": 50, "suspect_ratio": "0,4"})
+    assert out["store_timeout"] == 2 and out["per_host_concurrency"] == 8 and out["suspect_ratio"] == 0.4
+    with pytest.raises(ValueError):
+        db.save_settings({"default_limit": 10, "retries": "multe"})
+    assert db.settings()["default_limit"] != 10   # nimic salvat cand o valoare e invalida
+    with pytest.raises(ValueError):
+        db.save_settings({"notify_url": "ntfy.sh/x"})

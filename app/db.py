@@ -101,21 +101,41 @@ def settings() -> dict:
     return out
 
 
+# limite pentru setari, ca o valoare gresita sa nu blocheze aplicatia (ex: timeout 0)
+SETTING_LIMITS = {
+    "store_timeout": (2, 60), "search_deadline": (5, 120), "cache_ttl": (0, 7 * 86400), "stale_ttl": (0, 30 * 86400),
+    "per_host_concurrency": (1, 8), "per_host_interval": (0, 10), "retries": (0, 3), "cooldown_minutes": (1, 1440),
+    "failures_before_cooldown": (1, 20), "default_limit": (1, 300), "default_per_store": (0, 100),
+    "suspect_ratio": (0, 1), "api_rate_per_minute": (0, 1000), "watch_interval_hours": (0, 168),
+    "notify_drop_percent": (0, 90), "keep_history_days": (7, 3650),
+}
+
+
 def save_settings(values: dict) -> dict:
-    cur = settings()
+    cur, pending = settings(), {}
     for k, v in values.items():
         if k not in DEFAULT_SETTINGS:
             continue
         default = DEFAULT_SETTINGS[k]
-        if isinstance(default, bool):
-            v = v in (True, "true", "1", 1, "on")
-        elif isinstance(default, int):
-            v = int(float(v))
-        elif isinstance(default, float):
-            v = float(v)
-        else:
-            v = str(v)
+        try:
+            if isinstance(default, bool):
+                v = v in (True, "true", "1", 1, "on")
+            elif isinstance(default, int):
+                v = int(float(str(v).replace(",", ".")))
+            elif isinstance(default, float):
+                v = float(str(v).replace(",", "."))
+            else:
+                v = str(v).strip()
+        except (TypeError, ValueError):
+            raise ValueError(f"Valoare invalidă pentru {k}: {v!r}") from None
+        if k in SETTING_LIMITS and not isinstance(v, bool):
+            lo, hi = SETTING_LIMITS[k]
+            v = type(v)(min(max(v, lo), hi))
+        if k == "notify_url" and v and not v.startswith(("https://", "http://")):
+            raise ValueError("URL-ul de notificare trebuie să înceapă cu https://")
         cur[k] = v
+        pending[k] = v
+    for k, v in pending.items():  # salvam doar daca toate valorile sunt valide
         x("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
           (k, json.dumps(v)))
     return cur
