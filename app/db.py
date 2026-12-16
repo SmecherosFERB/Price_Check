@@ -139,8 +139,14 @@ def set_admin_password(pw: str):
       "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps([salt, _hash(pw, salt)]),))
 
 
+WEAK_PASSWORDS = {"", "admin", "schimba-ma", "password", "parola", "1234", "12345", "123456", "pretradar"}
+
+
 def admin_password_is_default() -> bool:
-    return not q("SELECT 1 FROM settings WHERE key='admin_password'") and not os.getenv("ADMIN_PASSWORD")
+    """Parola e cea implicita sau cea din exemplul de compose ("schimba-ma")."""
+    if q("SELECT 1 FROM settings WHERE key='admin_password'"):
+        return False
+    return os.getenv("ADMIN_PASSWORD", "admin").strip().lower() in WEAK_PASSWORDS
 
 
 # ---------- magazine ----------

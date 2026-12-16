@@ -19,3 +19,12 @@ def test_admin_locks_out_after_many_wrong_passwords(monkeypatch, tmp_path):
     assert c.get("/api/admin/settings", auth=("admin", "admin")).status_code == 429
     appmod._failed_logins.clear()
     assert c.get("/api/admin/settings", auth=("admin", "admin")).status_code == 200
+
+
+def test_compose_example_password_counts_as_default(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import db
+    monkeypatch.setenv("ADMIN_PASSWORD", "schimba-ma")
+    assert db.admin_password_is_default()
+    monkeypatch.setenv("ADMIN_PASSWORD", "o-parola-lunga-si-buna")
+    assert not db.admin_password_is_default()

@@ -179,7 +179,7 @@ function show(s){document.querySelectorAll('nav a').forEach(a=>a.classList.toggl
 async function loadOverview(){
   const d=await api('overview'), st=await api('stores');
   const active=st.stores.filter(s=>s.enabled), paused=st.stores.filter(s=>s.paused), ok=active.filter(s=>s.last_ok&&!s.last_error);
-  $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ Folosești parola implicită <b>admin</b>. Schimb-o din <a href="#security" onclick="show(\'security\')">Securitate</a> sau setează variabila ADMIN_PASSWORD în compose.</div>':'';
+  $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ Folosești o parolă implicită sau slabă (de ex. <b>admin</b> / <b>schimba-ma</b>). Schimb-o din <a href="#security" onclick="show(\'security\')">Securitate</a> sau setează variabila ADMIN_PASSWORD în compose.</div>':'';
   $('statsGrid').innerHTML=[['Magazine active',active.length+' / '+st.stores.length],['Funcționează',ok.length],['În pauză',paused.length],['Căutări (24h)',d.stats.searches_24h],
     ['Căutări total',d.stats.searches],['Prețuri salvate',d.stats.prices],['Nume pentru autocompletare',d.stats.names],['Baza de date',d.stats.db_size_kb+' KB']]
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
