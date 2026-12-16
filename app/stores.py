@@ -252,6 +252,33 @@ def parse_shopmania(html: str, base: str):
     return out
 
 
+def parse_shopmania_offers(html: str, base: str) -> list[dict]:
+    """Ofertele individuale de pe o pagina de produs ShopMania (magazin, pret, livrare, stoc)."""
+    s = _soup(html)
+    out, seen = [], set()
+    for r in s.select("div.offer-row"):
+        price = price_from_element(r.select_one(".offer-price"))
+        name = r.select_one(".offer-name")
+        if not price or name is None:
+            continue
+        key = (r.select_one(".offer-site-img").get("alt") if r.select_one(".offer-site-img") else "",
+               name.get_text(" ", strip=True), price)
+        if key in seen:  # aceeasi oferta apare si in lista de variante a magazinului
+            continue
+        seen.add(key)
+        logo = r.select_one(".offer-site-img")
+        ship_txt = _text(r.select_one(".offer-shipping")) or ""
+        if re.search(r"gratuit", ship_txt, re.I):
+            shipping = 0.0
+        else:
+            shipping = parse_price(ship_txt) if re.search(r"\d", ship_txt) else None
+        out.append({"store": (logo.get("alt") if logo else None) or "?", "title": name.get_text(" ", strip=True),
+                    "price": price, "shipping": shipping,
+                    "total": round(price + shipping, 2) if shipping is not None else None,
+                    "stock": _text(r.select_one(".offer-availability")), "url": base})
+    return out
+
+
 def parse_itgalaxy(html: str, base: str):
     s = _soup(html)
     out = []

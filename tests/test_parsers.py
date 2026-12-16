@@ -68,3 +68,10 @@ def test_woocommerce_store_api():
 def test_build_url():
     assert stores.build_url("https://x.ro/s?q={q+}", "iphone 16 pro") == "https://x.ro/s?q=iphone+16+pro"
     assert stores.build_url("https://x.ro/search/{q}", "iphone 16") == "https://x.ro/search/iphone%2016"
+
+
+def test_shopmania_product_offers_with_shipping():
+    offers = stores.parse_shopmania_offers(load("shopmania_product.html"), "https://www.shopmania.ro/x/p-1")
+    assert len(offers) >= 5
+    o = offers[0]
+    assert o["store"] == "dwyn.ro" and o["price"] == 4599.0 and o["shipping"] == 15.0 and o["total"] == 4614.0

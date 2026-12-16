@@ -15,7 +15,7 @@ import detect
 import fetcher
 from matching import (clean_query, did_you_mean, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       rank_suggestions, reject_reason, relevance, word_set)
-from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania
+from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania, parse_shopmania_offers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"peste limita per magazin": 0, "resigilat / second-hand": 1, "accesoriu": 2, "alt model": 3,
@@ -45,6 +45,44 @@ security = HTTPBasic(realm="PretRadar admin")
 @app.on_event("startup")
 async def startup():
     db.seed_stores(BUILTIN_STORES)
+    asyncio.create_task(watch_loop())
+
+
+async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None = None) -> dict:
+    """Cautare completa (fara streaming), folosita de produsele urmarite."""
+    chosen = [s for s in db.stores(enabled_only=True) if not store_ids or s["id"] in store_ids]
+    names = {s["id"]: s["name"] for s in chosen}
+    res = await asyncio.gather(*(fetcher.fetch(s, q, settings) for s in chosen))
+    data = aggregate(q, {s["id"]: r for s, r in zip(chosen, res)}, opts, settings, names)
+    data.pop("_all_titles", None)
+    return data
+
+
+async def refresh_watch(w: dict, settings: dict):
+    o = w["opts"] or {}
+    opts = parse_opts(5, o.get("per_store"), o.get("accessories"), o.get("refurb"), True, settings)
+    data = await run_search(w["q"], opts, settings, set(o.get("stores") or []))
+    best = next((x for x in data["offers"] if x["url"] == data["best_url"]), None)
+    db.update_watch(w["id"], best, data["total"])
+    if best:
+        db.record_prices([best])
+
+
+async def watch_loop():
+    """In fundal: reverifica produsele urmarite, cate unul, cu pauze (politicos cu magazinele)."""
+    await asyncio.sleep(30)
+    while True:
+        try:
+            settings = db.settings()
+            hours = float(settings["watch_interval_hours"])
+            if hours > 0:
+                for w in db.watches():
+                    if time.time() - (w["last_run"] or 0) >= hours * 3600:
+                        await refresh_watch(w, settings)
+                        await asyncio.sleep(20)
+        except Exception:  # noqa: BLE001 - bucla nu trebuie sa se opreasca
+            pass
+        await asyncio.sleep(300)
 
 
 def require_admin(cred: HTTPBasicCredentials = Depends(security)):
@@ -271,6 +309,62 @@ async def api_suggest(q: str = Query("", max_length=100)):
                 _suggest_cache.pop(next(iter(_suggest_cache)))
     pool = [n for n in local + remote if not is_accessory(n, q)]
     return {"query": q, "suggestions": rank_suggestions(q, pool, limit=8)}
+
+
+@app.get("/api/watches")
+async def api_watches():
+    return db.watches()
+
+
+@app.post("/api/watches")
+async def api_add_watch(body: dict = Body(...)):
+    q = clean_query(" ".join(str(body.get("q") or "").split()))
+    if len(q) < 2:
+        raise HTTPException(400, "Căutare prea scurtă")
+    target = body.get("target")
+    target = float(target) if target not in (None, "") else None
+    opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb")}
+    wid = db.add_watch(q, opts, target)
+    w = next(x for x in db.watches() if x["id"] == wid)
+    await refresh_watch(w, db.settings())
+    return next(x for x in db.watches() if x["id"] == wid)
+
+
+@app.post("/api/watches/{watch_id}/refresh")
+async def api_refresh_watch(watch_id: int):
+    w = next((x for x in db.watches() if x["id"] == watch_id), None)
+    if not w:
+        raise HTTPException(404, "Nu există")
+    await refresh_watch(w, db.settings())
+    return next(x for x in db.watches() if x["id"] == watch_id)
+
+
+@app.delete("/api/watches/{watch_id}")
+async def api_delete_watch(watch_id: int):
+    db.delete_watch(watch_id)
+    return {"ok": True}
+
+
+@app.get("/api/offers")
+async def api_offers(url: str, q: str = ""):
+    """Ofertele individuale ale unui produs ShopMania ("de la X lei, N oferte"), cu livrare."""
+    from urllib.parse import urlparse
+    host = urlparse(url).netloc
+    if urlparse(url).scheme != "https" or not (host == "www.shopmania.ro" or host == "shopmania.ro"):
+        raise HTTPException(400, "Doar pagini de produs ShopMania")
+    try:
+        r = await fetcher.client().get(url, headers=fetcher.HTML_HEADERS, timeout=12)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, fetcher.explain(exc=e))
+    if r.status_code != 200:
+        raise HTTPException(502, fetcher.explain(r.status_code))
+    offers = parse_shopmania_offers(r.text, url)
+    settings = db.settings()
+    for o in offers:
+        o["match"] = not q or reject_reason(o["title"], q, False, word_set(settings["extra_accessory_words"])) is None
+        o["out_of_stock"] = is_out_of_stock(o.get("stock"))
+    offers.sort(key=lambda o: (not o["match"], o["out_of_stock"], o["total"] if o["total"] is not None else o["price"]))
+    return {"url": url, "offers": offers}
 
 
 @app.get("/api/history")

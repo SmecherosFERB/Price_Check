@@ -29,7 +29,8 @@ DEFAULT_SETTINGS = {
     "extra_accessory_words": "",    # cuvinte in plus, separate prin virgula
     "blocked_words": "",            # titlurile care contin aceste cuvinte nu apar niciodata
     "suggest_from_web": True,       # autocompletare si din ShopMania
-    "api_rate_per_minute": 30,      # cautari pe minut de la acelasi IP (protejeaza serverul); 0 = fara limita
+    "api_rate_per_minute": 30,
+    "watch_interval_hours": 6.0,    # la cate ore reverificam produsele urmarite (0 = oprit)      # cautari pe minut de la acelasi IP (protejeaza serverul); 0 = fara limita
 }
 
 _lock = threading.RLock()
@@ -75,6 +76,11 @@ def _migrate(c: sqlite3.Connection):
     CREATE TABLE IF NOT EXISTS prices (url TEXT, day TEXT, store TEXT, title TEXT, price REAL,
                                        PRIMARY KEY (url, day));
     CREATE TABLE IF NOT EXISTS names (key TEXT PRIMARY KEY, name TEXT, hits INTEGER DEFAULT 1, last_seen REAL);
+    CREATE TABLE IF NOT EXISTS watches (
+        id INTEGER PRIMARY KEY, q TEXT NOT NULL, opts TEXT, target REAL, created REAL, last_run REAL,
+        best REAL, best_url TEXT, best_store TEXT, best_title TEXT, prev_best REAL, lowest REAL, offers INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
     """)
 
 
@@ -277,6 +283,47 @@ def names_like(words: list[str], limit: int = 400) -> list[str]:
     cond = " AND ".join("key LIKE ?" for _ in words)
     return [r["name"] for r in q(f"SELECT name FROM names WHERE {cond} ORDER BY hits DESC, last_seen DESC LIMIT ?",
                                  (*[f"%{w}%" for w in words], limit))]
+
+
+# ---------- produse urmarite ----------
+
+def watches() -> list[dict]:
+    out = []
+    for r in q("SELECT * FROM watches ORDER BY created DESC"):
+        w = dict(r)
+        w["opts"] = json.loads(w["opts"] or "{}")
+        w["points"] = [dict(p) for p in q("SELECT ts, best FROM watch_points WHERE watch_id=? ORDER BY ts DESC LIMIT 60",
+                                          (w["id"],))][::-1]
+        out.append(w)
+    return out
+
+
+def add_watch(qtext: str, opts: dict, target: float | None) -> int:
+    row = q("SELECT id FROM watches WHERE lower(q)=lower(?)", (qtext,))
+    if row:
+        x("UPDATE watches SET opts=?, target=? WHERE id=?", (json.dumps(opts), target, row[0]["id"]))
+        return row[0]["id"]
+    return x("INSERT INTO watches(q, opts, target, created) VALUES(?,?,?,?)", (qtext, json.dumps(opts), target, time.time()))
+
+
+def delete_watch(watch_id: int):
+    x("DELETE FROM watches WHERE id=?", (watch_id,))
+    x("DELETE FROM watch_points WHERE watch_id=?", (watch_id,))
+
+
+def update_watch(watch_id: int, best: dict | None, offers: int):
+    w = q("SELECT best, lowest FROM watches WHERE id=?", (watch_id,))
+    if not w:
+        return
+    now = time.time()
+    if best is None:
+        x("UPDATE watches SET last_run=?, offers=? WHERE id=?", (now, offers, watch_id))
+        return
+    prev, lowest = w[0]["best"], w[0]["lowest"]
+    x("UPDATE watches SET last_run=?, prev_best=?, best=?, best_url=?, best_store=?, best_title=?, lowest=?, offers=? "
+      "WHERE id=?", (now, prev, best["price"], best["url"], best["store"], best["title"],
+                     min(lowest, best["price"]) if lowest else best["price"], offers, watch_id))
+    x("INSERT INTO watch_points(watch_id, ts, best) VALUES(?,?,?)", (watch_id, now, best["price"]))
 
 
 def stats() -> dict:
