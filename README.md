@@ -38,7 +38,8 @@ Pentru actualizare: în Dockge, **Update** pe stack.
   și ținute în limite sigure (un timeout 0 sau o greșeală de tastare nu strică aplicația).
 - **Prezentare:** cele mai căutate, căutări recente, **căutări fără rezultate** (unde lipsește un magazin) și jurnalul
   de blocări/pauze.
-- **Backup:** export/import JSON.
+- **Backup:** export/import JSON cu setări, magazine și produse urmărite (fișier cu data în nume); la import, magazinele
+  cu linkuri invalide sunt sărite și raportate.
 
 ## Protecții, ca magazinele să nu ne limiteze
 
