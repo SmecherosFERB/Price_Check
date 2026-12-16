@@ -6,85 +6,98 @@
 <title>PretRadar — Admin</title>
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <style>
-:root{--bg:#f5f7fb;--panel:#fff;--panel2:#f0f3f8;--line:#e3e8f0;--txt:#0f172a;--mut:#64748b;--acc:#10b981;--acc-d:#059669;--acc-bg:#ecfdf5;--warn:#f59e0b;--warn-bg:#fffbeb;--bad:#ef4444;--bad-bg:#fef2f2;--shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);--r:14px}
-[data-theme=dark]{--bg:#0b0f17;--panel:#121826;--panel2:#182032;--line:#232d42;--txt:#e5e9f2;--mut:#8a96ad;--acc:#34d399;--acc-d:#10b981;--acc-bg:#0f2a22;--warn:#fbbf24;--warn-bg:#2a2210;--bad:#f87171;--bad-bg:#2a1414;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}
+:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f1f2f5;--line:#e5e7eb;--line2:#d5d8de;--txt:#16181d;--mut:#6b717c;--faint:#9aa0aa;
+  --acc:#3451d1;--acc-d:#2a43b3;--acc-bg:#eef1fd;--good:#12915a;--good-bg:#e8f6ef;--warn:#b7791f;--warn-bg:#fdf6e7;--bad:#d64545;--bad-bg:#fdeeee;
+  --pop:0 12px 32px -8px rgba(22,24,29,.18),0 0 0 1px rgba(22,24,29,.06);--r:12px;--h:30px}
+[data-theme=dark]{--bg:#121417;--panel:#181b1f;--panel2:#1f2328;--line:#272b31;--line2:#343941;--txt:#e7e9ec;--mut:#959ba5;--faint:#6c727c;
+  --acc:#7d93ff;--acc-d:#9aabff;--acc-bg:#1f2540;--good:#3ccf8e;--good-bg:#15291f;--warn:#e3b45a;--warn-bg:#2a2414;--bad:#f07a7a;--bad-bg:#2c1818;
+  --pop:0 16px 40px -8px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:13.5px/1.5 ui-sans-serif,-apple-system,"Segoe UI Variable Text","Segoe UI",Inter,Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
-a{color:var(--acc-d)}nav a,.logo,.ghost{color:inherit}
-.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh}
-.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.4px;text-decoration:none;color:inherit;margin:0 6px 22px}
-.logo i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal}
-.logo b{color:var(--acc)}
-nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:var(--mut);text-decoration:none;cursor:pointer;margin-bottom:2px;font-weight:500}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}nav a,.logo,.ghost{color:inherit}
+.layout{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14.5px;letter-spacing:-.2px;text-decoration:none;color:inherit;margin:2px 8px 20px}
+.logo i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--txt);display:grid;place-items:center;font-size:0}
+.logo i::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.logo b{font-weight:650;color:var(--mut)}
+nav a{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border-radius:8px;color:var(--mut);text-decoration:none;cursor:pointer;margin-bottom:1px;font-size:13px}
 nav a:hover{background:var(--panel2);color:var(--txt)}
-nav a.on{background:var(--acc-bg);color:var(--acc-d);font-weight:700}
-aside .bottom{position:absolute;bottom:16px;left:14px;right:14px;display:flex;flex-wrap:wrap;gap:6px}aside #ver{flex-basis:100%}
-main{padding:26px 32px 80px;max-width:1200px}
-h1{font-size:22px;letter-spacing:-.5px;margin:0 0 4px}
-.sub{color:var(--mut);margin:0 0 20px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
-.card h2{font-size:15px;margin:0 0 12px}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
-.stat span{display:block;color:var(--mut);font-size:12px}.stat b{font-size:22px;letter-spacing:-.4px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.btn{padding:8px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;cursor:pointer}
-.btn:hover{background:var(--acc-d)}.btn:disabled{opacity:.6;cursor:wait}
-.ghost{padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;color:var(--mut);text-decoration:none;font-size:13px}
-#kindTabs .ghost.on{color:var(--acc-d);border-color:var(--acc);background:var(--acc-bg);font-weight:600}
-.ghost:hover{color:var(--txt);border-color:var(--mut)}
-.ghost.red:hover{color:var(--bad);border-color:var(--bad)}
-input[type=text],input[type=number],input[type=password],select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel);outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--acc)}
-textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+nav a.on{background:var(--panel);color:var(--txt);font-weight:550;box-shadow:0 0 0 1px var(--line)}
+aside .bottom{position:absolute;bottom:14px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:4px}aside #ver{flex-basis:100%;color:var(--faint);font-size:11.5px;padding:0 4px}
+main{padding:28px 36px 80px;max-width:1160px}
+h1{font-size:19px;font-weight:650;letter-spacing:-.4px;margin:0 0 3px}
+.sub{color:var(--mut);margin:0 0 20px;font-size:13px;max-width:72ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:14px}
+.card h2{font-size:13.5px;font-weight:600;margin:0 0 12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat{padding:12px 16px 12px 0}
+.grid4 .stat:not(:nth-child(4n+1)){padding-left:16px;border-left:1px solid var(--line)}
+.grid4 .stat:nth-child(n+5){border-top:1px solid var(--line)}
+.stat span{display:block;color:var(--mut);font-size:12px}.stat b{font-size:19px;font-weight:600;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{height:32px;padding:0 14px;border:0;border-radius:8px;background:var(--txt);color:var(--bg);font-weight:600;font-size:12.5px;cursor:pointer;transition:opacity .15s}
+.btn:hover{opacity:.86}.btn:disabled{opacity:.5;cursor:wait}
+.ghost{height:var(--h);display:inline-flex;align-items:center;gap:6px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer;color:var(--mut);text-decoration:none;font-size:12.5px;white-space:nowrap}
+.ghost:hover{color:var(--txt);border-color:var(--line2);background:var(--panel)}
+#kindTabs{gap:2px!important;padding:3px;border:1px solid var(--line);border-radius:10px;display:inline-flex!important;background:var(--panel2)}
+#kindTabs .ghost{border-color:transparent;height:26px}
+#kindTabs .ghost.on{color:var(--txt);background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:550}
+.ghost.red:hover{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+input[type=text],input[type=number],input[type=password],select,textarea{width:100%;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);outline:none;font-size:13px}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 12%,transparent)}
+textarea{height:auto;min-height:110px;padding:9px 10px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 table{width:100%;border-collapse:collapse}.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 @media(max-width:700px){.tscroll table{min-width:640px}.tscroll td:nth-child(2) div,.tscroll td:nth-child(2) small{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{text-align:left;font-size:12px;color:var(--faint);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.list a,.card li a{text-decoration:none}.list a:hover,.card li a:hover{text-decoration:underline;text-underline-offset:3px}
 td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
 tr:last-child td{border-bottom:0}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:middle}
-.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--mut);white-space:nowrap}
-.tag.ok{background:var(--acc-bg);color:var(--acc-d)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.warn{background:var(--warn-bg);color:#b45309}
+tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 50%,var(--panel))}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:middle;box-shadow:0 0 0 1px color-mix(in srgb,var(--txt) 12%,transparent)}
+.tag{font-size:11.5px;font-weight:500;padding:0 6px;line-height:18px;border-radius:5px;background:var(--panel2);color:var(--mut);white-space:nowrap;display:inline-block}
+.tag.ok{background:var(--good-bg);color:var(--good)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.warn{background:var(--warn-bg);color:var(--warn)}
 .mut{color:var(--mut);font-size:12.5px}
-.sw{position:relative;width:36px;height:20px;display:inline-block;flex:none;margin-left:12px}
-.sw input{display:none}.sw span{position:absolute;inset:0;background:var(--line);border-radius:20px;cursor:pointer;transition:.15s}
-.sw span:before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}
-.sw input:checked+span{background:var(--acc)}.sw input:checked+span:before{transform:translateX(16px)}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
-.field label{display:block;font-weight:600;margin-bottom:5px}
+.sw{position:relative;width:26px;height:15px;display:inline-block;flex:none;margin-left:12px}
+.sw input{display:none}.sw span{position:absolute;inset:0;background:var(--line2);border-radius:10px;cursor:pointer;transition:.15s}
+.sw span:before{content:"";position:absolute;width:11px;height:11px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}
+.sw input:checked+span{background:var(--acc)}.sw input:checked+span:before{transform:translateX(11px)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
+.field label{display:block;font-weight:550;margin-bottom:5px;font-size:12.5px}
 .field .help{color:var(--mut);font-size:12px;margin-top:4px}
-.field.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.field.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
 .field.full{grid-column:1/-1}
-.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-td .actions{flex-wrap:nowrap;gap:5px}td .ghost{padding:5px 9px;font-size:12px}td.u{max-width:340px}
-.alert{padding:12px 14px;border-radius:12px;background:var(--warn-bg);border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));margin-bottom:16px}
-.res{margin-top:12px;display:flex;flex-direction:column;gap:8px}
-.res .r{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.toast{position:fixed;bottom:22px;right:22px;background:var(--txt);color:var(--bg);padding:10px 16px;border-radius:10px;box-shadow:var(--shadow);opacity:0;transform:translateY(10px);transition:.2s;z-index:99}
+.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+td .actions{flex-wrap:nowrap;gap:2px}td .ghost{height:26px;padding:0 8px;font-size:12px;border-color:transparent}td .ghost:hover{border-color:var(--line)}td.u{max-width:340px}
+.alert{padding:12px 14px;border-radius:10px;background:var(--warn-bg);margin-bottom:16px;font-size:13px}
+.res{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.res .r{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--txt);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;box-shadow:var(--pop);opacity:0;transform:translateY(8px);transition:.2s;z-index:99}
 .toast.on{opacity:1;transform:none}
-.modal{position:fixed;inset:0;background:rgba(2,6,23,.55);display:none;place-items:center;z-index:60;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(10,12,16,.45);backdrop-filter:blur(2px);display:none;place-items:center;z-index:60;padding:16px}
 .modal.open{display:grid}
-.modal .card{width:min(640px,100%);margin:0}
-.list li{padding:5px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.modal .card{width:min(620px,100%);margin:0;box-shadow:var(--pop);border:0}
+.list li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
 .list{list-style:none;margin:0;padding:0}
 section{display:none}section.on{display:block}
-@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:20;height:auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}aside .logo{margin:0;flex:none}aside .logo span{display:none}aside nav{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}aside nav::-webkit-scrollbar{display:none}aside nav a{white-space:nowrap;margin:0;padding:7px 10px;font-size:13px}aside .bottom{position:static;margin:0;display:flex;gap:6px;flex:none}aside #ver{display:none!important}aside .bottom .ghost:first-child{display:none}.grid4{grid-template-columns:repeat(2,1fr)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:20;height:auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);background:var(--bg)}aside .logo{margin:0;flex:none}aside .logo span{display:none}aside nav{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}aside nav::-webkit-scrollbar{display:none}aside nav a{white-space:nowrap;margin:0;padding:0 10px;font-size:12.5px}aside .bottom{position:static;margin:0;display:flex;gap:4px;flex:none}aside #ver{display:none!important}aside .bottom .ghost:first-child{display:none}.grid4{grid-template-columns:repeat(2,1fr)}.grid4 .stat:nth-child(odd){padding-left:0;border-left:0}.grid4 .stat:nth-child(n+3){border-top:1px solid var(--line)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div class="layout">
 <aside>
-  <a class="logo" href="/"><i>P</i><span>Pret<b>Radar</b></span></a>
+  <a class="logo" href="/"><i></i><span>Pret<b>Radar</b></span></a>
   <nav>
-    <a data-s="overview" class="on">📊 Prezentare</a>
-    <a data-s="stores">🏬 Magazine</a>
-    <a data-s="add">➕ Adaugă magazine</a>
-    <a data-s="settings">⚙️ Setări globale</a>
-    <a data-s="security">🔒 Securitate & backup</a>
+    <a data-s="overview" class="on">Prezentare</a>
+    <a data-s="stores">Magazine</a>
+    <a data-s="add">Adaugă magazine</a>
+    <a data-s="settings">Setări globale</a>
+    <a data-s="security">Securitate și backup</a>
   </nav>
-  <div class="bottom"><span class="mut" id="ver" style="font-size:11px;display:block;margin:0 4px 8px"></span><a class="ghost" href="/">← Căutare</a><button class="ghost" id="theme" title="Temă deschisă / închisă" aria-label="Schimbă tema">◐</button></div>
+  <div class="bottom"><span class="mut" id="ver" style="font-size:11px;display:block;margin:0 4px 8px"></span><a class="ghost" href="/">Înapoi la căutare</a><button class="ghost" id="theme" title="Temă deschisă / închisă" aria-label="Schimbă tema"><svg width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></button></div>
 </aside>
 <main>
 
@@ -101,11 +114,11 @@ section{display:none}section.on{display:block}
 </section>
 
 <section id="stores">
-  <h1>Magazine</h1><p class="sub">Activează, editează și testează magazinele în care se caută. Un magazin care ne blochează intră automat pe pauză. Site-urile <b>Second hand</b> (OLX, Publi24…) sunt folosite doar când pe pagina de căutare e pornit butonul ♻️ Second hand.</p>
-  <div class="actions" id="kindTabs" style="margin-bottom:10px"><button class="ghost" data-k="all">Toate</button><button class="ghost" data-k="shop">🏬 Magazine</button><button class="ghost" data-k="sh">♻️ Second hand</button></div>
+  <h1>Magazine</h1><p class="sub">Activează, editează și testează magazinele în care se caută. Un magazin care ne blochează intră automat pe pauză. Site-urile <b>Second hand</b> (OLX, Publi24…) sunt folosite doar când pe pagina de căutare e pornit comutatorul Second hand.</p>
+  <div class="actions" id="kindTabs" style="margin-bottom:10px"><button class="ghost" data-k="all">Toate</button><button class="ghost" data-k="shop">Magazine</button><button class="ghost" data-k="sh">Second hand</button></div>
   <div class="card" style="padding:6px 10px">
     <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Termen de test (implicit: samsung)" style="max-width:280px">
-      <button class="ghost" id="testAll">▶ Testează toate active</button><button class="ghost" id="offBlocked" title="Oprește magazinele care ne-au blocat și n-au mers niciodată">⏸ Oprește magazinele blocate</button><span class="mut" id="testInfo"></span></div>
+      <button class="ghost" id="testAll">Testează toate active</button><button class="ghost" id="offBlocked" title="Oprește magazinele care ne-au blocat și n-au mers niciodată">Oprește magazinele blocate</button><span class="mut" id="testInfo"></span></div>
     <div class="tscroll"><table><thead><tr><th>Activ</th><th>Magazin</th><th>Platformă</th><th>Stare</th><th>Ultimul test</th><th></th></tr></thead><tbody id="storeRows"></tbody></table></div>
   </div>
 </section>
@@ -124,7 +137,7 @@ section{display:none}section.on{display:block}
     <div class="form">
       <div class="field"><label>Nume</label><input type="text" id="mName" placeholder="Magazinul meu"></div>
       <div class="field"><label>Platformă</label><select id="mPlat"></select></div>
-      <div class="field"><label>Tip</label><select id="mKind"><option value="shop">🏬 Magazin</option><option value="sh">♻️ Second hand (anunțuri)</option></select></div>
+      <div class="field"><label>Tip</label><select id="mKind"><option value="shop">Magazin</option><option value="sh">Second hand (anunțuri)</option></select></div>
       <div class="field full"><label>Adresa de căutare</label><input type="text" id="mUrl" placeholder="https://altex.ro/cauta/?q=SAMSUNG">
         <div class="help">Lipește linkul unei căutări făcute pe site (ex: https://altex.ro/cauta/?q=SAMSUNG) — cuvântul căutat e înlocuit automat. Nu scrie acolade.</div></div>
       <div class="field"><label>Culoare</label><input type="text" id="mColor" value="#607D8B"></div>
@@ -217,7 +230,7 @@ async function loadStores(){
     b.classList.toggle('on',b.dataset.k===KIND);b.textContent=b.textContent.replace(/ \(\d+\)$/,'')+` (${n})`;b.onclick=()=>{KIND=b.dataset.k;loadStores()}});
   $('storeRows').innerHTML=STORES.filter(s=>KIND==='all'||(s.kind||'shop')===KIND).map(s=>`<tr data-id="${esc(s.id)}">
     <td><label class="sw"><input type="checkbox" class="en" ${s.enabled?'checked':''}><span></span></label></td>
-    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">♻️ second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">adăugat</span>'}
+    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">adăugat</span>'}
       <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
@@ -259,7 +272,7 @@ function editStore(s){
     <div class="field"><label>Platformă</label><select id="ePlat">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
     <div class="field full"><label>Adresa de căutare</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">Poți lipi direct un link de căutare (ex: https://altex.ro/cauta/?q=SAMSUNG). {q+} = locul cuvântului căutat.</div></div>
     <div class="field"><label>Culoare</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
-    <div class="field"><label>Tip</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>🏬 Magazin</option><option value="sh" ${s.kind==='sh'?'selected':''}>♻️ Second hand (anunțuri)</option></select></div>
+    <div class="field"><label>Tip</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>Magazin</option><option value="sh" ${s.kind==='sh'?'selected':''}>Second hand (anunțuri)</option></select></div>
     <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
     <div class="field full"><label>Note</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
     <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Salvează</button><button class="ghost" onclick="$('modal').classList.remove('open')">Anulează</button></div>`;
@@ -296,7 +309,7 @@ const SET_META={
   cooldown_minutes:['Pauză după blocare (minute)','Un magazin care răspunde 403/429 nu mai e întrebat atâta timp (sau cât cere el prin Retry-After).'],
   failures_before_cooldown:['Erori la rând până la pauză','Pentru timeout-uri și erori repetate.'],
   default_limit:['Rezultate afișate implicit',''],default_per_store:['Maxim produse per magazin (implicit)','0 = fără limită.'],
-  suspect_ratio:['Prag preț suspect','0.5 = ofertele sub 50% din prețul median primesc „⚠ VERIFICĂ”.'],
+  suspect_ratio:['Prag preț suspect','0.5 = ofertele sub 50% din prețul median primesc „Verifică prețul”.'],
   include_accessories:['Include accesorii implicit',''],include_refurbished:['Include resigilate / second-hand implicit',''],
   hide_out_of_stock:['Ascunde produsele fără stoc implicit',''],suggest_from_web:['Autocompletare și din ShopMania','Sugestii mai bune pentru produse noi.'],autocorrect:['Corectează greșelile de tastare','„samsng galaxy” se caută ca „samsung galaxy”, după produsele deja văzute. Pe pagina de căutare apare link pentru textul exact.'],relaxed_retry:['Reîncearcă fără culoare/capacitate','Dacă un magazin nu găsește nimic la textul complet, caută din nou varianta scurtă (rezultatele sunt filtrate tot exact).'],
   extra_accessory_words:['Cuvinte de accesorii în plus','Separate prin virgulă. Titlurile care încep cu ele sunt tratate ca accesorii.'],
