@@ -1,0 +1,33 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+
+
+def _item(title, price, sid, n, stock=None):
+    return {"title": title, "price": price, "url": f"https://{sid}.ro/p{n}", "store": sid, "store_id": sid,
+            "stock": stock}
+
+
+def test_aggregate_caps_dedupes_and_prefers_credible_prices(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    import db
+    settings = db.settings()
+    results = {
+        "a": {"items": [_item("Canon EOS R50 Body Black", 300, "a", 1),  # suspect: mult sub mediana
+                        _item("Canon EOS R50 Body", 3000, "a", 2),
+                        _item("Canon EOS R50 Kit 18-45", 3400, "a", 3),
+                        _item("Canon EOS R50 Body", 3000, "a", 2),       # acelasi link: duplicat
+                        _item("Cage pentru Canon EOS R50", 150, "a", 4),
+                        _item("Canon EOS R50 V Body", 3600, "a", 5)]},
+        "b": {"items": [_item("Canon EOS R50 Body", 2950, "b", 1)]},
+    }
+    opts = {"limit": 30, "per_store": 2, "accessories": False, "refurb": False, "in_stock": False}
+    d = appmod.aggregate("canon eos r50", results, opts, settings, {"a": "A", "b": "B"})
+    shown = [(o["store_id"], o["price"]) for o in d["offers"]]
+    assert shown == [("b", 2950), ("a", 3000), ("a", 3400)]        # suspectul nu ia un loc
+    reasons = {h["reason"] for h in d["hidden"]["items"]}
+    assert {"duplicat", "accesoriu", "alt model", "peste limita per magazin"} <= reasons
+    assert d["best_url"] == "https://b.ro/p1"
+    assert not d["did_you_mean"] and d["broader"] is None

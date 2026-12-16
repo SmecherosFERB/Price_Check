@@ -213,13 +213,15 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     for o in uniq:
         o["suspect"] = bool(med and o["price"] < med * float(settings["suspect_ratio"]))
 
+    # locurile per magazin merg intai la ofertele in stoc si cu pret credibil
     per, capped = {}, []
-    for o in uniq:
+    for o in sorted(uniq, key=lambda o: (o["out_of_stock"], o["suspect"], o["price"])):
         per[o["store_id"]] = per.get(o["store_id"], 0) + 1
         if opts["per_store"] and per[o["store_id"]] > opts["per_store"]:
             hidden.append({**o, "reason": "peste limita per magazin"})
         else:
             capped.append(o)
+    capped.sort(key=lambda o: (o["out_of_stock"], o["price"]))
 
     best = next((o for o in capped if not o["out_of_stock"] and not o["suspect"]), None)
     counts: dict[str, int] = {}
