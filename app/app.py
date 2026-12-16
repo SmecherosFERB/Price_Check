@@ -16,7 +16,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 import db
 import detect
 import fetcher
-from matching import (clean_query, correct_query, did_you_mean, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
+from matching import (clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
 from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania, parse_shopmania_offers
 
@@ -83,15 +83,21 @@ async def security_headers(request: Request, call_next):
 
 
 async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -> dict:
-    """Cauta intr-un magazin; daca textul complet nu da nimic, reincearca o data cu varianta scurta."""
+    """Cauta intr-un magazin; daca textul complet nu da nimic, reincearca cu variante mai scurte (maxim 2)."""
     res = await fetcher.fetch(s, q, settings, use_cache=use_cache)
-    short = relaxed_query(q) if settings.get("relaxed_retry", True) else None
-    if short and not res.get("items") and not res.get("error") and res.get("source") in ("live", "cache"):
+    if not settings.get("relaxed_retry", True):
+        return res
+    seconds = res.get("seconds", 0)
+    for short in fallback_queries(q):
+        if res.get("items") or res.get("error") or res.get("source") not in ("live", "cache"):
+            break
         again = await fetcher.fetch(s, short, settings, use_cache=use_cache)
+        seconds += again.get("seconds", 0)
         if again.get("items"):
             again["relaxed"] = short
-            again["seconds"] = round(res.get("seconds", 0) + again.get("seconds", 0), 2)
+            again["seconds"] = round(seconds, 2)
             return again
+        res = again if not again.get("error") else res
     return res
 
 

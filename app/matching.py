@@ -424,3 +424,16 @@ def correct_query(q: str, vocab: dict[str, int]) -> str:
         else:
             out.append(w)
     return " ".join(out) if changed else q
+
+
+def fallback_queries(q: str) -> list[str]:
+    """Variante tot mai scurte pentru un magazin care nu gaseste nimic: fara culoare/capacitate, apoi fara marca."""
+    out = []
+    short = relaxed_query(q) or q
+    if short != q:
+        out.append(short)
+    words = short.split()
+    no_brand = [w for w in words if norm(w) not in BRANDS]
+    if len(no_brand) >= 2 and len(no_brand) < len(words) and any(has_digit(norm(w)) for w in no_brand):
+        out.append(" ".join(no_brand))
+    return out
