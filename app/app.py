@@ -22,7 +22,8 @@ from stores import BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, parse_shopmania, 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"peste limita per magazin": 0, "altă culoare": 0, "resigilat / second-hand": 1, "accesoriu": 2, "alt model": 3,
-                "duplicat": 4, "cuvânt blocat": 5, "fără stoc": 1}
+                "duplicat": 4, "cuvânt blocat": 5, "fără stoc": 1, "anunț de cumpărare": 6,
+                "defect / pentru piese": 6}
 
 app = FastAPI(title="PretRadar", docs_url=None, redoc_url=None)
 
@@ -101,9 +102,11 @@ async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -
     return res
 
 
-async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None = None) -> dict:
+async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None = None,
+                     sh_ids: set | None = None) -> dict:
     """Cautare completa (fara streaming), folosita de produsele urmarite."""
-    chosen = [s for s in db.stores(enabled_only=True) if not store_ids or s["id"] in store_ids]
+    chosen = choose_stores(",".join(store_ids or []), bool(opts.get("sh")), ",".join(sh_ids or []))
+    opts = {**opts, "sh_ids": {s["id"] for s in chosen if s.get("kind") == "sh"}}
     names = {s["id"]: s["name"] for s in chosen}
     res = await asyncio.gather(*(fetch_store(s, q, settings) for s in chosen))
     data = aggregate(q, {s["id"]: r for s, r in zip(chosen, res)}, opts, settings, names)
@@ -132,7 +135,8 @@ async def notify(settings: dict, title: str, message: str, url: str | None = Non
 async def refresh_watch(w: dict, settings: dict):
     o = w["opts"] or {}
     opts = parse_opts(5, o.get("per_store"), o.get("accessories"), o.get("refurb"), True, settings)
-    data = await run_search(w["q"], opts, settings, set(o.get("stores") or []))
+    data = await run_search(w["q"], {**opts, "sh": bool(o.get("sh"))}, settings, set(o.get("stores") or []),
+                            set(o.get("sh_stores") or []))
     best = next((x for x in data["offers"] if x["url"] == data["best_url"]), None)
     old = w.get("best")
     db.update_watch(w["id"], best, data["total"])
@@ -206,15 +210,21 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     extra_acc = word_set(settings["extra_accessory_words"])
     blocked = word_set(settings["blocked_words"])
     offers, hidden, all_titles, status = [], [], [], []
+    sh_ids = opts.get("sh_ids") or set()
     for sid, res in results.items():
         matched = 0
+        is_sh = sid in sh_ids
         for raw in res["items"]:
             it = dict(raw)
-            all_titles.append(it["title"])
+            if not is_sh:  # titlurile din anunturi nu intra in autocompletare (sunt scrise de oricine)
+                all_titles.append(it["title"])
+            it["sh"] = is_sh
             it["refurbished"] = it.get("condition") == "second-hand" or is_refurbished(it["title"], q)
             it["out_of_stock"] = is_out_of_stock(it.get("stock"))
             reason = reject_reason(it["title"], q, opts["accessories"], extra_acc, blocked)
-            if reason is None and it["refurbished"] and not opts["refurb"]:
+            if reason is None and is_sh:
+                reason = sh_reject_reason(it["title"], it.get("url"))
+            if reason is None and it["refurbished"] and not opts["refurb"] and not is_sh:
                 reason = "resigilat / second-hand"
             if reason is None and it["out_of_stock"] and opts["in_stock"]:
                 reason = "fără stoc"
@@ -231,10 +241,17 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                        "relaxed": res.get("relaxed")})
 
     # pretul suspect se calculeaza inainte de duplicate, ca la acelasi titlu sa ramana oferta credibila
-    ref = sorted({(o["url"], o["price"]) for o in offers if not o["out_of_stock"] and not o.get("price_from")})
+    # (anunturile second hand sunt firesc mai ieftine: nu intra in mediana si nu sunt marcate suspecte)
+    ref = sorted({(o["url"], o["price"]) for o in offers
+                  if not o["out_of_stock"] and not o.get("price_from") and not o["sh"]})
     med = statistics.median([p for _, p in ref]) if len(ref) >= 3 else None
+    # anunturile SH se compara intre ele: o "husa iPhone 13" de 80 lei printre telefoane de 1000 lei
+    sh_ref = sorted({(o["url"], o["price"]) for o in offers if o["sh"]})
+    sh_med = statistics.median([p for _, p in sh_ref]) if len(sh_ref) >= 4 else None
+    ratio = float(settings["suspect_ratio"])
     for o in offers:
-        o["suspect"] = bool(med and o["price"] < med * float(settings["suspect_ratio"]))
+        m = sh_med if o["sh"] else med
+        o["suspect"] = bool(m and o["price"] < m * ratio)
 
     offers.sort(key=lambda o: (o["out_of_stock"], o["suspect"], o["price"]))
     seen, uniq = set(), []
@@ -292,6 +309,20 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     }
 
 
+SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb)\b", re.I)
+SH_BROKEN = re.compile(r"\b(pentru|pt\.?|doar pt\.?|doar pentru)\s+piese\b|\bdefect[aă]?\b|\bspart[aă]?\b|"
+                       r"icloud\s+blocat|blocat\s+(?:in\s+)?icloud|\bnu\s+porne[sș]te\b", re.I)
+
+
+def sh_reject_reason(title: str, url: str | None = None) -> str | None:
+    """Anunturi care nu sunt de vanzare ("Cumpar iPhone") sau produse stricate."""
+    if SH_WANTED.search(title) or (url and "/achizitii/" in url):
+        return "anunț de cumpărare"
+    if SH_BROKEN.search(title):
+        return "defect / pentru piese"
+    return None
+
+
 def finish(q: str, data: dict, opts: dict):
     """La final: istoric de pret, nume pentru autocompletare, jurnalul cautarilor."""
     titles = data.pop("_all_titles", [])
@@ -302,13 +333,27 @@ def finish(q: str, data: dict, opts: dict):
             if h and h["days"] >= 2:
                 o["history"] = h
         db.record_prices([o for o in data["offers"] if not o.get("price_from")])
-        names = [model_name(t) for t in [o["title"] for o in data["offers"]] + titles[:300]
+        names = [model_name(t) for t in [o["title"] for o in data["offers"] if not o.get("sh")] + titles[:300]
                  if not is_accessory(t, q)]
         db.remember_names([(norm(n), n) for n in names if len(norm(n)) >= 4])
         db.log_search(q, norm(q), data["total"])
     except Exception:  # noqa: BLE001 - istoricul nu trebuie sa strice cautarea
         pass
     return data
+
+
+def choose_stores(stores: str = "", sh: bool = False, sh_stores: str = "", shops: bool = True) -> list[dict]:
+    """Magazinele (toate sau cele bifate) + site-urile second hand, doar cand butonul SH e pornit."""
+    wanted = {x for x in (stores or "").split(",") if x}
+    wanted_sh = {x for x in (sh_stores or "").split(",") if x}
+    out = []
+    for s in db.stores(enabled_only=True):
+        if s.get("kind") == "sh":
+            if sh and (not wanted_sh or s["id"] in wanted_sh):
+                out.append(s)
+        elif shops and (not wanted or s["id"] in wanted):
+            out.append(s)
+    return out
 
 
 def parse_opts(limit, per_store, accessories, refurb, in_stock, settings) -> dict:
@@ -323,7 +368,7 @@ def parse_opts(limit, per_store, accessories, refurb, in_stock, settings) -> dic
 async def api_search(request: Request, q: str = Query(..., min_length=2, max_length=120), limit: int | None = None,
                      per_store: int | None = None, accessories: bool | None = None, refurb: bool | None = None,
                      in_stock: bool | None = None, stores: str = "", stream: bool = False, fresh: bool = False,
-                     exact: bool = False):
+                     exact: bool = False, sh: bool = False, sh_stores: str = "", shops: bool = True):
     q = clean_query(" ".join(q.split()))
     settings = db.settings()
     typed = q
@@ -334,9 +379,10 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     if rate_limited(ip, int(settings["api_rate_per_minute"])):
         raise HTTPException(429, "Prea multe căutări într-un minut. Încearcă din nou puțin mai târziu.")
     opts = parse_opts(limit, per_store, accessories, refurb, in_stock, settings)
-    all_stores = db.stores(enabled_only=True)
-    wanted = {s for s in stores.split(",") if s}
-    chosen = [s for s in all_stores if not wanted or s["id"] in wanted]
+    chosen = choose_stores(stores, sh, sh_stores, shops)
+    if not chosen:
+        raise HTTPException(400, "Nu e selectat niciun magazin sau site second hand.")
+    opts["sh_ids"] = {s["id"] for s in chosen if s.get("kind") == "sh"}
     names = {s["id"]: s["name"] for s in chosen}
 
     async def run_one(s):
@@ -473,7 +519,7 @@ async def api_add_watch(body: dict = Body(...)):
         raise HTTPException(400, "Prețul țintă trebuie să fie un număr (ex: 2500)") from None
     if target is not None and target <= 0:
         target = None
-    opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb")}
+    opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb", "sh", "sh_stores")}
     wid = db.add_watch(q, opts, target)
     w = next(x for x in db.watches() if x["id"] == wid)
     await refresh_watch(w, db.settings())
@@ -525,7 +571,7 @@ async def api_history(url: str):
 @app.get("/api/stores")
 async def api_stores():
     return [{"id": s["id"], "name": s["name"], "color": s["color"], "verified": bool(s["verified"]),
-             "comparator": bool(s["comparator"]),
+             "comparator": bool(s["comparator"]), "kind": s.get("kind") or "shop",
              "paused": (s["cooldown_until"] or 0) > time.time()} for s in db.stores(enabled_only=True)]
 
 
@@ -607,6 +653,8 @@ def check_store_fields(body: dict, new: bool):
             raise HTTPException(400, "Lipește adresa unei căutări, de ex. https://magazin.ro/cauta?q=samsung "
                                      "(sau scrie {q} în locul cuvântului căutat)")
         body["search_url"] = url
+    if "kind" in body:
+        body["kind"] = "sh" if body["kind"] == "sh" else "shop"
     if body.get("color") and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", body["color"]):
         raise HTTPException(400, "Culoarea trebuie să fie de forma #1A73E8")
 
@@ -638,7 +686,8 @@ async def admin_detect(body: dict = Body(...)):
         res = await fetcher.fetch(trial, test_q, settings, use_cache=False, respect_cooldown=False)
         saved = None
         if body.get("save", True):
-            saved = db.add_store({**info, "verified": bool(res["items"]),
+            kind = "sh" if body.get("kind") == "sh" or info.get("kind") == "sh" else "shop"
+            saved = db.add_store({**info, "verified": bool(res["items"]), "kind": kind,
                                   "notes": info.get("notes")})
             if not res["items"]:
                 db.update_store(saved["id"], {"enabled": False})

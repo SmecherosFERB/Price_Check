@@ -81,7 +81,13 @@ def template_from_form(html: str, base: str) -> str | None:
     return None
 
 
-HOST_PLATFORMS = {"altex.ro": "altex"}
+HOST_PLATFORMS = {"altex.ro": "altex", "olx.ro": "olx", "publi24.ro": "publi24", "lajumate.ro": "lajumate",
+                  "vinted.ro": "vinted"}
+# site-uri de anunturi: se adauga direct in lista "Second hand", cu adresa de cautare stiuta
+SH_SITES = {"olx.ro": "https://www.olx.ro/oferte/q-{q-}/", "publi24.ro": "https://www.publi24.ro/anunturi/?q={q+}",
+            "lajumate.ro": "https://lajumate.ro/cauta_{q+}.html",
+            "vinted.ro": "https://www.vinted.ro/catalog?search_text={q+}",
+            "okazii.ro": "https://www.okazii.ro/cautare/{q+}.html"}
 
 
 def detect_platform(html: str) -> str | None:
@@ -124,6 +130,8 @@ async def analyse(client, url: str, headers: dict) -> dict:
         else template_from_search_url(url)
     if host in FIXED_TEMPLATES:
         search_url = FIXED_TEMPLATES[host]
+    elif host in SH_SITES:
+        search_url = SH_SITES[host]
     elif platform and PLATFORMS[platform].get("template") and (PLATFORMS[platform].get("json") or not from_link):
         search_url = PLATFORMS[platform]["template"].replace("{base}", base)
     elif from_link:
@@ -136,4 +144,5 @@ async def analyse(client, url: str, headers: dict) -> dict:
     if not platform or not PLATFORMS[platform].get("template"):
         platform = platform if platform in PLATFORMS else "generic"
     return {"name": site_name(html, base) if html else urlparse(base).netloc.replace("www.", ""),
-            "homepage": base, "platform": platform, "search_url": search_url, "notes": "; ".join(notes) or None}
+            "homepage": base, "platform": platform, "search_url": search_url, "notes": "; ".join(notes) or None,
+            "kind": "sh" if host in SH_SITES else "shop"}

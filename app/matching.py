@@ -9,7 +9,10 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    "compatibil", "compatibila", "compatibile", "pentru", "inlocuire", "replacement",
                    "case", "cover", "strap", "charger", "cable", "stand", "holder", "mount", "cage", "grip",
                    "geanta", "rucsac", "filtru", "trepied", "telecomanda", "manson", "bumper", "lens", "protector",
-                   "acopera", "etui", "toc", "breloc", "sleeve", "pouch", "joc", "jocuri"}
+                   "acopera", "etui", "toc", "breloc", "sleeve", "pouch", "joc", "jocuri",
+                   # anunturi din alte tari (ex: Vinted): husa / folie / incarcator
+                   "obal", "pouzdro", "kryt", "tok", "hulle", "huelle", "schutzhulle", "etui", "funda", "custodia",
+                   "nabijecka", "sklo"}
 
 # "Cage pentru Canon EOS R50": un cuvant de legatura inainte de produsul cautat => e accesoriu pentru el
 FOR_WORDS = {"pentru", "for", "compatibil", "compatibila", "compatibile", "fits", "destinat", "destinata"}
@@ -70,7 +73,7 @@ def clean_query(q: str) -> str:
 
 # ---------- preturi ----------
 
-_PRICE_WITH_CURRENCY = re.compile(r"(\d{1,3}(?:[.\s ]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:lei|ron)\b", re.I)
+_PRICE_WITH_CURRENCY = re.compile(r"(\d{1,3}(?:[.,\s ]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:lei|ron)\b", re.I)
 
 
 def parse_price(text) -> float | None:
@@ -209,7 +212,8 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
     return False
 
 
-TRAILING_ACCESSORY = {"case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
+TRAILING_ACCESSORY = {"obal", "pouzdro", "kryt", "hulle", "huelle", "schutzhulle", "funda", "custodia", "sklo",
+                      "case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
                       "huse", "folii", "tempered", "acopera", "acoperire", "etui", "toc", "breloc", "keychain",
                       "charm", "sleeve", "pouch"}
 CHARGING_WORDS = {"charging", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",

@@ -33,6 +33,7 @@ h1{font-size:22px;letter-spacing:-.5px;margin:0 0 4px}
 .btn{padding:8px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;cursor:pointer}
 .btn:hover{background:var(--acc-d)}.btn:disabled{opacity:.6;cursor:wait}
 .ghost{padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;color:var(--mut);text-decoration:none;font-size:13px}
+#kindTabs .ghost.on{color:var(--acc-d);border-color:var(--acc);background:var(--acc-bg);font-weight:600}
 .ghost:hover{color:var(--txt);border-color:var(--mut)}
 .ghost.red:hover{color:var(--bad);border-color:var(--bad)}
 input[type=text],input[type=number],input[type=password],select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel);outline:none}
@@ -100,7 +101,8 @@ section{display:none}section.on{display:block}
 </section>
 
 <section id="stores">
-  <h1>Magazine</h1><p class="sub">Activează, editează și testează magazinele în care se caută. Un magazin care ne blochează intră automat pe pauză.</p>
+  <h1>Magazine</h1><p class="sub">Activează, editează și testează magazinele în care se caută. Un magazin care ne blochează intră automat pe pauză. Site-urile <b>Second hand</b> (OLX, Publi24…) sunt folosite doar când pe pagina de căutare e pornit butonul ♻️ Second hand.</p>
+  <div class="actions" id="kindTabs" style="margin-bottom:10px"><button class="ghost" data-k="all">Toate</button><button class="ghost" data-k="shop">🏬 Magazine</button><button class="ghost" data-k="sh">♻️ Second hand</button></div>
   <div class="card" style="padding:6px 10px">
     <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Termen de test (implicit: samsung)" style="max-width:280px">
       <button class="ghost" id="testAll">▶ Testează toate active</button><button class="ghost" id="offBlocked" title="Oprește magazinele care ne-au blocat și n-au mers niciodată">⏸ Oprește magazinele blocate</button><span class="mut" id="testInfo"></span></div>
@@ -113,7 +115,7 @@ section{display:none}section.on{display:block}
   <div class="card">
     <h2>Lipește linkuri</h2>
     <textarea id="urls" placeholder="https://www.magazin1.ro&#10;https://www.magazin2.ro/cauta?q=samsung   ← merge și un link de pagină cu rezultate"></textarea>
-    <div class="actions" style="margin-top:10px"><input type="text" id="detQ" placeholder="Termen de test (ex: samsung)" style="max-width:260px"><button class="btn" id="detect">Analizează și adaugă</button><span class="mut" id="detInfo"></span></div>
+    <div class="actions" style="margin-top:10px"><input type="text" id="detQ" placeholder="Termen de test (ex: samsung)" style="max-width:260px"><label class="mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="detSh"> sunt site-uri second hand</label><button class="btn" id="detect">Analizează și adaugă</button><span class="mut" id="detInfo"></span></div>
     <div class="res" id="detRes"></div>
     <p class="mut">Sfat: dacă linkul de pornire nu e recunoscut, caută ceva pe site-ul magazinului și lipește linkul paginii cu rezultate — termenul căutat devine automat {q}.</p>
   </div>
@@ -122,6 +124,7 @@ section{display:none}section.on{display:block}
     <div class="form">
       <div class="field"><label>Nume</label><input type="text" id="mName" placeholder="Magazinul meu"></div>
       <div class="field"><label>Platformă</label><select id="mPlat"></select></div>
+      <div class="field"><label>Tip</label><select id="mKind"><option value="shop">🏬 Magazin</option><option value="sh">♻️ Second hand (anunțuri)</option></select></div>
       <div class="field full"><label>Adresa de căutare</label><input type="text" id="mUrl" placeholder="https://altex.ro/cauta/?q=SAMSUNG">
         <div class="help">Lipește linkul unei căutări făcute pe site (ex: https://altex.ro/cauta/?q=SAMSUNG) — cuvântul căutat e înlocuit automat. Nu scrie acolade.</div></div>
       <div class="field"><label>Culoare</label><input type="text" id="mColor" value="#607D8B"></div>
@@ -207,11 +210,14 @@ function stateTag(s){
   if(s.last_ok)return `<span class="tag ok">OK · ${s.last_found??0} produse</span>`;
   return '<span class="tag">netestat</span>';
 }
+let KIND='all';
 async function loadStores(){
   const d=await api('stores'); PLAT=d.platforms; STORES=d.stores;
-  $('storeRows').innerHTML=STORES.map(s=>`<tr data-id="${esc(s.id)}">
+  document.querySelectorAll('#kindTabs button').forEach(b=>{const n=b.dataset.k==='all'?STORES.length:STORES.filter(s=>(s.kind||'shop')===b.dataset.k).length;
+    b.classList.toggle('on',b.dataset.k===KIND);b.textContent=b.textContent.replace(/ \(\d+\)$/,'')+` (${n})`;b.onclick=()=>{KIND=b.dataset.k;loadStores()}});
+  $('storeRows').innerHTML=STORES.filter(s=>KIND==='all'||(s.kind||'shop')===KIND).map(s=>`<tr data-id="${esc(s.id)}">
     <td><label class="sw"><input type="checkbox" class="en" ${s.enabled?'checked':''}><span></span></label></td>
-    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">adăugat</span>'}
+    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">♻️ second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">adăugat</span>'}
       <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
@@ -253,11 +259,12 @@ function editStore(s){
     <div class="field"><label>Platformă</label><select id="ePlat">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
     <div class="field full"><label>Adresa de căutare</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">Poți lipi direct un link de căutare (ex: https://altex.ro/cauta/?q=SAMSUNG). {q+} = locul cuvântului căutat.</div></div>
     <div class="field"><label>Culoare</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
+    <div class="field"><label>Tip</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>🏬 Magazin</option><option value="sh" ${s.kind==='sh'?'selected':''}>♻️ Second hand (anunțuri)</option></select></div>
     <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
     <div class="field full"><label>Note</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
     <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Salvează</button><button class="ghost" onclick="$('modal').classList.remove('open')">Anulează</button></div>`;
   $('modal').classList.add('open');
-  $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value}});
+  $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value,kind:$('eKind').value}});
     $('modal').classList.remove('open');toast('Salvat');loadStores()}catch(e){toast(e.message,true)}};
 }
 
@@ -265,7 +272,7 @@ function editStore(s){
 $('detect').onclick=async()=>{
   if(!$('urls').value.trim())return;
   $('detect').disabled=true;$('detInfo').textContent='Analizez și testez…';$('detRes').innerHTML='';
-  try{const d=await api('stores/detect',{method:'POST',body:{urls:$('urls').value,test_query:$('detQ').value||'samsung'}});
+  try{const d=await api('stores/detect',{method:'POST',body:{urls:$('urls').value,test_query:$('detQ').value||'samsung',kind:$('detSh').checked?'sh':'shop'}});
     $('detRes').innerHTML=d.results.map(r=>`<div class="r"><b>${esc(r.name||r.url)}</b> <span class="mut">${esc(PLAT[r.platform]||r.platform||'')}</span>
       ${r.saved?(r.found?`<span class="tag ok">adăugat · ${r.found} produse la test</span>`:'<span class="tag warn">adăugat dar oprit · 0 produse la test</span>'):''}
       ${r.error?`<span class="tag bad">${esc(r.error)}</span>`:''}
@@ -274,7 +281,7 @@ $('detect').onclick=async()=>{
     $('detInfo').textContent='Gata. Verifică magazinele în pagina Magazine.';$('urls').value='';
   }catch(e){toast(e.message,true);$('detInfo').textContent=''}finally{$('detect').disabled=false}
 };
-$('mAdd').onclick=async()=>{try{await api('stores',{method:'POST',body:{name:$('mName').value,platform:$('mPlat').value,search_url:$('mUrl').value,color:$('mColor').value,comparator:$('mComp').checked}});
+$('mAdd').onclick=async()=>{try{await api('stores',{method:'POST',body:{name:$('mName').value,platform:$('mPlat').value,search_url:$('mUrl').value,color:$('mColor').value,comparator:$('mComp').checked,kind:$('mKind').value}});
   toast('Adăugat');$('mName').value=$('mUrl').value='';}catch(e){toast(e.message,true)}};
 
 // ---------- setari ----------

@@ -565,6 +565,119 @@ def parse_opencart(html: str, base: str):
     return out
 
 
+# ---------- second hand (anunturi) ----------
+
+EUR_RON = 5.0  # curs aproximativ, doar pentru anunturile cu pret in euro
+
+
+def _sh_item(title, url, price, currency="RON", image=None, location=None, condition=None, old=None):
+    """Anunt second hand in formatul comun; pretul in euro e convertit aproximativ in lei."""
+    price, old = _num(price), _num(old)
+    if not title or not url or not price:
+        return None
+    note = None
+    if str(currency or "").upper() in ("EUR", "€"):
+        note = f"{price:g} EUR"
+        price, old = round(price * EUR_RON, 2), (round(old * EUR_RON, 2) if old else None)
+    return {"title": " ".join(str(title).split()), "url": url, "price": price,
+            "old_price": old if old and old > price else None, "image": image, "stock": None,
+            "condition": "second-hand", "sh_state": condition, "location": location, "orig_price": note}
+
+
+def parse_olx(html: str, base: str) -> list[dict]:
+    """olx.ro/oferte/q-.../ : anunturile sunt in window.__PRERENDERED_STATE__ (JSON intr-un sir)."""
+    m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*("(?:[^"\\]|\\.)*")', html)
+    if not m:
+        return []
+    try:
+        state = json.loads(json.loads(m.group(1)))
+        ads = state["listing"]["listing"]["ads"]
+    except (ValueError, KeyError, TypeError):
+        return []
+    out = []
+    for a in ads:
+        reg = ((a.get("price") or {}).get("regularPrice") or {})
+        state_param = next((p.get("normalizedValue") or p.get("value") for p in a.get("params") or []
+                            if p.get("key") == "state"), None)
+        photos = a.get("photos") or []
+        item = _sh_item(a.get("title"), a.get("url"), reg.get("value"), reg.get("currencyCode"),
+                        photos[0].replace(";s=754x1000", ";s=300x300") if photos else None,
+                        (a.get("location") or {}).get("cityName"),
+                        {"used": "Utilizat", "new": "Nou"}.get(state_param, state_param))
+        if item:
+            out.append(item)
+    return out
+
+
+def parse_publi24(html: str, base: str) -> list[dict]:
+    s = BeautifulSoup(html, "lxml")
+    out = []
+    for art in s.select("div.article-item"):
+        a = art.select_one("h2.article-title a, .article-title a")
+        price_el = art.select_one(".article-price .new-price") or art.select_one(".article-price")
+        if not a or not price_el:
+            continue
+        txt = price_el.get_text(" ", strip=True)
+        old_el = art.select_one(".article-price .old-price")
+        img = art.select_one("img")
+        loc = art.select_one(".article-location")
+        item = _sh_item(a.get_text(" ", strip=True), urljoin(base, a.get("href", "")), parse_price(txt),
+                        "EUR" if re.search(r"EUR|€", txt) else "RON",
+                        (img.get("data-src") or img.get("src")) if img else None,
+                        loc.get_text(" ", strip=True) if loc else None,
+                        old=parse_price(old_el.get_text(" ", strip=True)) if old_el else None)
+        if item:
+            out.append(item)
+    return out
+
+
+def parse_lajumate(html: str, base: str) -> list[dict]:
+    """lajumate.ro: anunturile sunt in __NEXT_DATA__ (props.pageProps.adsServer)."""
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    if not m:
+        return []
+    try:
+        ads = json.loads(m.group(1))["props"]["pageProps"].get("adsServer") or []
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+    out = []
+    for a in ads:
+        img = (a.get("mainImage") or {}).get("path")
+        cond = next((f.get("value") for f in a.get("ad_fields") or [] if f.get("name") == "condition"), None)
+        item = _sh_item(a.get("title"), f"https://lajumate.ro/ad/{a.get('slug')}-{a.get('id')}",
+                        a.get("price"), "EUR" if str(a.get("currency")).lower() in ("eur", "euro", "€") else "RON",
+                        f"https://api-preprod.lajumate.ro/opt-image/{img}?w=210" if img else None,
+                        (a.get("city") or {}).get("name"), cond)
+        if item:
+            out.append(item)
+    return out
+
+
+def parse_vinted(html: str, base: str) -> list[dict]:
+    """vinted.ro/catalog?search_text= : cardurile au data-testid="product-item-id-<id>"."""
+    s = BeautifulSoup(html, "lxml")
+    out = []
+    for card in s.select('[data-testid^="product-item-id-"]'):
+        tid = card.get("data-testid", "")
+        if not re.fullmatch(r"product-item-id-\d+", tid):
+            continue
+        link = card.select_one(f'a[data-testid="{tid}--overlay-link"]')
+        if not link:
+            continue
+        label = link.get("title") or link.get_text(" ", strip=True)
+        title = re.split(r",\s*(?:brand|marc[aă]|stare|m[aă]rime)\s*:", label, maxsplit=1)[0].strip(" ,")
+        total = card.select_one('[data-testid="total-combined-price"]')
+        price_el = total or card.select_one(f'[data-testid="{tid}--price-text"]')
+        sub = card.select_one(f'[data-testid="{tid}--description-subtitle"]')
+        img = card.select_one("img")
+        item = _sh_item(title or (img.get("alt") if img else None), urljoin(base, link.get("href", "")).split("?")[0],
+                        parse_price(price_el.get_text(" ", strip=True)) if price_el else None, "RON",
+                        img.get("src") if img else None, None, sub.get_text(" ", strip=True) if sub else None)
+        if item:
+            out.append(item)
+    return out
+
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
@@ -590,6 +703,10 @@ PLATFORMS: dict[str, dict] = {
     "opencart": {"parse": parse_opencart, "label": "OpenCart",
                  "template": "{base}/index.php?route=product/search&search={q+}"},
     "merchantpro": {"parse": parse_merchantpro, "label": "MerchantPro", "template": "{base}/catalog?q={q+}"},
+    "olx": {"parse": parse_olx, "label": "OLX (anunțuri)"},
+    "publi24": {"parse": parse_publi24, "label": "Publi24 (anunțuri)"},
+    "lajumate": {"parse": parse_lajumate, "label": "Lajumate (anunțuri)"},
+    "vinted": {"parse": parse_vinted, "label": "Vinted"},
     "generic": {"parse": parse_generic, "label": "Generic (recunoastere automata)"},
 }
 
@@ -629,6 +746,17 @@ BUILTIN_STORES = [
     {"id": "shopmania", "name": "ShopMania", "platform": "shopmania", "color": "#F4511E", "verified": True,
      "comparator": True, "search_url": "https://www.shopmania.ro/shopping?q={q+}",
      "homepage": "https://www.shopmania.ro"},
+    # second hand: se cauta in ele doar cand e pornit butonul "Second hand"
+    {"id": "olx", "name": "OLX", "platform": "olx", "color": "#002F34", "kind": "sh", "verified": True,
+     "search_url": "https://www.olx.ro/oferte/q-{q-}/", "homepage": "https://www.olx.ro"},
+    {"id": "publi24", "name": "Publi24", "platform": "publi24", "color": "#E2001A", "kind": "sh", "verified": True,
+     "search_url": "https://www.publi24.ro/anunturi/?q={q+}", "homepage": "https://www.publi24.ro"},
+    {"id": "lajumate", "name": "Lajumate", "platform": "lajumate", "color": "#FF6F00", "kind": "sh",
+     "verified": True, "search_url": "https://lajumate.ro/cauta_{q+}.html", "homepage": "https://lajumate.ro"},
+    {"id": "vinted", "name": "Vinted", "platform": "vinted", "color": "#007782", "kind": "sh", "verified": True,
+     "search_url": "https://www.vinted.ro/catalog?search_text={q+}", "homepage": "https://www.vinted.ro"},
+    {"id": "okazii", "name": "Okazii", "platform": "generic", "color": "#F7931E", "kind": "sh",
+     "search_url": "https://www.okazii.ro/cautare/{q+}.html", "homepage": "https://www.okazii.ro"},
 ]
 
 
@@ -643,7 +771,8 @@ def host_of(url: str) -> str:
 
 def build_url(template: str, q: str) -> str:
     template = FIXED_TEMPLATES.get(host_of(template), template)
-    return template.replace("{q+}", quote_plus(q)).replace("{q}", quote(q))
+    dashed = "-".join(re.sub(r"[^\w]+", " ", q.lower()).split())  # olx: /oferte/q-iphone-13/
+    return template.replace("{q+}", quote_plus(q)).replace("{q-}", quote(dashed)).replace("{q}", quote(q))
 
 
 def is_json(platform: str) -> bool:

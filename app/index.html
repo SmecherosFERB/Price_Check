@@ -44,11 +44,21 @@ button,input,select{font:inherit;color:inherit}
 .chip select{border:0;background:transparent;color:var(--txt);font-weight:600;cursor:pointer;outline:none;padding:0}
 .chip select option{background:var(--panel)}
 .chip input[type=checkbox]{display:none}
+.pop input[type=checkbox]{display:inline-block;width:16px;height:16px;margin:0;accent-color:var(--acc);flex:none}
 .pop{position:absolute;top:calc(100% + 6px);left:0;width:min(420px,90vw);max-height:380px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:10px;z-index:35;display:none;cursor:default}
 .pop.open{display:block}
 .pop label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--txt);cursor:pointer}
 .pop label:hover{background:var(--panel2)}
-.pop .row{display:flex;gap:6px;margin-bottom:6px}
+.pop .row{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.pop .hint{font-size:12px;color:var(--mut);padding:2px 8px 8px}
+.chip.shchip{padding:0;gap:0;overflow:visible}
+.chip.shchip .sw{display:inline-flex;align-items:center;gap:7px;padding:7px 10px 7px 12px;cursor:pointer}
+.chip.shchip .sw i{width:26px;height:15px;border-radius:9px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.chip.shchip .sw i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s}
+.chip.shchip.on .sw i{background:#0d9488}.chip.shchip.on .sw i::after{left:13px}
+.chip.shchip.on{color:#0f766e;border-color:color-mix(in srgb,#0d9488 50%,var(--line));background:color-mix(in srgb,#0d9488 9%,var(--panel))}
+.chip.shchip .sites{padding:7px 12px 7px 9px;border-left:1px solid var(--line);font-weight:600;cursor:pointer}
+.chip.shchip:not(.on) .sites{opacity:.55}
 .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--panel2);color:var(--mut)}
 .progress{height:3px;background:var(--line);border-radius:3px;overflow:hidden;margin:14px 0 4px;opacity:0;transition:opacity .2s}
@@ -86,6 +96,7 @@ button,input,select{font:inherit;color:inherit}
 .meta{margin-top:7px;display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
 .store{color:#fff;font-weight:700;font-size:11.5px;padding:2px 8px;border-radius:6px}
 .b{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}
+.b.sh{background:#ccfbf1;color:#0f766e}[data-theme=dark] .b.sh{background:#134e4a;color:#5eead4}
 .b.best{background:var(--acc);color:#fff}.b.oos{background:var(--panel2);color:var(--mut)}.b.ref{background:#e0e7ff;color:#3730a3}.b.sus{background:var(--warn-bg);color:#b45309;border:1px solid color-mix(in srgb,var(--warn) 40%,transparent)}.b.low{background:var(--acc-bg);color:var(--acc-d)}
 [data-theme=dark] .b.ref{background:#1e1b4b;color:#a5b4fc}[data-theme=dark] .b.sus{color:var(--warn)}
 .price{text-align:right;white-space:nowrap}
@@ -150,6 +161,9 @@ details.hidden .r a{text-decoration:none}
   <div class="opts">
     <span class="chip" id="storesChip">🏬 Magazine: <b id="storesCount">toate</b>
       <div class="pop" id="storesPop" onclick="event.stopPropagation()"></div></span>
+    <span class="chip shchip" id="shChip" title="Caută și în anunțuri second hand (OLX, Publi24, Lajumate, Vinted…)">
+      <label class="sw"><input type="checkbox" id="sh"><i></i>♻️ Second hand</label><span class="sites" id="shSites"><b id="shCount">toate</b> ▾</span>
+      <div class="pop" id="shPop" onclick="event.stopPropagation()"></div></span>
     <label class="chip">Max / magazin <select id="per"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="0">toate</option></select></label>
     <label class="chip">Rezultate <select id="lim"><option>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select></label>
     <label class="chip" data-t="instock"><input type="checkbox" id="instock">Doar în stoc</label>
@@ -181,33 +195,52 @@ applyTheme(LS.get('theme',matchMedia('(prefers-color-scheme: dark)').matches?'da
 $('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(t);LS.set('theme',t)};
 
 // ---------- optiuni ----------
-let STORES=[], selected=new Set(LS.get('stores',[])), state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:''};
-function syncChips(){document.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked))}
+let STORES=[], SH=[], selected=new Set(LS.get('stores',[])), shSelected=new Set(LS.get('shStores',[])), shOnly=LS.get('shOnly',false), state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:''};
+function syncChips(){document.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked));$('shChip').classList.toggle('on',$('sh').checked)}
 async function loadConfig(){
   const [cfg,stores]=await Promise.all([fetch('api/config').then(r=>r.json()),fetch('api/stores').then(r=>r.json())]);
-  STORES=stores;
+  STORES=stores.filter(s=>s.kind!=='sh'); SH=stores.filter(s=>s.kind==='sh');
+  $('shChip').style.display=SH.length?'':'none';
+  [...selected].forEach(id=>{if(!STORES.some(s=>s.id===id))selected.delete(id)}); [...shSelected].forEach(id=>{if(!SH.some(s=>s.id===id))shSelected.delete(id)});
   const o=LS.get('opts',null);
   $('per').value=String(o?.per??cfg.default_per_store); $('lim').value=String(o?.lim??cfg.default_limit);
   if(!$('lim').value){const op=document.createElement('option');op.textContent=cfg.default_limit;$('lim').append(op);$('lim').value=String(cfg.default_limit)}
   $('instock').checked=o?.instock??cfg.hide_out_of_stock; $('refurb').checked=o?.refurb??cfg.include_refurbished; $('acc').checked=o?.acc??cfg.include_accessories;
-  syncChips(); renderStoresPop();
+  $('sh').checked=!!o?.sh;
+  syncChips(); renderStoresPop(); renderShPop();
 }
-function saveOpts(){LS.set('opts',{per:+$('per').value,lim:+$('lim').value,instock:$('instock').checked,refurb:$('refurb').checked,acc:$('acc').checked})}
+function saveOpts(){LS.set('opts',{per:+$('per').value,lim:+$('lim').value,instock:$('instock').checked,refurb:$('refurb').checked,acc:$('acc').checked,sh:$('sh').checked})}
+const storeRow=s=>`<span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}
+      ${s.comparator?'<span class="tag">comparator</span>':''}${s.paused?'<span class="tag">în pauză</span>':''}${s.verified?'':'<span class="tag" title="Netestat încă de pe serverul tău">netestat</span>'}`;
+function renderShPop(){
+  const all=shSelected.size===0;
+  $('shCount').textContent=(all?`toate (${SH.length})`:`${shSelected.size} din ${SH.length}`)+(shOnly?' · doar SH':'');
+  $('shPop').innerHTML=`<div class="hint">Site-uri de anunțuri second hand. Se caută în ele doar când butonul ♻️ e pornit.</div>
+    <div class="row"><button class="ghost" id="shA">Toate</button></div>`+
+    SH.map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${all||shSelected.has(s.id)?'checked':''}>${storeRow(s)}</label>`).join('')+
+    `<label style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><input type="checkbox" id="shOnlyBox" ${shOnly?'checked':''}>Caută doar second hand (fără magazine)</label>`;
+  $('shPop').querySelectorAll('input[value]').forEach(i=>i.onchange=()=>{
+    const ids=[...$('shPop').querySelectorAll('input[value]:checked')].map(x=>x.value);
+    shSelected=new Set(ids.length===SH.length?[]:ids); LS.set('shStores',[...shSelected]); renderShPop(); $('shPop').classList.add('open')});
+  $('shA').onclick=()=>{shSelected=new Set();LS.set('shStores',[]);renderShPop();$('shPop').classList.add('open')};
+  $('shOnlyBox').onchange=e=>{shOnly=e.target.checked;LS.set('shOnly',shOnly);if(shOnly&&!$('sh').checked){$('sh').checked=true;syncChips();saveOpts()}renderShPop();$('shPop').classList.add('open')};
+}
 function renderStoresPop(){
   const all=selected.size===0;
   $('storesCount').textContent=all?`toate (${STORES.length})`:`${selected.size} din ${STORES.length}`;
   $('storesPop').innerHTML=`<div class="row"><button class="ghost" id="sa">Toate</button><button class="ghost" id="sn">Doar magazine (fără comparatoare)</button></div>`+
-    STORES.map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${all||selected.has(s.id)?'checked':''}><span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}
-      ${s.comparator?'<span class="tag">comparator</span>':''}${s.paused?'<span class="tag">în pauză</span>':''}${s.verified?'':'<span class="tag" title="Netestat încă de pe serverul tău">netestat</span>'}</label>`).join('');
+    STORES.map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${all||selected.has(s.id)?'checked':''}>${storeRow(s)}</label>`).join('');
   $('storesPop').querySelectorAll('input').forEach(i=>i.onchange=()=>{
     const ids=[...$('storesPop').querySelectorAll('input:checked')].map(x=>x.value);
     selected=new Set(ids.length===STORES.length?[]:ids); LS.set('stores',[...selected]); renderStoresPop(); $('storesPop').classList.add('open')});
   $('sa').onclick=()=>{selected=new Set();LS.set('stores',[]);renderStoresPop();$('storesPop').classList.add('open')};
   $('sn').onclick=()=>{selected=new Set(STORES.filter(s=>!s.comparator).map(s=>s.id));LS.set('stores',[...selected]);renderStoresPop();$('storesPop').classList.add('open')};
 }
-$('storesChip').onclick=e=>{e.stopPropagation();$('storesPop').classList.toggle('open')};
-document.addEventListener('click',()=>{$('storesPop').classList.remove('open');closeAc()});
-['per','lim','instock','refurb','acc'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();saveOpts();if($('q').value.trim().length>1)run()}));
+$('storesChip').onclick=e=>{e.stopPropagation();$('shPop').classList.remove('open');$('storesPop').classList.toggle('open')};
+$('shSites').onclick=e=>{e.stopPropagation();$('storesPop').classList.remove('open');$('shPop').classList.toggle('open')};
+$('shChip').querySelector('.sw').onclick=e=>e.stopPropagation();
+document.addEventListener('click',()=>{$('storesPop').classList.remove('open');$('shPop').classList.remove('open');closeAc()});
+['per','lim','instock','refurb','acc','sh'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();saveOpts();if($('q').value.trim().length>1)run()}));
 
 // ---------- autocompletare ----------
 let acItems=[], acSel=-1, acTimer=null, acReq=0;
@@ -259,6 +292,7 @@ async function run(e){
   setProgress(0,1,'Pornesc căutarea…');
   const p=new URLSearchParams({q,limit:$('lim').value,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
+  if($('sh').checked){p.set('sh',1);if(shSelected.size)p.set('sh_stores',[...shSelected].join(','));if(shOnly)p.set('shops',0)}
   if(exact)p.set('exact',1);
   try{
     const r=await fetch('api/search?'+p,{signal:ctrl.signal});
@@ -307,13 +341,15 @@ function render(){
     (badS.length?`<span class="pill err more" id="moreErr">${badS.length} indisponibile ▾</span><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(pill).join('')}</div>`:'')+'</div>';
   if(d.corrected_from)h+=`<div class="dym">Am căutat „<b>${esc(d.query)}</b>” (ai scris „${esc(d.corrected_from)}”). <a data-exact="${esc(d.corrected_from)}">Caută exact „${esc(d.corrected_from)}”</a></div>`;
   if((d.did_you_mean?.length||d.broader)&&d.type==='final')h+=`<div class="dym">Nu am găsit exact „${esc(d.query)}”.${d.did_you_mean?.length?` Poate te referi la:<br>${d.did_you_mean.map(x=>`<a data-q="${esc(x)}">${esc(x)}</a>`).join('')}`:''}${d.broader?`<br><span style="color:var(--mut)">sau</span> <a data-q="${esc(d.broader)}">🔎 Caută mai larg: ${esc(d.broader)}</a>`:''}</div>`;
-  let list=d.offers.filter(o=>(!state.filter||o.title.toLowerCase().includes(state.filter.toLowerCase())||o.store.toLowerCase().includes(state.filter.toLowerCase()))
+  const hasSh=d.offers.some(o=>o.sh), kind=hasSh?(state.kind||'all'):'all';
+  let list=d.offers.filter(o=>(kind==='all'||(kind==='sh')===!!o.sh)&&(!state.filter||o.title.toLowerCase().includes(state.filter.toLowerCase())||o.store.toLowerCase().includes(state.filter.toLowerCase()))
     &&(!state.pmin||o.price>=+state.pmin)&&(!state.pmax||o.price<=+state.pmax));
   list=sorted(list);
   const watched=WATCHES.find(w=>w.q.toLowerCase()===d.query.toLowerCase());
   h+=`<div class="toolbar"><span class="cnt">${pl(list.length,'ofertă afișată','oferte afișate')}${d.total>d.offers.length?` (din ${d.total})`:''}</span>
     <input class="f" id="flt" placeholder="Filtrează în rezultate…" value="${esc(state.filter)}">
     <input id="pmin" type="number" placeholder="Preț min" value="${esc(state.pmin)}"><input id="pmax" type="number" placeholder="Preț max" value="${esc(state.pmax)}">
+    ${hasSh?`<label class="chip">Arată <select id="kindSel"><option value="all">Tot</option><option value="shop">Doar magazine</option><option value="sh">Doar second hand</option></select></label>`:''}
     <label class="chip">Sortare <select id="sort">
       <option value="price">Preț crescător</option><option value="price_desc">Preț descrescător</option><option value="relevance">Cea mai bună potrivire</option>
       <option value="discount">Reducere</option><option value="store">Magazin</option></select></label>
@@ -331,7 +367,8 @@ function render(){
         <div class="meta"><span class="store" style="background:${esc(o.color)}">${esc(o.store)}</span>
           ${isBest?'<span class="b best">CEL MAI BUN PREȚ</span>':''}
           ${o.out_of_stock?'<span class="b oos">FĂRĂ STOC</span>':''}${o.colors>1?`<span title="Aceeași ofertă există și în alte culori, la același preț">+${o.colors-1} culori</span>`:''}
-          ${o.refurbished?'<span class="b ref">RESIGILAT / SH</span>':''}
+          ${o.sh?`<span class="b sh" title="Anunț second hand${o.sh_state?' · stare: '+esc(o.sh_state):''}">♻️ SECOND HAND${o.sh_state?' · '+esc(o.sh_state):''}</span>`:o.refurbished?'<span class="b ref">RESIGILAT / SH</span>':''}
+          ${o.location?`<span>📍 ${esc(o.location)}</span>`:''}${o.orig_price?`<span title="Prețul din anunț e în euro; l-am convertit aproximativ în lei">(${esc(o.orig_price)})</span>`:''}
           ${o.suspect?'<span class="b sus" title="Prețul e mult sub celelalte oferte. Poate fi accesoriu, alt model sau o greșeală.">⚠ VERIFICĂ</span>':''}
           ${lowNow?'<span class="b low">minim 30 zile</span>':''}${drop>=3?`<span class="b low" title="Față de cel mai mare preț văzut în ultimele 30 de zile (${fmt(o.history.max)} lei)">↓ ${drop}%</span>`:''}
           ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}</div></div>
@@ -353,6 +390,7 @@ function render(){
     $('out').querySelectorAll('.hf a').forEach(b=>b.classList.toggle('on',b===a));
     $('out').querySelectorAll('details.hidden .r').forEach(r=>r.style.display=!a.dataset.f||r.dataset.r===a.dataset.f?'':'none')});
   $('sort').value=state.sort;
+  if($('kindSel')){$('kindSel').value=kind;$('kindSel').onchange=e=>{state.kind=e.target.value;render()}}
   $('sort').onchange=e=>{state.sort=e.target.value;LS.set('sort',state.sort);render()};
   const keep=(id,key)=>{const el=$(id);el.oninput=()=>{state[key]=el.value;const pos=el.selectionStart;render();const n=$(id);n.focus();try{n.setSelectionRange(pos,pos)}catch{}}};
   keep('flt','filter');keep('pmin','pmin');keep('pmax','pmax');
@@ -426,7 +464,7 @@ function askWatch(q,existing){
     ${existing?`<button class="ghost" id="wdel">Nu mai urmări</button>`:''}<button class="ghost" onclick="$('modal').classList.remove('open')">Anulează</button></div>`;
   $('modal').classList.add('open');
   $('wsave').onclick=async()=>{$('wsave').disabled=true;$('wsave').textContent='Salvez…';
-    await fetch('api/watches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,target:$('wt').value,stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked})});
+    await fetch('api/watches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,target:$('wt').value,stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,sh:$('sh').checked,sh_stores:[...shSelected]})});
     $('modal').classList.remove('open');await loadWatches();render()};
   $('wdel')?.addEventListener('click',async()=>{await fetch('api/watches/'+existing.id,{method:'DELETE'});$('modal').classList.remove('open');await loadWatches();render()});
 }

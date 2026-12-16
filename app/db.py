@@ -88,6 +88,9 @@ def _migrate(c: sqlite3.Connection):
     );
     CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
     """)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
+    if "kind" not in cols:  # 'shop' = magazin, 'sh' = second hand (anunturi)
+        c.execute("ALTER TABLE stores ADD COLUMN kind TEXT DEFAULT 'shop'")
 
 
 # ---------- setari ----------
@@ -173,7 +176,8 @@ def admin_password_is_default() -> bool:
 
 # ---------- magazine ----------
 
-STORE_FIELDS = ("name", "search_url", "platform", "color", "enabled", "verified", "comparator", "homepage", "notes")
+STORE_FIELDS = ("name", "search_url", "platform", "color", "enabled", "verified", "comparator", "homepage", "notes",
+                "kind")
 
 
 # adrese vechi ale magazinelor incorporate, inlocuite automat la pornire (doar daca adminul nu le-a schimbat)
@@ -207,9 +211,10 @@ def seed_stores(builtin: list[dict], fixed: dict | None = None):
         if s["id"] in existing:
             continue
         x("INSERT INTO stores(id, name, search_url, platform, color, enabled, builtin, verified, comparator, "
-          "homepage, created_at) VALUES(?,?,?,?,?,?,1,?,?,?,?)",
+          "homepage, created_at, kind) VALUES(?,?,?,?,?,?,1,?,?,?,?,?)",
           (s["id"], s["name"], s["search_url"], s["platform"], s["color"], int(s.get("enabled", True)),
-           int(s.get("verified", False)), int(s.get("comparator", False)), s.get("homepage"), time.time()))
+           int(s.get("verified", False)), int(s.get("comparator", False)), s.get("homepage"), time.time(),
+           s.get("kind", "shop")))
 
 
 def stores(enabled_only: bool = False) -> list[dict]:
@@ -228,10 +233,10 @@ def add_store(data: dict) -> dict:
     while store(sid):
         sid, n = f"{base}-{n}", n + 1
     x("INSERT INTO stores(id, name, search_url, platform, color, enabled, builtin, verified, comparator, homepage, "
-      "notes, created_at) VALUES(?,?,?,?,?,1,0,?,?,?,?,?)",
+      "notes, created_at, kind) VALUES(?,?,?,?,?,1,0,?,?,?,?,?,?)",
       (sid, data["name"], data["search_url"], data["platform"], data.get("color") or "#607D8B",
        int(data.get("verified", False)), int(data.get("comparator", False)), data.get("homepage"),
-       data.get("notes"), time.time()))
+       data.get("notes"), time.time(), "sh" if data.get("kind") == "sh" else "shop"))
     return store(sid)
 
 
