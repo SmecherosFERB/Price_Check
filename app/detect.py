@@ -1,0 +1,108 @@
+"""Adauga un magazin dintr-un link lipit: gaseste platforma si adresa de cautare."""
+import re
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
+
+from bs4 import BeautifulSoup
+
+from stores import PLATFORMS
+
+SEARCH_KEYS = ("q", "s", "search", "query", "keyword", "keywords", "search_query", "term", "k", "text", "st",
+               "sn.q", "search_value", "searchword", "filter_name", "search_text", "cauta", "w")
+SEARCH_PATH = re.compile(r"/(cauta|cautare|search|catalogsearch/result|rezultate|find)/([^/?#]+)", re.I)
+
+SIGNATURES = [
+    ("shopify", re.compile(r"cdn\.shopify\.com|Shopify\.shop|shopify-section", re.I)),
+    ("vtex", re.compile(r"vteximg\.com|vtexassets\.com|vtex\.render|__RUNTIME__", re.I)),
+    ("woocommerce", re.compile(r"woocommerce|wc-block|wp-content/plugins/woocommerce", re.I)),
+    ("magento", re.compile(r"Magento_|mage/cookies|catalogsearch/result|data-mage-init", re.I)),
+    ("prestashop", re.compile(r"prestashop|var prestashop\s*=|/modules/ps_", re.I)),
+    ("opencart", re.compile(r"route=common/home|catalog/view/theme|route=product/", re.I)),
+    ("merchantpro", re.compile(r"cdnmp\.net|merchantpro", re.I)),
+]
+
+
+def base_of(url: str) -> str:
+    p = urlparse(url if "://" in url else "https://" + url)
+    return f"{p.scheme or 'https'}://{p.netloc}"
+
+
+def template_from_search_url(url: str, sample: str | None = None) -> str | None:
+    """Din linkul unei pagini de rezultate (ex: .../cauta?q=iphone) facem un sablon cu {q}."""
+    p = urlparse(url)
+    params = parse_qsl(p.query, keep_blank_values=True)
+    for i, (k, v) in enumerate(params):
+        if k.lower() in SEARCH_KEYS or (sample and v.lower() == sample.lower()):
+            rest = params[:i] + [(k, "__Q__")] + params[i + 1:]
+            return urlunparse(p._replace(query=urlencode(rest, safe="/"))).replace("__Q__", "{q+}")
+    m = SEARCH_PATH.search(p.path)
+    if m:
+        path = p.path[:m.start(2)] + "{q}" + p.path[m.end(2):]
+        return urlunparse(p._replace(path=path))
+    return None
+
+
+def template_from_form(html: str, base: str) -> str | None:
+    s = BeautifulSoup(html, "lxml")
+    for form in s.find_all("form"):
+        inp = form.find("input", attrs={"type": "search"}) or next(
+            (i for i in form.find_all("input") if (i.get("name") or "").lower() in SEARCH_KEYS), None)
+        if inp is None or not inp.get("name"):
+            continue
+        if (form.get("method") or "get").lower() != "get":
+            continue
+        action = urljoin(base + "/", form.get("action") or "/")
+        hidden = [(h["name"], h.get("value", "")) for h in form.find_all("input", attrs={"type": "hidden"})
+                  if h.get("name")]
+        query = urlencode(hidden + [(inp["name"], "__Q__")], safe="/")
+        sep = "&" if "?" in action else "?"
+        return f"{action}{sep}{query}".replace("__Q__", "{q+}")
+    return None
+
+
+def detect_platform(html: str) -> str | None:
+    for name, rx in SIGNATURES:
+        if rx.search(html):
+            return name
+    return None
+
+
+def site_name(html: str, base: str) -> str:
+    s = BeautifulSoup(html, "lxml")
+    og = s.find("meta", attrs={"property": "og:site_name"})
+    if og and og.get("content"):
+        return og["content"].strip()[:40]
+    host = urlparse(base).netloc.replace("www.", "")
+    return host.split(".")[0].capitalize() + "." + host.split(".")[-1] if "." in host else host
+
+
+async def analyse(client, url: str, headers: dict) -> dict:
+    """Intoarce {name, homepage, platform, search_url, notes} pentru un link lipit."""
+    url = url.strip()
+    if "://" not in url:
+        url = "https://" + url
+    base = base_of(url)
+    notes, html = [], ""
+    try:
+        r = await client.get(base + "/", headers=headers, timeout=12)
+        html = r.text if r.status_code == 200 else ""
+        if r.status_code != 200:
+            notes.append(f"pagina principala a raspuns {r.status_code}")
+        base = base_of(str(r.url)) if r.status_code == 200 else base
+    except Exception as e:  # noqa: BLE001
+        notes.append(f"pagina principala nu s-a deschis ({type(e).__name__})")
+
+    platform = detect_platform(html) if html else None
+    from_link = template_from_search_url(url)
+    if platform and PLATFORMS[platform].get("template") and (PLATFORMS[platform].get("json") or not from_link):
+        search_url = PLATFORMS[platform]["template"].replace("{base}", base)
+    elif from_link:
+        search_url = from_link
+    else:
+        search_url = template_from_form(html, base) if html else None
+    if not search_url:
+        search_url = base + "/search?q={q+}"
+        notes.append("nu am gasit formularul de cautare; am pus /search?q= (verifica)")
+    if not platform or not PLATFORMS[platform].get("template"):
+        platform = platform if platform in PLATFORMS else "generic"
+    return {"name": site_name(html, base) if html else urlparse(base).netloc.replace("www.", ""),
+            "homepage": base, "platform": platform, "search_url": search_url, "notes": "; ".join(notes) or None}

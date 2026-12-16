@@ -1,0 +1,271 @@
+"""Potrivirea titlurilor cu cautarea, preturi, stoc, stare si sugestii de nume de produs."""
+import difflib
+import re
+import unicodedata
+
+ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam", "cablu", "incarcator",
+                   "display", "ecran", "adaptor", "suport", "capac", "baterie", "acumulator", "piese",
+                   "dopuri", "tips", "curea", "bratara", "protectie", "skin", "sticker", "set", "kit",
+                   "compatibil", "compatibila", "compatibile", "pentru", "inlocuire", "replacement",
+                   "case", "cover", "strap", "charger", "cable", "stand", "holder", "mount", "cage", "grip",
+                   "geanta", "rucsac", "filtru", "trepied", "telecomanda", "manson", "bumper", "lens", "protector"}
+
+# "Cage pentru Canon EOS R50": un cuvant de legatura inainte de produsul cautat => e accesoriu pentru el
+FOR_WORDS = {"pentru", "for", "compatibil", "compatibila", "compatibile", "fits", "destinat", "destinata"}
+
+# dupa numarul modelului: o litera ("R50 V", "Pixel 8 a"), cifre romane ("A7 III"), sufixe GPU ("4060 Ti")
+ROMAN = {"ii", "iii", "iv", "v", "vi", "vii"}
+SUFFIX_WORDS = {"ti", "super", "xt", "xtx", "gt", "gts", "mk2", "mkii", "mark"}
+
+# cuvinte care schimba modelul cand vin dupa numar: "Buds 5" nu e "Buds 5 Pro", "iPhone 15" nu e "iPhone 15 Pro"
+VARIANT_WORDS = {"pro", "max", "plus", "ultra", "lite", "mini", "neo", "se", "fe", "air", "prime",
+                 "edge", "nano", "slim", "xl", "xs", "xr", "classic", "sport", "active"}
+
+REFURB_RE = re.compile(r"\b(resigilat\w*|reconditionat\w*|refurbished|renewed|second hand|secondhand|sh|"
+                       r"folosit\w*|utilizat\w*|open box|grad[ae]? [abc]|grade [abc]|ca nou[a]?|demo|"
+                       r"expus\w*|consignatie|recertificat\w*|returnat\w*)\b")
+OUT_OF_STOCK_RE = re.compile(r"(stoc epuizat|epuizat|indisponibil|nu (este|e) (in|pe) stoc|fara stoc|"
+                             r"stoc 0|out of stock|sold out|nu mai este disponibil|momentan indisponibil|"
+                             r"nu se mai fabrica|nu mai e disponibil)")
+
+# cuvinte de categorie de la inceputul titlului, sarite cand facem un nume curat de produs
+CATEGORY_WORDS = {"casti", "telefon", "mobil", "smartphone", "tableta", "laptop", "notebook", "televizor",
+                  "tv", "monitor", "ceas", "smartwatch", "boxa", "boxe", "portabila", "consola", "aparat",
+                  "foto", "camera", "video", "true", "wireless", "bluetooth", "in", "ear", "over", "on",
+                  "gaming", "sistem", "audio", "bratara", "fitness", "imprimanta", "router", "mouse",
+                  "tastatura", "soundbar", "frigider", "masina", "de", "spalat", "aspirator", "robot",
+                  "obiectiv", "drona", "proiector", "difuzor", "hard", "disk", "ssd", "placa", "memorie",
+                  "procesor", "sursa", "unitate", "telefoane", "mobile", "tws", "inteligent", "smart"}
+
+
+def norm(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    text = re.sub(r"(?<=[a-z0-9])\+", " plus", text)  # "S24+" -> "s24 plus", "Pro+" -> "pro plus"
+    text = re.sub(r"(?<=\d)(pro|max|plus|ultra|lite|mini)\b", r" \1", text)  # "5pro" -> "5 pro"
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+
+FILLER_WORDS = {"pret", "preturi", "pretul", "ieftin", "ieftina", "ieftine", "ieftini", "oferta", "oferte",
+                "cumpara", "cumpar", "cel", "cea", "mai", "bun", "buna", "best", "price", "reducere", "reduceri",
+                "promo", "promotie", "online", "magazin", "romania", "ro", "lei"}
+
+
+def clean_query(q: str) -> str:
+    """Scoate cuvintele care nu descriu produsul ("pret iphone 16 ieftin" -> "iphone 16")."""
+    words = q.split()
+    kept = [w for w in words if norm(w) not in FILLER_WORDS]
+    return " ".join(kept) if kept else q
+
+
+# ---------- preturi ----------
+
+_PRICE_WITH_CURRENCY = re.compile(r"(\d{1,3}(?:[.\s ]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:lei|ron)\b", re.I)
+
+
+def parse_price(text) -> float | None:
+    """Citeste un pret: 1.299,99 / 1299.99 / 1 299,99 lei / 129999 (fara zecimale) / numar."""
+    if text is None:
+        return None
+    if isinstance(text, (int, float)):
+        return float(text) if text > 0 else None
+    raw = re.sub(r"(?<=\d)\s+(?=[,.]\d)", "", str(text))  # "35 ,99 RON" -> "35,99 RON"
+    m = list(_PRICE_WITH_CURRENCY.finditer(raw))
+    if m:  # daca are "lei"/"RON", luam pretul lipit de moneda (nu "30" din "minim 30 zile")
+        whole = re.sub(r"\D", "", m[-1].group(1))
+        dec = m[-1].group(2) or "0"
+        return float(f"{whole}.{dec}") or None
+    t = re.sub(r"[^0-9,.]", "", raw)
+    if not t:
+        return None
+    if "," in t and "." in t:
+        t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
+    elif "," in t:
+        t = t.replace(".", "").replace(",", ".") if len(t.split(",")[-1]) <= 2 else t.replace(",", "")
+    elif t.count(".") > 1 or (t.count(".") == 1 and len(t.split(".")[-1]) == 3):
+        t = t.replace(".", "")
+    try:
+        v = float(t)
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
+def price_from_element(el) -> float | None:
+    """Pret din HTML de forma 1.299<sup>99</sup> Lei (zecimalele in <sup>)."""
+    if el is None:
+        return None
+    sup = el.find("sup")
+    if sup is not None:
+        whole = "".join(t for t in el.find_all(string=True, recursive=False))
+        whole = re.sub(r"\D", "", whole)
+        dec = re.sub(r"\D", "", sup.get_text())[:2] or "0"
+        if whole:
+            return float(f"{whole}.{dec}") or None
+    return parse_price(el.get_text(" ", strip=True))
+
+
+# ---------- potrivire ----------
+
+def has_digit(tok: str) -> bool:
+    return any(ch.isdigit() for ch in tok)
+
+
+def query_groups(query: str) -> list[list[str]]:
+    """Imparte cautarea in grupuri care trebuie sa apara lipite in titlu.
+
+    Un cuvant cu cifre se lipeste de cuvantul dinainte ("buds 5"), iar o varianta
+    se lipeste de numar ("buds 5 pro"). "oppo enco buds 5 pro" -> [oppo] [enco] [buds 5 pro].
+    """
+    groups: list[list[str]] = []
+    for tok in norm(query).split():
+        if groups and has_digit(tok) and not has_digit(groups[-1][-1]):
+            groups[-1].append(tok)
+        elif groups and tok in VARIANT_WORDS and any(has_digit(t) for t in groups[-1]):
+            groups[-1].append(tok)
+        else:
+            groups.append([tok])
+    return groups
+
+
+def is_variant_word(w: str) -> bool:
+    return w in VARIANT_WORDS or w in ROMAN or w in SUFFIX_WORDS or (len(w) == 1 and w.isalpha())
+
+
+def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool:
+    """Grupul trebuie sa apara ca cuvinte intregi, unul langa altul ("buds 5" sau "buds5")."""
+    target = "".join(group)
+    with_number = has_digit(target)
+    for i in range(len(words)):
+        acc = ""
+        for j in range(i, len(words)):
+            acc += words[j]
+            if acc == target:
+                nxt = words[j + 1] if j + 1 < len(words) else None
+                if with_number and nxt and nxt not in qwords and is_variant_word(nxt):
+                    break  # e alt model (ex: cautam "buds 5", titlul e "buds 5 pro")
+                return True
+            if not target.startswith(acc):
+                break
+    # un cuvant fara cifre poate fi inceputul unui cuvant mai lung ("enco" in "encobuds")
+    if not with_number and len(target) >= 4:
+        return any(w.startswith(target) for w in words)
+    return False
+
+
+def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
+    words = norm(title).split()
+    qn = norm(query).split()
+    qwords = set(qn)
+    if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords for w in words[:3]):
+        return True
+    # "X pentru <produsul cautat>": cuvantul de legatura apare inainte de primul cuvant cautat
+    if qn and not (qwords & FOR_WORDS):
+        first = next((i for i, w in enumerate(words) if w == qn[0] or w.startswith(qn[0])), None)
+        if first is not None and any(w in FOR_WORDS for w in words[:first]):
+            return True
+    return False
+
+
+def word_set(text: str) -> frozenset:
+    """'husa, folie , cablu' -> {'husa','folie','cablu'} (din setarile admin)."""
+    return frozenset(norm(w) for w in (text or "").split(",") if norm(w))
+
+
+def is_refurbished(title: str, query: str = "") -> bool:
+    if REFURB_RE.search(norm(query)):
+        return False  # utilizatorul a cerut explicit resigilat/second-hand
+    return bool(REFURB_RE.search(norm(title)))
+
+
+def is_out_of_stock(stock: str | None) -> bool:
+    return bool(stock) and bool(OUT_OF_STOCK_RE.search(norm(stock)))
+
+
+def reject_reason(title: str, query: str, allow_accessories: bool, extra_accessories: frozenset = frozenset(),
+                  blocked: frozenset = frozenset()) -> str | None:
+    """De ce nu se potriveste un titlu (None = se potriveste)."""
+    nt = norm(title)
+    words = nt.split()
+    qwords = set(norm(query).split())
+    if blocked and any(b in f" {nt} " for b in (f" {w} " for w in blocked)):
+        return "cuvânt blocat"
+    for group in query_groups(query):
+        if not group_in_title(words, group, qwords):
+            return "alt model"
+    if not allow_accessories and is_accessory(title, query, extra_accessories):
+        return "accesoriu"
+    return None
+
+
+def relevance(title: str, query: str) -> float:
+    """Cat de aproape e titlul de cautare: titluri scurte, cu modelul la inceput, castiga."""
+    words = norm(title).split()
+    qn = norm(query).split()
+    if not words or not qn:
+        return 0.0
+    first = next((i for i, w in enumerate(words) if w == qn[0] or w.startswith(qn[0])), len(words))
+    extra = max(0, len(words) - len(qn))
+    return round(1.0 / (1 + first * 0.3) + 1.0 / (1 + extra * 0.08), 3)
+
+
+def matches(title: str, query: str, allow_accessories: bool) -> bool:
+    return reject_reason(title, query, allow_accessories) is None
+
+
+# ---------- nume curate de produs si sugestii ----------
+
+_SKU_RE = re.compile(r"^(?=.*\d)(?=.*[A-Z])[A-Z0-9-]{5,}$")
+
+
+def model_name(title: str) -> str:
+    """'Casti OPPO Enco Air5 Pro ETEL1, True Wireless, ANC' -> 'OPPO Enco Air5 Pro'."""
+    t = re.split(r",|\s[-–|]\s|\(|/\s", title or "")[0]
+    words = t.split()
+    while words and norm(words[0]) in CATEGORY_WORDS | {""}:
+        words.pop(0)
+    words = [w for w in words if not _SKU_RE.match(w)]
+    return " ".join(words[:7]).strip(" -")
+
+
+def _score(candidate: str, query: str) -> float:
+    cn, qn = norm(candidate), norm(query)
+    cw, qw = cn.split(), qn.split()
+    if not qw or not cw:
+        return 0.0
+    hits = 0.0
+    for i, q in enumerate(qw):
+        last = i == len(qw) - 1
+        if q in cw:
+            hits += 1
+        elif last and any(w.startswith(q) for w in cw):
+            hits += 0.9  # ultimul cuvant poate fi pe jumatate scris ("oppo enco bu")
+        elif q in cn.replace(" ", ""):
+            hits += 0.7
+        else:
+            best = max(difflib.SequenceMatcher(None, q, w).ratio() for w in cw)
+            hits += best * 0.6 if best > 0.75 else 0
+    coverage = hits / len(qw)
+    brevity = min(1.0, len(qw) / len(cw)) * 0.15
+    prefix = 0.1 if cn.startswith(qn.split()[0]) else 0
+    return coverage + brevity + prefix
+
+
+def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 0.55) -> list[str]:
+    seen, scored = set(), []
+    for c in candidates:
+        name = model_name(c) if len(c) > 40 or "," in c else c.strip()
+        key = norm(name)
+        if not key or key in seen or key == norm(query):
+            continue
+        seen.add(key)
+        s = _score(name, query)
+        if s >= min_score:
+            scored.append((s, len(name), name))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [n for _, _, n in scored[:limit]]
+
+
+def did_you_mean(query: str, titles, limit: int = 5) -> list[str]:
+    """Cand nu gasim modelul exact: modele apropiate din ce au gasit magazinele."""
+    names = [model_name(t) for t in titles if not is_accessory(t, query)]
+    return rank_suggestions(query, names, limit=limit, min_score=0.45)

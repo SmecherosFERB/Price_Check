@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
-from app import matches  # noqa: E402
+from matching import matches  # noqa: E402
 
 Q = "OPPO Enco Buds 5 Pro"
 
@@ -13,7 +13,6 @@ Q = "OPPO Enco Buds 5 Pro"
     "OPPO Enco Buds 5 Pro, ANC",
     "Casti wireless OPPO Enco Buds 5 Pro, Bluetooth 5.4, Negru",
     "OPPO Enco Buds5 Pro, Alb",
-    "OPPO Enco Buds 5 Pro+",
 ])
 def test_right_model_kept(title):
     assert matches(title, Q, False)
@@ -25,6 +24,7 @@ def test_right_model_kept(title):
     "OPPO Enco Buds 2 Pro, Negru",
     "OPPO Enco Buds 5, Negru",                       # lipseste Pro
     "Husa pentru OPPO Enco Buds 5 Pro",              # accesoriu
+    "OPPO Enco Buds 5 Pro+",                         # Pro+ e alt model
 ])
 def test_other_models_dropped(title):
     assert not matches(title, Q, False)

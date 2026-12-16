@@ -3,88 +3,345 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PretRadar</title>
+<title>PretRadar — compară prețuri în magazinele din România</title>
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <style>
-  :root{--bg:#0f1115;--card:#171a21;--line:#262a33;--txt:#e8eaed;--mut:#8b93a1;--acc:#2ee6a6;--acc2:#0fb57f}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  .wrap{max-width:920px;margin:0 auto;padding:28px 16px 60px}
-  h1{font-size:26px;margin:0 0 4px;letter-spacing:-.5px}
-  h1 span{color:var(--acc)}
-  .sub{color:var(--mut);margin:0 0 22px}
-  form{display:flex;gap:8px}
-  input[type=text]{flex:1;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:17px;outline:none}
-  input[type=text]:focus{border-color:var(--acc)}
-  button{padding:0 22px;border:0;border-radius:12px;background:var(--acc);color:#04130d;font-weight:700;font-size:16px;cursor:pointer}
-  button:disabled{opacity:.6;cursor:wait}
-  .opts{display:flex;gap:16px;align-items:center;margin:10px 2px 18px;color:var(--mut);font-size:14px;flex-wrap:wrap}
-  .opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
-  select{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
-  .status{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-  .pill{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mut)}
-  .pill.ok b{color:var(--acc)} .pill.err b{color:#ff6b6b}
-  .item{display:grid;grid-template-columns:34px 76px 1fr auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;text-decoration:none;color:inherit;transition:border-color .15s}
-  .item:hover{border-color:var(--acc2)}
-  .rank{font-weight:800;color:var(--mut);text-align:center;font-size:18px}
-  .item:first-child .rank{color:var(--acc)}
-  .item img{width:76px;height:76px;object-fit:contain;background:#fff;border-radius:10px}
-  .t{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .meta{margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut)}
-  .store{color:#fff;font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px}
-  .price{text-align:right;white-space:nowrap}
-  .price b{font-size:21px} .price small{color:var(--mut)}
-  .old{color:var(--mut);text-decoration:line-through;font-size:13px}
-  .best{display:block;width:fit-content;margin:4px 0 0 auto;font-size:11px;font-weight:800;color:#04130d;background:var(--acc);padding:2px 7px;border-radius:6px}
-  .empty{color:var(--mut);text-align:center;padding:40px 0}
-  @media(max-width:560px){.item{grid-template-columns:56px 1fr;}.rank{display:none}.item img{width:56px;height:56px}.price{grid-column:2;text-align:left}.best{margin-left:0}}
+:root{--bg:#f5f7fb;--panel:#fff;--panel2:#f0f3f8;--line:#e3e8f0;--txt:#0f172a;--mut:#64748b;--acc:#10b981;--acc-d:#059669;--acc-bg:#ecfdf5;--warn:#f59e0b;--warn-bg:#fffbeb;--bad:#ef4444;--bad-bg:#fef2f2;--shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);--r:14px}
+[data-theme=dark]{--bg:#0b0f17;--panel:#121826;--panel2:#182032;--line:#232d42;--txt:#e5e9f2;--mut:#8a96ad;--acc:#34d399;--acc-d:#10b981;--acc-bg:#0f2a22;--warn:#fbbf24;--warn-bg:#2a2210;--bad:#f87171;--bad-bg:#2a1414;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:14.5px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px;letter-spacing:-.4px;text-decoration:none}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-size:15px}
+.logo b{color:var(--acc)}
+.sp{flex:1}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--mut);text-decoration:none;font-size:13px}
+.ghost:hover{color:var(--txt);border-color:var(--mut)}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 20px 80px}
+.hero h1{font-size:28px;letter-spacing:-.8px;margin:6px 0 4px}
+.hero p{color:var(--mut);margin:0 0 18px}
+.search{position:relative;display:flex;gap:10px}
+.search .box{flex:1;position:relative}
+.search input{width:100%;padding:15px 18px 15px 46px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);font-size:17px;outline:none;box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
+.search input:focus{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent)}
+.search svg.mag{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--mut)}
+.btn{padding:0 24px;border:0;border-radius:var(--r);background:var(--acc);color:#fff;font-weight:700;font-size:15.5px;cursor:pointer;box-shadow:var(--shadow);transition:background .15s}
+.btn:hover{background:var(--acc-d)} .btn:disabled{opacity:.6;cursor:wait}
+.ac{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;display:none;z-index:40}
+.ac.open{display:block}
+.ac .h{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);padding:9px 14px 4px}
+.ac .it{padding:9px 14px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.ac .it.sel,.ac .it:hover{background:var(--panel2)}
+.ac .it mark{background:none;color:var(--acc);font-weight:700}
+.ac .it small{margin-left:auto;color:var(--mut)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;color:var(--mut);cursor:pointer;user-select:none;position:relative}
+.chip:hover{color:var(--txt)}
+.chip.on{color:var(--acc-d);border-color:color-mix(in srgb,var(--acc) 50%,var(--line));background:var(--acc-bg)}
+.chip select{border:0;background:transparent;color:var(--txt);font-weight:600;cursor:pointer;outline:none;padding:0}
+.chip select option{background:var(--panel)}
+.chip input[type=checkbox]{display:none}
+.pop{position:absolute;top:calc(100% + 6px);left:0;width:min(420px,90vw);max-height:380px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:10px;z-index:35;display:none;cursor:default}
+.pop.open{display:block}
+.pop label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--txt);cursor:pointer}
+.pop label:hover{background:var(--panel2)}
+.pop .row{display:flex;gap:6px;margin-bottom:6px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--panel2);color:var(--mut)}
+.progress{height:3px;background:var(--line);border-radius:3px;overflow:hidden;margin:14px 0 4px;opacity:0;transition:opacity .2s}
+.progress.on{opacity:1}
+.progress div{height:100%;width:0;background:var(--acc);transition:width .3s}
+.ptext{font-size:12.5px;color:var(--mut);min-height:18px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.stat span{display:block;color:var(--mut);font-size:12px}
+.stat b{font-size:20px;letter-spacing:-.4px}
+.stat.hl b{color:var(--acc-d)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--mut);display:inline-flex;gap:6px;align-items:center}
+.pill b{color:var(--txt)} .pill.ok b{color:var(--acc-d)} .pill.err{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))} .pill.wait{opacity:.55}
+.pill.stale{color:var(--warn)}
+.pill.more{cursor:pointer}
+.errs{display:none;flex-basis:100%;flex-wrap:wrap;gap:6px}.errs.open{display:flex}
+.dym{background:var(--warn-bg);border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:var(--r);padding:12px 16px;margin:10px 0}
+.dym a{display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);cursor:pointer;text-decoration:none;font-weight:600}
+.toolbar{display:flex;gap:8px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}
+.toolbar input{padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel);width:110px;outline:none}
+.toolbar input.f{width:220px}
+.toolbar .cnt{color:var(--mut);font-size:13px;margin-right:auto}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:grid;grid-template-columns:30px 84px 1fr auto;gap:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;box-shadow:var(--shadow);transition:border-color .15s,transform .15s}
+.item:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}
+.item.best{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),var(--shadow)}
+.item.oos{opacity:.55}
+.rank{font-weight:800;color:var(--mut);text-align:center;font-size:16px}
+.item.best .rank{color:var(--acc-d)}
+.thumb{width:84px;height:84px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line)}
+.thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.t{font-weight:600;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.t:hover{color:var(--acc-d)}
+.meta{margin-top:7px;display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.store{color:#fff;font-weight:700;font-size:11.5px;padding:2px 8px;border-radius:6px}
+.b{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}
+.b.best{background:var(--acc);color:#fff}.b.oos{background:var(--panel2);color:var(--mut)}.b.ref{background:#e0e7ff;color:#3730a3}.b.sus{background:var(--warn-bg);color:#b45309;border:1px solid color-mix(in srgb,var(--warn) 40%,transparent)}.b.low{background:var(--acc-bg);color:var(--acc-d)}
+[data-theme=dark] .b.ref{background:#1e1b4b;color:#a5b4fc}[data-theme=dark] .b.sus{color:var(--warn)}
+.price{text-align:right;white-space:nowrap}
+.price b{font-size:22px;letter-spacing:-.5px}.price small{color:var(--mut);margin-left:2px}
+.price .from{font-size:11px;color:var(--mut);display:block}
+.old{color:var(--mut);font-size:12.5px}.old s{margin-right:5px}.old em{font-style:normal;color:var(--bad);font-weight:700}
+.hist{font-size:11.5px;color:var(--mut);cursor:pointer;text-decoration:underline dotted;display:inline-block;margin-top:3px}
+.go{display:block;margin-top:6px;font-size:12.5px;font-weight:700;color:var(--acc-d);text-decoration:none}
+.empty{color:var(--mut);text-align:center;padding:50px 0}
+details.hidden{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
+details.hidden summary{cursor:pointer;font-weight:600}
+details.hidden .r{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;align-items:center}
+details.hidden .r a{text-decoration:none}
+.why{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--mut);white-space:nowrap}
+.foot{color:var(--mut);font-size:12.5px;margin-top:26px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(2,6,23,.55);display:none;place-items:center;z-index:60;padding:16px}
+.modal.open{display:grid}
+.modal .card{background:var(--panel);border-radius:16px;padding:20px;width:min(620px,100%);box-shadow:var(--shadow)}
+.modal h3{margin:0 0 4px;font-size:16px}
+.skel{height:108px;border-radius:var(--r);background:linear-gradient(90deg,var(--panel) 0%,var(--panel2) 50%,var(--panel) 100%);background-size:200% 100%;animation:sk 1.2s infinite;border:1px solid var(--line)}
+@keyframes sk{to{background-position:-200% 0}}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.item{grid-template-columns:64px 1fr;gap:12px}.rank{display:none}.thumb{width:64px;height:64px}.price{grid-column:2;text-align:left}.hero h1{font-size:22px}.toolbar input.f{width:100%}}
 </style>
 </head>
 <body>
+<div class="top"><div class="in">
+  <a class="logo" href="/"><i>P</i><span>Pret<b>Radar</b></span></a>
+  <span class="sp"></span>
+  <button class="ghost" id="theme" title="Temă">◐</button>
+  <a class="ghost" href="/admin">Admin</a>
+</div></div>
+
 <div class="wrap">
-  <h1>Pret<span>Radar</span></h1>
-  <p class="sub">Caută un produs și vezi cele mai ieftine oferte din magazinele din România.</p>
-  <form id="f">
-    <input id="q" type="text" placeholder="ex: OPPO Enco Air5 Pro" autofocus autocomplete="off">
-    <button id="b">Caută</button>
-  </form>
-  <div class="opts">
-    <label>Arată <select id="lim"><option>10</option><option>20</option><option>50</option></select> rezultate</label>
-    <label><input type="checkbox" id="acc"> include accesorii (huse, cabluri…)</label>
+  <div class="hero">
+    <h1>Găsește cel mai mic preț</h1>
+    <p>Caută un produs și compară ofertele din magazinele online din România, în timp real.</p>
   </div>
-  <div class="status" id="st"></div>
-  <div id="res"></div>
+  <form class="search" id="f" autocomplete="off">
+    <div class="box">
+      <svg class="mag" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="text" placeholder="ex: OPPO Enco Air5 Pro, iPhone 16 128GB, Samsung Galaxy S24" autofocus spellcheck="false">
+      <div class="ac" id="ac"></div>
+    </div>
+    <button class="btn" id="b">Caută</button>
+  </form>
+
+  <div class="opts">
+    <span class="chip" id="storesChip">🏬 Magazine: <b id="storesCount">toate</b>
+      <div class="pop" id="storesPop" onclick="event.stopPropagation()"></div></span>
+    <label class="chip">Max / magazin <select id="per"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="0">toate</option></select></label>
+    <label class="chip">Rezultate <select id="lim"><option>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select></label>
+    <label class="chip" data-t="instock"><input type="checkbox" id="instock">Doar în stoc</label>
+    <label class="chip" data-t="refurb"><input type="checkbox" id="refurb">Resigilate / SH</label>
+    <label class="chip" data-t="acc"><input type="checkbox" id="acc">Accesorii</label>
+  </div>
+
+  <div class="progress" id="prog"><div></div></div>
+  <div class="ptext" id="ptext"></div>
+  <div id="out"></div>
+  <p class="foot">Prețurile sunt cele afișate de magazine în momentul căutării și nu includ transportul. Verifică oferta pe site înainte de cumpărare.</p>
 </div>
+
+<div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="card"><h3 id="mt"></h3><div id="mc"></div></div>
+</div>
+
 <script>
 const $=id=>document.getElementById(id);
-const fmt=n=>n.toLocaleString('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
-const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'—':n.toLocaleString('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('pr_'+k))??d}catch{return d}},set:(k,v)=>localStorage.setItem('pr_'+k,JSON.stringify(v))};
+
+// ---------- tema ----------
+const applyTheme=t=>document.documentElement.dataset.theme=t;
+applyTheme(LS.get('theme',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(t);LS.set('theme',t)};
+
+// ---------- optiuni ----------
+let STORES=[], selected=new Set(LS.get('stores',[])), state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:''};
+function syncChips(){document.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked))}
+async function loadConfig(){
+  const [cfg,stores]=await Promise.all([fetch('api/config').then(r=>r.json()),fetch('api/stores').then(r=>r.json())]);
+  STORES=stores;
+  const o=LS.get('opts',null);
+  $('per').value=String(o?.per??cfg.default_per_store); $('lim').value=String(o?.lim??cfg.default_limit);
+  if(!$('lim').value){const op=document.createElement('option');op.textContent=cfg.default_limit;$('lim').append(op);$('lim').value=String(cfg.default_limit)}
+  $('instock').checked=o?.instock??cfg.hide_out_of_stock; $('refurb').checked=o?.refurb??cfg.include_refurbished; $('acc').checked=o?.acc??cfg.include_accessories;
+  syncChips(); renderStoresPop();
+}
+function saveOpts(){LS.set('opts',{per:+$('per').value,lim:+$('lim').value,instock:$('instock').checked,refurb:$('refurb').checked,acc:$('acc').checked})}
+function renderStoresPop(){
+  const all=selected.size===0;
+  $('storesCount').textContent=all?`toate (${STORES.length})`:`${selected.size} din ${STORES.length}`;
+  $('storesPop').innerHTML=`<div class="row"><button class="ghost" id="sa">Toate</button><button class="ghost" id="sn">Doar magazine (fără comparatoare)</button></div>`+
+    STORES.map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${all||selected.has(s.id)?'checked':''}><span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}
+      ${s.comparator?'<span class="tag">comparator</span>':''}${s.paused?'<span class="tag">în pauză</span>':''}${s.verified?'':'<span class="tag" title="Netestat încă de pe serverul tău">netestat</span>'}</label>`).join('');
+  $('storesPop').querySelectorAll('input').forEach(i=>i.onchange=()=>{
+    const ids=[...$('storesPop').querySelectorAll('input:checked')].map(x=>x.value);
+    selected=new Set(ids.length===STORES.length?[]:ids); LS.set('stores',[...selected]); renderStoresPop(); $('storesPop').classList.add('open')});
+  $('sa').onclick=()=>{selected=new Set();LS.set('stores',[]);renderStoresPop();$('storesPop').classList.add('open')};
+  $('sn').onclick=()=>{selected=new Set(STORES.filter(s=>!s.comparator).map(s=>s.id));LS.set('stores',[...selected]);renderStoresPop();$('storesPop').classList.add('open')};
+}
+$('storesChip').onclick=e=>{e.stopPropagation();$('storesPop').classList.toggle('open')};
+document.addEventListener('click',()=>{$('storesPop').classList.remove('open');closeAc()});
+['per','lim','instock','refurb','acc'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();saveOpts();if($('q').value.trim().length>1)run()}));
+
+// ---------- autocompletare ----------
+let acItems=[], acSel=-1, acTimer=null, acReq=0;
+const recent=()=>LS.get('recent',[]);
+function addRecent(q){LS.set('recent',[q,...recent().filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,8))}
+function hl(text,q){const words=q.toLowerCase().split(/\s+/).filter(Boolean);return esc(text).replace(new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi'),'<mark>$1</mark>')}
+function renderAc(groups){
+  acItems=[];let h='';
+  for(const [title,list] of groups){if(!list.length)continue;h+=`<div class="h">${title}</div>`;
+    for(const it of list){acItems.push(it.text);h+=`<div class="it" data-i="${acItems.length-1}">${it.icon||'🔎'} <span>${hl(it.text,$('q').value)}</span>${it.note?`<small>${esc(it.note)}</small>`:''}</div>`}}
+  acSel=-1;$('ac').innerHTML=h;$('ac').classList.toggle('open',!!acItems.length&&document.activeElement===$('q'));
+  $('ac').querySelectorAll('.it').forEach(el=>el.onmousedown=e=>{e.preventDefault();pick(acItems[+el.dataset.i])});
+}
+function closeAc(){$('ac').classList.remove('open');acSel=-1}
+function pick(t){$('q').value=t;closeAc();run()}
+async function suggest(){
+  const q=$('q').value.trim(), id=++acReq;
+  if(q.length<2){const r=recent();const d=await fetch('api/suggest?q=').then(r=>r.json()).catch(()=>({popular:[]}));if(id!==acReq)return;
+    renderAc([['Căutări recente',r.map(t=>({text:t,icon:'🕘'}))],['Populare',(d.popular||[]).filter(p=>!r.includes(p)).slice(0,5).map(t=>({text:t,icon:'🔥'}))]]);return}
+  const d=await fetch('api/suggest?q='+encodeURIComponent(q)).then(r=>r.json()).catch(()=>({suggestions:[]}));
+  if(id!==acReq)return;
+  const rec=recent().filter(t=>t.toLowerCase().includes(q.toLowerCase())&&t.toLowerCase()!==q.toLowerCase()).slice(0,3);
+  renderAc([['Căutări recente',rec.map(t=>({text:t,icon:'🕘'}))],['Produse',d.suggestions.filter(s=>!rec.includes(s)).map(t=>({text:t}))]]);
+}
+$('q').addEventListener('input',()=>{clearTimeout(acTimer);acTimer=setTimeout(suggest,220)});
+$('q').addEventListener('focus',()=>{if(!$('q').value.trim())suggest()});
+$('q').addEventListener('keydown',e=>{
+  if(!$('ac').classList.contains('open'))return;
+  const els=$('ac').querySelectorAll('.it');
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acSel=(acSel+(e.key==='ArrowDown'?1:-1)+els.length+1)%(els.length+1)-0;if(acSel===els.length)acSel=-1;
+    els.forEach((el,i)=>el.classList.toggle('sel',i===acSel));if(acSel>=0)$('q').value=acItems[acSel]}
+  else if(e.key==='Escape')closeAc();
+  else if(e.key==='Tab'&&acItems.length){e.preventDefault();$('q').value=acItems[Math.max(0,acSel)]+' ';suggest()}
+});
+
+// ---------- cautarea (rezultate live, pe masura ce raspund magazinele) ----------
+let ctrl=null;
 async function run(e){
   if(e)e.preventDefault();
   const q=$('q').value.trim(); if(q.length<2)return;
-  history.replaceState(null,'','?q='+encodeURIComponent(q));
-  $('b').disabled=true; $('b').textContent='Caut…'; $('res').innerHTML='<div class="empty">Caut în magazine…</div>'; $('st').innerHTML='';
+  acReq++; clearTimeout(acTimer); closeAc(); $('q').blur(); addRecent(q); history.replaceState(null,'','?q='+encodeURIComponent(q));
+  if(ctrl)ctrl.abort(); ctrl=new AbortController();
+  $('b').disabled=true; $('b').textContent='Caut…';
+  state.data=null; $('out').innerHTML='<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>';
+  setProgress(0,1,'Pornesc căutarea…');
+  const p=new URLSearchParams({q,limit:$('lim').value,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
+  if(selected.size)p.set('stores',[...selected].join(','));
   try{
-    const r=await fetch(`api/search?q=${encodeURIComponent(q)}&limit=${$('lim').value}&accessories=${$('acc').checked}`);
-    const d=await r.json();
-    $('st').innerHTML=d.stores.map(s=>s.error
-      ?`<span class="pill err">${esc(s.store)}: <b>${esc(s.error)}</b></span>`
-      :`<span class="pill ok">${esc(s.store)}: <b>${s.matched}</b> potrivite</span>`).join('');
-    if(!d.offers.length){$('res').innerHTML='<div class="empty">Nicio ofertă potrivită. Încearcă un nume mai scurt.</div>';return;}
-    $('res').innerHTML=d.offers.map((o,i)=>`
-      <a class="item" href="${esc(o.url)}" target="_blank" rel="noopener">
-        <div class="rank">${i+1}</div>
-        <img src="${esc(o.image||'')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-        <div><div class="t">${esc(o.title)}</div>
-          <div class="meta"><span class="store" style="background:${o.color}">${esc(o.store)}</span>
-          ${o.stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· vândut de ${esc(o.seller)}</span>`:''}</div></div>
-        <div class="price">${o.old_price&&o.old_price>o.price?`<div class="old">${fmt(o.old_price)} lei</div>`:''}
-          <b>${fmt(o.price)}</b> <small>lei</small>${i===0?'<div class="best">CEL MAI IEFTIN</div>':''}</div>
-      </a>`).join('');
-  }catch(err){$('res').innerHTML='<div class="empty">Eroare: '+esc(String(err))+'</div>';}
-  finally{$('b').disabled=false;$('b').textContent='Caută';}
+    const r=await fetch('api/search?'+p,{signal:ctrl.signal});
+    if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{};$('out').innerHTML='<div class="empty">'+esc(m)+'</div>';setProgress(1,1,'');return}
+    const reader=r.body.getReader(), dec=new TextDecoder(); let buf='';
+    for(;;){const {value,done}=await reader.read(); if(done)break; buf+=dec.decode(value,{stream:true});
+      let i; while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1); if(line.trim())onEvent(JSON.parse(line))}}
+  }catch(err){if(err.name!=='AbortError')$('out').innerHTML='<div class="empty">Eroare: '+esc(err.message)+'</div>'}
+  finally{$('b').disabled=false;$('b').textContent='Caută'}
 }
+function setProgress(done,total,text){$('prog').classList.toggle('on',done<total);$('prog').firstElementChild.style.width=(total?done/total*100:0)+'%';$('ptext').textContent=text||''}
+function onEvent(ev){
+  if(ev.type==='start'){setProgress(0,ev.total_stores,`Caut în ${ev.total_stores} magazine…`);return}
+  const done=ev.total_stores-ev.remaining;
+  setProgress(done,ev.total_stores,ev.type==='final'?`Gata: ${ev.total} oferte din ${ev.summary.stores_with_offers} magazine`:`${done} din ${ev.total_stores} magazine au răspuns…`);
+  state.data=ev; render();
+}
+
+// ---------- afisarea ----------
+function sorted(list){
+  const l=[...list];
+  if(state.sort==='price')l.sort((a,b)=>a.out_of_stock-b.out_of_stock||a.price-b.price);
+  if(state.sort==='price_desc')l.sort((a,b)=>a.out_of_stock-b.out_of_stock||b.price-a.price);
+  if(state.sort==='relevance')l.sort((a,b)=>b.score-a.score||a.price-b.price);
+  if(state.sort==='store')l.sort((a,b)=>a.store.localeCompare(b.store)||a.price-b.price);
+  if(state.sort==='discount')l.sort((a,b)=>disc(b)-disc(a));
+  return l;
+}
+const disc=o=>o.old_price&&o.old_price>o.price?(1-o.price/o.old_price)*100:0;
+function render(){
+  const d=state.data; if(!d)return;
+  const s=d.summary;
+  let h=`<div class="stats">
+    <div class="stat hl"><span>Cel mai mic preț</span><b>${s.min!=null?fmt(s.min)+' lei':'—'}</b></div>
+    <div class="stat"><span>Preț median</span><b>${s.median!=null?fmt(s.median)+' lei':'—'}</b></div>
+    <div class="stat"><span>Oferte potrivite</span><b>${d.total}</b></div>
+    <div class="stat"><span>Magazine cu oferte</span><b>${s.stores_with_offers} / ${d.stores.length}</b></div></div>`;
+  const short=e=>/pauză/.test(e)?'pauză':/blocat/.test(e)?'blocat':/timp|lent/.test(e)?'timeout':/404/.test(e)?'adresă greșită':'eroare';
+  const pill=st=>{const bad=st.error&&st.source!=='stale';
+    const tip=`${st.found} produse găsite, ${st.matched} potrivite · ${st.seconds}s${st.source==='cache'?' · din cache':''}${st.source==='stale'?' · rezultate mai vechi':''}${st.error?' · '+st.error:''}`;
+    return `<span class="pill ${bad?'err':st.source==='stale'?'stale':'ok'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):st.matched}</b>${st.source==='stale'?' (vechi)':''}</span>`};
+  const okS=d.stores.filter(st=>!st.error||st.source==='stale').sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&st.source!=='stale');
+  h+='<div class="pills">'+okS.map(pill).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} în așteptare…</span>`:'')+
+    (badS.length?`<span class="pill err more" id="moreErr">${badS.length} indisponibile ▾</span><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(pill).join('')}</div>`:'')+'</div>';
+  if(d.did_you_mean?.length&&d.type==='final')h+=`<div class="dym">Nu am găsit exact „${esc(d.query)}”. Poate te referi la:<br>${d.did_you_mean.map(x=>`<a data-q="${esc(x)}">${esc(x)}</a>`).join('')}</div>`;
+  let list=d.offers.filter(o=>(!state.filter||o.title.toLowerCase().includes(state.filter.toLowerCase())||o.store.toLowerCase().includes(state.filter.toLowerCase()))
+    &&(!state.pmin||o.price>=+state.pmin)&&(!state.pmax||o.price<=+state.pmax));
+  list=sorted(list);
+  h+=`<div class="toolbar"><span class="cnt">${list.length} oferte afișate${d.total>d.offers.length?` (din ${d.total})`:''}</span>
+    <input class="f" id="flt" placeholder="Filtrează în rezultate…" value="${esc(state.filter)}">
+    <input id="pmin" type="number" placeholder="Preț min" value="${esc(state.pmin)}"><input id="pmax" type="number" placeholder="Preț max" value="${esc(state.pmax)}">
+    <label class="chip">Sortare <select id="sort">
+      <option value="price">Preț crescător</option><option value="price_desc">Preț descrescător</option><option value="relevance">Cea mai bună potrivire</option>
+      <option value="discount">Reducere</option><option value="store">Magazin</option></select></label></div>`;
+  if(!list.length)h+=`<div class="empty">${d.remaining?'Aștept răspunsul magazinelor…':'Nicio ofertă potrivită. Încearcă un nume mai scurt sau vezi mai jos ce am ascuns.'}</div>`;
+  h+='<div class="list">'+list.map((o,i)=>{
+    const isBest=o.url===d.best_url, dp=disc(o);
+    const lowNow=o.history&&o.price<=o.history.min+0.01&&o.history.max>o.price;
+    return `<div class="item ${isBest?'best':''} ${o.out_of_stock?'oos':''}">
+      <div class="rank">${i+1}</div>
+      <a class="thumb" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${o.image?`<img src="${esc(o.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a>
+      <div><a class="t" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>
+        <div class="meta"><span class="store" style="background:${esc(o.color)}">${esc(o.store)}</span>
+          ${isBest?'<span class="b best">CEL MAI BUN PREȚ</span>':''}
+          ${o.out_of_stock?'<span class="b oos">FĂRĂ STOC</span>':''}
+          ${o.refurbished?'<span class="b ref">RESIGILAT / SH</span>':''}
+          ${o.suspect?'<span class="b sus" title="Prețul e mult sub celelalte oferte. Poate fi accesoriu, alt model sau o greșeală.">⚠ VERIFICĂ</span>':''}
+          ${lowNow?'<span class="b low">minim 30 zile</span>':''}
+          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}</div></div>
+      <div class="price">${o.price_from?'<span class="from">de la</span>':''}<b>${fmt(o.price)}</b><small>lei</small>
+        ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
+        ${o.history?`<span class="hist" data-u="${esc(o.url)}" data-t="${esc(o.title)}">30 zile: ${fmt(o.history.min)} – ${fmt(o.history.max)}</span><br>`:''}
+        <a class="go" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Vezi oferta →</a></div></div>`}).join('')+'</div>';
+  const hc=d.hidden?.counts||{}, hn=Object.values(hc).reduce((a,b)=>a+b,0);
+  if(hn&&d.type==='final'){
+    h+=`<details class="hidden"><summary>${hn} rezultate ascunse — ${Object.entries(hc).map(([k,v])=>`${v} ${esc(k)}`).join(', ')}</summary>`+
+      d.hidden.items.map(x=>`<div class="r"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} lei</b><span class="why">${esc(x.reason)}</span></div>`).join('')+'</details>';
+  }
+  $('out').innerHTML=h;
+  $('sort').value=state.sort;
+  $('sort').onchange=e=>{state.sort=e.target.value;LS.set('sort',state.sort);render()};
+  const keep=(id,key)=>{const el=$(id);el.oninput=()=>{state[key]=el.value;const pos=el.selectionStart;render();const n=$(id);n.focus();try{n.setSelectionRange(pos,pos)}catch{}}};
+  keep('flt','filter');keep('pmin','pmin');keep('pmax','pmax');
+  $('moreErr')?.addEventListener('click',()=>{state.showErr=!state.showErr;$('errs').classList.toggle('open',state.showErr)});
+  $('out').querySelectorAll('.dym a').forEach(a=>a.onclick=()=>pick(a.dataset.q));
+  $('out').querySelectorAll('.hist').forEach(a=>a.onclick=()=>showHistory(a.dataset.u,a.dataset.t));
+}
+
+// ---------- istoric de pret ----------
+async function showHistory(url,title){
+  $('mt').textContent=title; $('mc').innerHTML='Se încarcă…'; $('modal').classList.add('open');
+  const d=await fetch('api/history?url='+encodeURIComponent(url)).then(r=>r.json());
+  const pts=d.points; if(pts.length<2){$('mc').innerHTML='<p>Prea puține date încă.</p>';return}
+  const W=580,H=220,P=36, ys=pts.map(p=>p.price), lo=Math.min(...ys), hi=Math.max(...ys), span=hi-lo||1;
+  const X=i=>P+i*(W-2*P)/(pts.length-1), Y=v=>H-P-(v-lo)/span*(H-2*P);
+  const path=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(p.price).toFixed(1)).join('');
+  $('mc').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>
+    ${pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.price)}" r="3" fill="var(--acc)"><title>${p.day}: ${fmt(p.price)} lei</title></circle>`).join('')}
+    <text x="4" y="${Y(hi)+4}" font-size="11" fill="var(--mut)">${fmt(hi)}</text><text x="4" y="${Y(lo)+4}" font-size="11" fill="var(--mut)">${fmt(lo)}</text>
+    <text x="${P}" y="${H-8}" font-size="11" fill="var(--mut)">${pts[0].day}</text><text x="${W-P}" y="${H-8}" font-size="11" fill="var(--mut)" text-anchor="end">${pts.at(-1).day}</text></svg>
+    <p style="color:var(--mut);font-size:13px">Minim: <b>${fmt(lo)} lei</b> · Maxim: <b>${fmt(hi)} lei</b> · ${pts.length} zile înregistrate</p>`;
+}
+
 $('f').addEventListener('submit',run);
-const p=new URLSearchParams(location.search).get('q'); if(p){$('q').value=p;run();}
+loadConfig().then(()=>{const p=new URLSearchParams(location.search).get('q'); if(p){$('q').value=p;run()}});
 </script>
 </body>
 </html>

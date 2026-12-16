@@ -1,24 +1,52 @@
 # PRICE CHECKER (PretRadar)
 
-Cauta un produs si arata cele mai ieftine oferte din magazinele din Romania (eMAG, CEL.ro).
+Caută un produs și compară ofertele din magazinele online din România, în timp real.
 
-## Pornire in Dockge
+## Pornire în Dockge
 
-**Varianta 1 - totul intr-un fisier:** lipeste `docker-compose.yml` ca stack nou. Nu are nevoie de nimic altceva.
+Lipește `docker-compose.yml` ca stack nou și apasă **Deploy**. Imaginea se construiește direct din acest repo.
+Schimbă `ADMIN_PASSWORD` înainte de prima pornire.
 
-**Varianta 2 - din GitHub:** lipeste `docker-compose.github.yml` ca stack nou. Imaginea se construieste
-direct din acest repo (`Dockerfile` + folderul `app/`).
+- Căutare: `http://IP-SERVER:8180`
+- Admin: `http://IP-SERVER:8180/admin` (utilizator: orice, parola: `ADMIN_PASSWORD`)
 
-Apoi deschide `http://IP-SERVER:8180`.
+Datele (magazine, setări, istoric de prețuri) stau în volumul `pretradar-data`, deci rămân la actualizări.
+Pentru actualizare: în Dockge, **Update** pe stack.
 
-## API
+## Ce face
 
-- `GET /api/search?q=iphone 15&limit=10&accessories=false`
-- `GET /api/health`
+- **Căutare live:** rezultatele apar pe măsură ce răspunde fiecare magazin.
+- **Model exact:** „Buds 5 Pro” nu arată Buds 3 Pro, „iPhone 15” nu arată iPhone 15 Pro, „EOS R50” nu arată R50 V.
+- **Accesorii ascunse:** „Cage pentru Canon EOS R50” sau „Husă pentru…” nu apar (opțional se pot include).
+- **Resigilate / second-hand** ascunse implicit; **fără stoc** la final sau ascunse.
+- **⚠ VERIFICĂ** pe prețurile suspect de mici față de restul ofertelor.
+- **Limită per magazin**, fără duplicate; lista cu tot ce s-a ascuns și de ce.
+- **Autocompletare** din produsele văzute, căutările populare și ShopMania; „Poate te referi la…” când nu există modelul.
+- **Istoric de preț** pe 30 de zile pentru fiecare ofertă.
 
-## Setari
+## Admin
 
-| Variabila | Implicit | Ce face |
-|---|---|---|
-| `CACHE_TTL` | `600` | cate secunde tine minte o cautare |
-| `STORE_TIMEOUT` | `15` | cate secunde asteapta dupa fiecare magazin |
+- **Magazine:** activare/oprire, editare, test, ieșire din pauză.
+- **Adaugă magazine din linkuri:** lipești linkul unui magazin (sau al unei pagini cu rezultate). Aplicația recunoaște
+  platforma (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro sau generic), face un test și îl salvează.
+- **Setări globale:** timeout-uri, cache, cereri simultane, pauze, praguri, cuvinte blocate.
+- **Backup:** export/import JSON.
+
+## Protecții, ca magazinele să nu ne limiteze
+
+- maxim 2 cereri simultane per magazin și o pauză minimă între cereri;
+- reîncercare doar la erori temporare (5xx), niciodată după un timeout sau o blocare;
+- la 403/429 magazinul intră pe pauză (respectăm `Retry-After`), în loc să insistăm;
+- cache pentru rezultate, iar dacă un magazin nu răspunde se folosesc ultimele rezultate bune;
+- căutările identice simultane împart aceeași cerere; limită de căutări pe minut per IP.
+
+Unele magazine mari (eMAG, Flanco, PC Garage etc.) au protecție anti-bot. De pe un server de acasă din România
+merg de obicei; dacă un magazin te blochează, apare „blocat” / „pauză” și aplicația merge mai departe cu celelalte.
+
+## Dezvoltare
+
+```bash
+pip install fastapi uvicorn httpx beautifulsoup4 lxml pytest
+cd app && DATA_DIR=./data uvicorn app:app --reload
+pytest tests
+```

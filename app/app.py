@@ -2,222 +2,460 @@
 import asyncio
 import json
 import os
-import re
+import statistics
 import time
-import unicodedata
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote_plus
 
-import httpx
-from bs4 import BeautifulSoup
-from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
-HEADERS = {"User-Agent": UA, "Accept-Language": "ro-RO,ro;q=0.9,en;q=0.8",
-           "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
-TIMEOUT = float(os.getenv("STORE_TIMEOUT", "15"))
-CACHE_TTL = int(os.getenv("CACHE_TTL", "600"))
+import db
+import detect
+import fetcher
+from matching import (clean_query, did_you_mean, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
+                      rank_suggestions, reject_reason, relevance, word_set)
+from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania
 
-ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "sticla", "geam", "cablu", "incarcator",
-                   "display", "ecran", "adaptor", "suport", "capac", "baterie", "piese",
-                   "dopuri", "tips", "curea", "bratara", "protectie", "skin", "sticker",
-                   "compatibil", "compatibila", "pentru"}
+HERE = os.path.dirname(os.path.abspath(__file__))
+REASON_ORDER = {"peste limita per magazin": 0, "resigilat / second-hand": 1, "accesoriu": 2, "alt model": 3,
+                "duplicat": 4, "cuvânt blocat": 5, "fără stoc": 1}
 
-
-def norm(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+app = FastAPI(title="PretRadar", docs_url=None, redoc_url=None)
+_hits: dict[str, list[float]] = {}
 
 
-def parse_price(text) -> float | None:
-    if text is None:
-        return None
-    if isinstance(text, (int, float)):
-        return float(text)
-    t = re.sub(r"[^0-9,.]", "", str(text))
-    if not t:
-        return None
-    if "," in t and "." in t:
-        t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
-    elif "," in t:
-        t = t.replace(",", ".")
-    elif t.count(".") > 1:
-        t = t.replace(".", "")
-    try:
-        return float(t)
-    except ValueError:
-        return None
+def rate_limited(ip: str, per_minute: int) -> bool:
+    """Limita simpla pe IP pentru cautari, ca serverul sa nu poata fi folosit abuziv."""
+    if per_minute <= 0:
+        return False
+    now = time.time()
+    hits = [t for t in _hits.get(ip, []) if now - t < 60]
+    limited = len(hits) >= per_minute
+    if not limited:
+        hits.append(now)
+    _hits[ip] = hits
+    if len(_hits) > 5000:
+        for k in [k for k, v in _hits.items() if not v or now - v[-1] > 60]:
+            _hits.pop(k, None)
+    return limited
+security = HTTPBasic(realm="PretRadar admin")
 
 
-# cuvinte care schimba modelul cand vin dupa numar: "Buds 5" nu e "Buds 5 Pro", "iPhone 15" nu e "iPhone 15 Pro"
-VARIANT_WORDS = {"pro", "max", "plus", "ultra", "lite", "mini", "neo", "se", "fe", "air", "prime",
-                 "edge", "nano", "slim", "xl", "xs", "xr", "classic", "sport", "active"}
+@app.on_event("startup")
+async def startup():
+    db.seed_stores(BUILTIN_STORES)
 
 
-def has_digit(tok: str) -> bool:
-    return any(ch.isdigit() for ch in tok)
-
-
-def query_groups(query: str) -> list[list[str]]:
-    """Imparte cautarea in grupuri care trebuie sa apara lipite in titlu.
-
-    Un cuvant cu cifre se lipeste de cuvantul dinainte ("buds 5"), iar o varianta
-    se lipeste de numar ("buds 5 pro"). "oppo enco buds 5 pro" -> [oppo] [enco] [buds 5 pro].
-    """
-    groups: list[list[str]] = []
-    for tok in norm(query).split():
-        if groups and has_digit(tok) and not has_digit(groups[-1][-1]):
-            groups[-1].append(tok)
-        elif groups and tok in VARIANT_WORDS and any(has_digit(t) for t in groups[-1]):
-            groups[-1].append(tok)
-        else:
-            groups.append([tok])
-    return groups
-
-
-def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool:
-    """Grupul trebuie sa apara ca cuvinte intregi, unul langa altul ("buds 5" sau "buds5")."""
-    target = "".join(group)
-    with_number = has_digit(target)
-    for i in range(len(words)):
-        acc = ""
-        for j in range(i, len(words)):
-            acc += words[j]
-            if acc == target:
-                nxt = words[j + 1] if j + 1 < len(words) else None
-                if with_number and nxt in VARIANT_WORDS and nxt not in qwords:
-                    break  # e alt model (ex: cautam "buds 5", titlul e "buds 5 pro")
-                return True
-            if not target.startswith(acc):
-                break
-    # un cuvant fara cifre poate fi inceputul unui cuvant mai lung ("enco" in "encobuds")
-    if not with_number and len(target) >= 4:
-        return any(w.startswith(target) for w in words)
-    return False
-
-
-def matches(title: str, query: str, allow_accessories: bool) -> bool:
-    words = norm(title).split()
-    qwords = set(norm(query).split())
-    for group in query_groups(query):
-        if not group_in_title(words, group, qwords):
-            return False
-    if not allow_accessories:
-        if any(w in ACCESSORY_WORDS and w not in qwords for w in words[:3]):
-            return False
+def require_admin(cred: HTTPBasicCredentials = Depends(security)):
+    if not db.check_admin_password(cred.password):
+        time.sleep(0.5)
+        raise HTTPException(401, "Parolă greșită", headers={"WWW-Authenticate": 'Basic realm="PretRadar admin"'})
     return True
 
 
-# ---------- parsere per magazin ----------
+# ---------- cautarea ----------
 
-def parse_emag(html: str):
-    s = BeautifulSoup(html, "lxml")
-    out = []
-    for c in s.select("div.card-item.js-product-data"):
-        try:
-            d = json.loads(c.select_one("[data-product]")["data-product"])
-            title, price = d.get("product_name"), d.get("price")
-        except Exception:
-            title = c.get("data-name")
-            np = c.select_one(".product-new-price")
-            price = parse_price(np.get_text("", strip=True)) / 100 if np else None
-        img = c.select_one("img")
-        stock = c.select_one("[class*=text-availability]")
-        old = c.select_one(".pricing .rrp-lp30d-content, .product-old-price s")
-        out.append({"title": title, "price": parse_price(price), "url": c.get("data-url"),
-                    "image": img.get("src") if img else None,
-                    "stock": stock.get_text(" ", strip=True) if stock else None,
-                    "old_price": parse_price(old.get_text(" ", strip=True)) if old else None})
-    return out
+def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: dict) -> dict:
+    """Din rezultatele brute ale magazinelor -> oferte filtrate, sortate, fara duplicate."""
+    extra_acc = word_set(settings["extra_accessory_words"])
+    blocked = word_set(settings["blocked_words"])
+    offers, hidden, all_titles, status = [], [], [], []
+    for sid, res in results.items():
+        matched = 0
+        for raw in res["items"]:
+            it = dict(raw)
+            all_titles.append(it["title"])
+            it["refurbished"] = it.get("condition") == "second-hand" or is_refurbished(it["title"], q)
+            it["out_of_stock"] = is_out_of_stock(it.get("stock"))
+            reason = reject_reason(it["title"], q, opts["accessories"], extra_acc, blocked)
+            if reason is None and it["refurbished"] and not opts["refurb"]:
+                reason = "resigilat / second-hand"
+            if reason is None and it["out_of_stock"] and opts["in_stock"]:
+                reason = "fără stoc"
+            if reason:
+                hidden.append({**it, "reason": reason})
+            else:
+                it["score"] = relevance(it["title"], q)
+                offers.append(it)
+                matched += 1
+        status.append({"id": sid, "store": store_names.get(sid, sid), "found": len(res["items"]),
+                       "matched": matched, "error": res.get("error"), "seconds": round(res.get("seconds") or 0, 1),
+                       "source": res.get("source"), "age": round(res["age"]) if res.get("age") else None})
 
-
-def parse_cel(html: str):
-    s = BeautifulSoup(html, "lxml")
-    out = []
-    for c in s.select("div.product_data"):
-        a = c.select_one("a.product_name")
-        pr = c.select_one("span.price")
-        if not a or not pr:
+    offers.sort(key=lambda o: (o["out_of_stock"], o["price"]))
+    seen, uniq = set(), []
+    for o in offers:
+        keys = {("u", o["url"]), ("t", o["store_id"], norm(o["title"]))}
+        if keys & seen:
+            hidden.append({**o, "reason": "duplicat"})
             continue
-        img = c.select_one(".productListing-poza img")
-        stock = c.select_one(".info_stoc")
-        seller = c.select_one(".oferte_alternative .specialColor")
-        out.append({"title": a.get_text(" ", strip=True), "url": a.get("href"),
-                    "price": parse_price(pr.get("content") or pr.get_text()),
-                    "image": img.get("src") if img else None,
-                    "stock": stock.get_text(" ", strip=True).replace("Stoc:", "").strip() if stock else None,
-                    "seller": seller.get_text(strip=True) if seller else None})
-    return out
+        seen |= keys
+        uniq.append(o)
+
+    ref = [o["price"] for o in uniq if not o["out_of_stock"] and not o.get("price_from")]
+    med = statistics.median(ref) if len(ref) >= 3 else None
+    for o in uniq:
+        o["suspect"] = bool(med and o["price"] < med * float(settings["suspect_ratio"]))
+
+    per, capped = {}, []
+    for o in uniq:
+        per[o["store_id"]] = per.get(o["store_id"], 0) + 1
+        if opts["per_store"] and per[o["store_id"]] > opts["per_store"]:
+            hidden.append({**o, "reason": "peste limita per magazin"})
+        else:
+            capped.append(o)
+
+    best = next((o for o in capped if not o["out_of_stock"] and not o["suspect"]), None)
+    counts: dict[str, int] = {}
+    for h in hidden:
+        counts[h["reason"]] = counts.get(h["reason"], 0) + 1
+    hidden.sort(key=lambda h: (REASON_ORDER.get(h["reason"], 9), h["price"]))
+    prices = [o["price"] for o in capped if not o["out_of_stock"]]
+    return {
+        "query": q, "total": len(capped), "offers": capped[:opts["limit"]], "stores": status,
+        "best_url": best["url"] if best else None,
+        "summary": {"min": min(prices) if prices else None, "max": max(prices) if prices else None,
+                    "median": statistics.median(prices) if prices else None, "offers": len(capped),
+                    "stores_with_offers": len({o["store_id"] for o in capped})},
+        "hidden": {"counts": counts, "items": hidden[:200]},
+        "did_you_mean": did_you_mean(q, all_titles) if not capped else [],
+        "_all_titles": all_titles,
+    }
 
 
-STORES = {
-    "eMAG": {"url": lambda q: f"https://www.emag.ro/search/{quote(q)}", "parse": parse_emag,
-             "color": "#005EB8"},
-    "CEL.ro": {"url": lambda q: f"https://www.cel.ro/cauta/{quote_plus(q)}/", "parse": parse_cel,
-               "color": "#E30613"},
-}
-
-_cache: dict[str, tuple[float, dict]] = {}
-
-
-async def fetch_store(client: httpx.AsyncClient, name: str, cfg: dict, q: str):
-    t0 = time.time()
+def finish(q: str, data: dict, opts: dict):
+    """La final: istoric de pret, nume pentru autocompletare, jurnalul cautarilor."""
+    titles = data.pop("_all_titles", [])
     try:
-        r = await client.get(cfg["url"](q), headers=HEADERS, timeout=TIMEOUT, follow_redirects=True)
-        if r.status_code != 200:
-            return name, [], f"HTTP {r.status_code}", time.time() - t0
-        items = cfg["parse"](r.text)
-        for it in items:
-            it["store"] = name
-            it["color"] = cfg["color"]
-        return name, items, None, time.time() - t0
-    except Exception as e:  # noqa: BLE001
-        return name, [], type(e).__name__, time.time() - t0
+        hist = db.price_history([o["url"] for o in data["offers"]])
+        for o in data["offers"]:
+            h = hist.get(o["url"])
+            if h and h["days"] >= 2:
+                o["history"] = h
+        db.record_prices([o for o in data["offers"] if not o.get("price_from")])
+        names = [model_name(t) for t in [o["title"] for o in data["offers"]] + titles[:300]
+                 if not is_accessory(t, q)]
+        db.remember_names([(norm(n), n) for n in names if len(norm(n)) >= 4])
+        db.log_search(q, norm(q), data["total"])
+    except Exception:  # noqa: BLE001 - istoricul nu trebuie sa strice cautarea
+        pass
+    return data
 
 
-async def search(q: str, limit: int, accessories: bool) -> dict:
-    key = f"{norm(q)}|{accessories}"
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < CACHE_TTL:
-        data = hit[1]
-    else:
-        async with httpx.AsyncClient(http2=False) as client:
-            res = await asyncio.gather(*(fetch_store(client, n, c, q) for n, c in STORES.items()))
-        offers, status = [], []
-        for name, items, err, dt in res:
-            good = [i for i in items if i.get("price") and i.get("title") and i.get("url")
-                    and matches(i["title"], q, accessories)]
-            offers += good
-            status.append({"store": name, "found": len(items), "matched": len(good),
-                           "error": err, "seconds": round(dt, 1)})
-        seen, uniq = set(), []
-        for o in sorted(offers, key=lambda o: o["price"]):
-            if o["url"] in seen:
-                continue
-            seen.add(o["url"])
-            uniq.append(o)
-        data = {"offers": uniq, "stores": status, "cached_at": time.time()}
-        if not any(s["error"] for s in status):  # nu tinem minte cautarile cu erori
-            _cache[key] = (time.time(), data)
-    return {"query": q, "total": len(data["offers"]), "offers": data["offers"][:limit],
-            "stores": data["stores"], "cached_at": data["cached_at"]}
-
-
-app = FastAPI(title="PretRadar")
+def parse_opts(limit, per_store, accessories, refurb, in_stock, settings) -> dict:
+    return {"limit": max(1, min(limit or settings["default_limit"], 300)),
+            "per_store": max(0, min(settings["default_per_store"] if per_store is None else per_store, 100)),
+            "accessories": settings["include_accessories"] if accessories is None else accessories,
+            "refurb": settings["include_refurbished"] if refurb is None else refurb,
+            "in_stock": settings["hide_out_of_stock"] if in_stock is None else in_stock}
 
 
 @app.get("/api/search")
-async def api_search(q: str = Query(..., min_length=2), limit: int = 10, accessories: bool = False):
-    return await search(q.strip(), max(1, min(limit, 100)), accessories)
+async def api_search(request: Request, q: str = Query(..., min_length=2, max_length=120), limit: int | None = None,
+                     per_store: int | None = None, accessories: bool | None = None, refurb: bool | None = None,
+                     in_stock: bool | None = None, stores: str = "", stream: bool = False, fresh: bool = False):
+    q = clean_query(" ".join(q.split()))
+    settings = db.settings()
+    ip = request.client.host if request.client else "?"
+    if rate_limited(ip, int(settings["api_rate_per_minute"])):
+        raise HTTPException(429, "Prea multe căutări într-un minut. Încearcă din nou puțin mai târziu.")
+    opts = parse_opts(limit, per_store, accessories, refurb, in_stock, settings)
+    all_stores = db.stores(enabled_only=True)
+    wanted = {s for s in stores.split(",") if s}
+    chosen = [s for s in all_stores if not wanted or s["id"] in wanted]
+    names = {s["id"]: s["name"] for s in chosen}
+
+    async def run_one(s):
+        return s["id"], await fetcher.fetch(s, q, settings, use_cache=not fresh)
+
+    tasks = [asyncio.create_task(run_one(s)) for s in chosen]
+    deadline = time.time() + float(settings["search_deadline"])
+
+    async def collect(on_update=None):
+        results = {}
+        pending = set(tasks)
+        while pending:
+            done, pending = await asyncio.wait(pending, timeout=max(0.1, deadline - time.time()),
+                                               return_when=asyncio.FIRST_COMPLETED)
+            for t in done:
+                sid, res = t.result()
+                results[sid] = res
+            if on_update and done:
+                await on_update(results, len(pending))
+            if time.time() >= deadline:
+                for t in pending:
+                    t.cancel()
+                for s in chosen:
+                    if s["id"] not in results:
+                        results[s["id"]] = {"items": [], "error": "prea lent (oprit)", "seconds": 0, "source": "live"}
+                break
+        return results
+
+    if not stream:
+        results = await collect()
+        return finish(q, aggregate(q, results, opts, settings, names), opts)
+
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def on_update(results, remaining):
+        data = aggregate(q, results, opts, settings, names)
+        data.pop("_all_titles", None)
+        await queue.put({"type": "partial", "remaining": remaining, "total_stores": len(chosen), **data})
+
+    async def producer():
+        results = await collect(on_update)
+        data = finish(q, aggregate(q, results, opts, settings, names), opts)
+        await queue.put({"type": "final", "remaining": 0, "total_stores": len(chosen), **data})
+        await queue.put(None)
+
+    async def gen():
+        task = asyncio.create_task(producer())
+        yield json.dumps({"type": "start", "total_stores": len(chosen), "stores": list(names.values())}) + "\n"
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield json.dumps(item, ensure_ascii=False) + "\n"
+        finally:
+            if not task.done():
+                task.cancel()
+
+    return StreamingResponse(gen(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+async def web_suggestions(q: str) -> list[str]:
+    c = fetcher.client()
+
+    async def autocomplete():
+        r = await c.get(f"https://www.shopmania.ro/autocomplete?q={quote_plus(q)}",
+                        headers={**fetcher.JSON_HEADERS, "X-Requested-With": "XMLHttpRequest"}, timeout=3.5)
+        return [x.get("text", "") for x in r.json() if isinstance(x, dict)]
+
+    async def products():
+        r = await c.get(f"https://www.shopmania.ro/shopping?q={quote_plus(q)}", headers=fetcher.HTML_HEADERS,
+                        timeout=3.5)
+        return [i["title"] for i in parse_shopmania(r.text, str(r.url))]
+
+    out = []
+    for res in await asyncio.gather(autocomplete(), products(), return_exceptions=True):
+        if isinstance(res, list):
+            out += res
+    return out
+
+
+_suggest_cache: dict[str, tuple[float, list]] = {}
+
+
+@app.get("/api/suggest")
+async def api_suggest(q: str = Query("", max_length=100)):
+    q = q.strip()
+    words = norm(q).split()
+    if not words or len("".join(words)) < 2:
+        popular = [p["q"] for p in db.popular_searches(8)]
+        return {"query": q, "suggestions": [], "popular": popular}
+    local = db.names_like(words[:-1] + ([words[-1]] if len(words[-1]) >= 2 else []))
+    local += [p["q"] for p in db.popular_searches(200)]
+    remote = []
+    if db.settings()["suggest_from_web"]:
+        key = " ".join(words)
+        hit = _suggest_cache.get(key)
+        if hit and time.time() - hit[0] < 3600:
+            remote = hit[1]
+        else:
+            remote = await web_suggestions(q)
+            _suggest_cache[key] = (time.time(), remote)
+            if len(_suggest_cache) > 2000:
+                _suggest_cache.pop(next(iter(_suggest_cache)))
+    pool = [n for n in local + remote if not is_accessory(n, q)]
+    return {"query": q, "suggestions": rank_suggestions(q, pool, limit=8)}
+
+
+@app.get("/api/history")
+async def api_history(url: str):
+    return {"url": url, "points": db.history_points(url)}
+
+
+@app.get("/api/stores")
+async def api_stores():
+    return [{"id": s["id"], "name": s["name"], "color": s["color"], "verified": bool(s["verified"]),
+             "comparator": bool(s["comparator"]),
+             "paused": (s["cooldown_until"] or 0) > time.time()} for s in db.stores(enabled_only=True)]
+
+
+@app.get("/api/config")
+async def api_config():
+    s = db.settings()
+    return {k: s[k] for k in ("default_limit", "default_per_store", "include_accessories", "include_refurbished",
+                              "hide_out_of_stock")}
 
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "stores": list(STORES)}
+    return {"ok": True, "stores": len(db.stores(enabled_only=True))}
+
+
+# ---------- admin ----------
+
+@app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
+async def admin_overview():
+    return {"stats": db.stats(), "popular": db.popular_searches(15), "recent": db.recent_searches(20),
+            "default_password": db.admin_password_is_default()}
+
+
+@app.get("/api/admin/settings", dependencies=[Depends(require_admin)])
+async def admin_settings():
+    return db.settings()
+
+
+@app.put("/api/admin/settings", dependencies=[Depends(require_admin)])
+async def admin_save_settings(values: dict = Body(...)):
+    return db.save_settings(values)
+
+
+@app.post("/api/admin/password", dependencies=[Depends(require_admin)])
+async def admin_password(body: dict = Body(...)):
+    pw = str(body.get("password") or "")
+    if len(pw) < 6:
+        raise HTTPException(400, "Parola trebuie să aibă minim 6 caractere")
+    db.set_admin_password(pw)
+    return {"ok": True}
+
+
+@app.get("/api/admin/stores", dependencies=[Depends(require_admin)])
+async def admin_stores():
+    now = time.time()
+    return {"stores": [{**s, "paused": (s["cooldown_until"] or 0) > now} for s in db.stores()],
+            "platforms": {k: v["label"] for k, v in PLATFORMS.items()}}
+
+
+@app.post("/api/admin/stores", dependencies=[Depends(require_admin)])
+async def admin_add_store(body: dict = Body(...)):
+    if not body.get("name") or "{q" not in (body.get("search_url") or ""):
+        raise HTTPException(400, "Trebuie nume și o adresă de căutare care conține {q} sau {q+}")
+    if body.get("platform") not in PLATFORMS:
+        body["platform"] = "generic"
+    return db.add_store(body)
+
+
+@app.post("/api/admin/stores/detect", dependencies=[Depends(require_admin)])
+async def admin_detect(body: dict = Body(...)):
+    """Primeste linkuri lipite (unul pe rand), gaseste platforma, testeaza si salveaza magazinele."""
+    test_q = (body.get("test_query") or "samsung").strip()
+    urls = [u.strip() for u in str(body.get("urls") or "").replace(",", "\n").splitlines() if u.strip()][:30]
+    settings = db.settings()
+    existing = {detect.base_of(s["homepage"] or s["search_url"]).replace("www.", "") for s in db.stores()}
+
+    async def one(url):
+        try:
+            info = await detect.analyse(fetcher.client(), url, fetcher.HTML_HEADERS)
+        except Exception as e:  # noqa: BLE001
+            return {"url": url, "error": f"nu am putut analiza linkul ({type(e).__name__})"}
+        if info["homepage"].replace("www.", "") in existing:
+            return {"url": url, **info, "error": "magazinul există deja în listă"}
+        trial = {"id": "_test", "name": info["name"], "color": "#607D8B", **info}
+        res = await fetcher.fetch(trial, test_q, settings, use_cache=False, respect_cooldown=False)
+        saved = None
+        if body.get("save", True):
+            saved = db.add_store({**info, "verified": bool(res["items"]),
+                                  "notes": info.get("notes")})
+            if not res["items"]:
+                db.update_store(saved["id"], {"enabled": False})
+                saved["enabled"] = 0
+        return {"url": url, **info, "found": len(res["items"]), "error": res["error"],
+                "sample": [{k: i.get(k) for k in ("title", "price", "url")} for i in res["items"][:3]],
+                "saved": saved}
+
+    return {"results": await asyncio.gather(*(one(u) for u in urls))}
+
+
+@app.put("/api/admin/stores/{store_id}", dependencies=[Depends(require_admin)])
+async def admin_update_store(store_id: str, body: dict = Body(...)):
+    if "platform" in body and body["platform"] not in PLATFORMS:
+        raise HTTPException(400, "Platformă necunoscută")
+    s = db.update_store(store_id, body)
+    if not s:
+        raise HTTPException(404, "Magazin inexistent")
+    return s
+
+
+@app.delete("/api/admin/stores/{store_id}", dependencies=[Depends(require_admin)])
+async def admin_delete_store(store_id: str):
+    db.delete_store(store_id)
+    return {"ok": True}
+
+
+@app.post("/api/admin/stores/{store_id}/test", dependencies=[Depends(require_admin)])
+async def admin_test_store(store_id: str, body: dict = Body(default={})):
+    s = db.store(store_id)
+    if not s:
+        raise HTTPException(404, "Magazin inexistent")
+    q = (body.get("q") or "samsung").strip()
+    res = await fetcher.fetch(s, q, db.settings(), use_cache=False, respect_cooldown=False)
+    if res["items"] and not s["verified"]:
+        db.update_store(store_id, {"verified": True})
+    return {"found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2),
+            "sample": [{k: i.get(k) for k in ("title", "price", "old_price", "stock", "url")} for i in res["items"][:5]]}
+
+
+@app.post("/api/admin/stores/{store_id}/reset", dependencies=[Depends(require_admin)])
+async def admin_reset_store(store_id: str):
+    db.reset_store(store_id)
+    return {"ok": True}
+
+
+@app.post("/api/admin/cache/clear", dependencies=[Depends(require_admin)])
+async def admin_clear_cache():
+    fetcher.clear_cache()
+    return {"ok": True}
+
+
+@app.get("/api/admin/export", dependencies=[Depends(require_admin)])
+async def admin_export():
+    keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin")
+    data = {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()]}
+    return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json",
+                    headers={"Content-Disposition": "attachment; filename=pretradar-export.json"})
+
+
+@app.post("/api/admin/import", dependencies=[Depends(require_admin)])
+async def admin_import(body: dict = Body(...)):
+    if isinstance(body.get("settings"), dict):
+        db.save_settings(body["settings"])
+    added = 0
+    have = {s["id"] for s in db.stores()}
+    for s in body.get("stores") or []:
+        if s.get("id") in have:
+            db.update_store(s["id"], s)
+        elif s.get("name") and s.get("search_url"):
+            db.add_store(s)
+            added += 1
+    return {"ok": True, "added": added}
+
+
+# ---------- pagini ----------
+
+def page(name: str) -> str:
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/admin", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
+async def admin_page():
+    return page("admin.html")
+
+
+@app.get("/favicon.ico")
+async def favicon():
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" '
+           'fill="#10b981"/><path d="M9 23V9h7a5 5 0 010 10h-4" stroke="#fff" stroke-width="3" fill="none" '
+           'stroke-linecap="round"/></svg>')
+    return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
-    with open(os.path.join(os.path.dirname(__file__), "index.html"), encoding="utf-8") as f:
-        return f.read()
+    return page("index.html")
+

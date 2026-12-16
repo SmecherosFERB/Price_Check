@@ -1,0 +1,290 @@
+"""Baza de date SQLite: magazine, setari globale, istoric cautari, istoric preturi, nume de produse."""
+import hashlib
+import json
+import os
+import secrets
+import sqlite3
+import threading
+import time
+
+DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else os.path.join(os.path.dirname(__file__), "data"))
+DB_PATH = os.path.join(DATA_DIR, "pretradar.db")
+
+DEFAULT_SETTINGS = {
+    "store_timeout": 12.0,          # secunde de asteptare per magazin
+    "search_deadline": 25.0,        # dupa atatea secunde cautarea se termina cu ce avem
+    "cache_ttl": 900,               # secunde cat folosim rezultatele unui magazin fara sa-l mai intrebam
+    "stale_ttl": 86400,             # cat de vechi pot fi rezultatele folosite cand magazinul nu raspunde
+    "per_host_concurrency": 2,      # cereri simultane maxime catre acelasi site
+    "per_host_interval": 0.6,       # secunde minime intre doua cereri catre acelasi site
+    "retries": 1,                   # reincercari la timeout / eroare temporara (nu la blocari)
+    "cooldown_minutes": 15,         # pauza pentru un magazin care ne blocheaza (403/429)
+    "failures_before_cooldown": 3,  # erori la rand dupa care punem magazinul pe pauza
+    "default_limit": 30,
+    "default_per_store": 3,
+    "suspect_ratio": 0.5,           # pret sub 50% din mediana = suspect
+    "include_accessories": False,
+    "include_refurbished": False,
+    "hide_out_of_stock": False,
+    "extra_accessory_words": "",    # cuvinte in plus, separate prin virgula
+    "blocked_words": "",            # titlurile care contin aceste cuvinte nu apar niciodata
+    "suggest_from_web": True,       # autocompletare si din ShopMania
+    "api_rate_per_minute": 30,      # cautari pe minut de la acelasi IP (protejeaza serverul); 0 = fara limita
+}
+
+_lock = threading.RLock()
+_conn: sqlite3.Connection | None = None
+
+
+def conn() -> sqlite3.Connection:
+    global _conn
+    if _conn is None:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _conn = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None)
+        _conn.row_factory = sqlite3.Row
+        _conn.execute("PRAGMA journal_mode=WAL")
+        _conn.execute("PRAGMA synchronous=NORMAL")
+        _migrate(_conn)
+    return _conn
+
+
+def q(sql: str, args=()) -> list[sqlite3.Row]:
+    with _lock:
+        return conn().execute(sql, args).fetchall()
+
+
+def x(sql: str, args=()) -> int:
+    with _lock:
+        cur = conn().execute(sql, args)
+        return cur.lastrowid or cur.rowcount
+
+
+def _migrate(c: sqlite3.Connection):
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS stores (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, search_url TEXT NOT NULL, platform TEXT NOT NULL,
+        color TEXT DEFAULT '#607D8B', enabled INTEGER DEFAULT 1, builtin INTEGER DEFAULT 0,
+        verified INTEGER DEFAULT 0, comparator INTEGER DEFAULT 0, homepage TEXT, notes TEXT,
+        created_at REAL, last_ok REAL, last_error TEXT, last_checked REAL, fail_streak INTEGER DEFAULT 0,
+        cooldown_until REAL DEFAULT 0, ok_count INTEGER DEFAULT 0, err_count INTEGER DEFAULT 0,
+        avg_seconds REAL, last_found INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS searches (id INTEGER PRIMARY KEY, q TEXT, qn TEXT, ts REAL, results INTEGER);
+    CREATE INDEX IF NOT EXISTS searches_qn ON searches(qn);
+    CREATE TABLE IF NOT EXISTS prices (url TEXT, day TEXT, store TEXT, title TEXT, price REAL,
+                                       PRIMARY KEY (url, day));
+    CREATE TABLE IF NOT EXISTS names (key TEXT PRIMARY KEY, name TEXT, hits INTEGER DEFAULT 1, last_seen REAL);
+    """)
+
+
+# ---------- setari ----------
+
+def settings() -> dict:
+    out = dict(DEFAULT_SETTINGS)
+    for r in q("SELECT key, value FROM settings"):
+        if r["key"] in out:
+            try:
+                out[r["key"]] = json.loads(r["value"])
+            except ValueError:
+                pass
+    return out
+
+
+def save_settings(values: dict) -> dict:
+    cur = settings()
+    for k, v in values.items():
+        if k not in DEFAULT_SETTINGS:
+            continue
+        default = DEFAULT_SETTINGS[k]
+        if isinstance(default, bool):
+            v = v in (True, "true", "1", 1, "on")
+        elif isinstance(default, int):
+            v = int(float(v))
+        elif isinstance(default, float):
+            v = float(v)
+        else:
+            v = str(v)
+        cur[k] = v
+        x("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+          (k, json.dumps(v)))
+    return cur
+
+
+def _hash(pw: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", pw.encode(), salt.encode(), 120_000).hex()
+
+
+def check_admin_password(pw: str) -> bool:
+    row = q("SELECT value FROM settings WHERE key='admin_password'")
+    if not row:
+        return secrets.compare_digest(pw, os.getenv("ADMIN_PASSWORD", "admin"))
+    salt, digest = json.loads(row[0]["value"])
+    return secrets.compare_digest(_hash(pw, salt), digest)
+
+
+def set_admin_password(pw: str):
+    salt = secrets.token_hex(8)
+    x("INSERT INTO settings(key, value) VALUES('admin_password', ?) "
+      "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps([salt, _hash(pw, salt)]),))
+
+
+def admin_password_is_default() -> bool:
+    return not q("SELECT 1 FROM settings WHERE key='admin_password'") and not os.getenv("ADMIN_PASSWORD")
+
+
+# ---------- magazine ----------
+
+STORE_FIELDS = ("name", "search_url", "platform", "color", "enabled", "verified", "comparator", "homepage", "notes")
+
+
+def seed_stores(builtin: list[dict]):
+    """Adauga magazinele incorporate care lipsesc (nu le suprascrie pe cele editate de admin)."""
+    existing = {r["id"] for r in q("SELECT id FROM stores")}
+    for s in builtin:
+        if s["id"] in existing:
+            continue
+        x("INSERT INTO stores(id, name, search_url, platform, color, enabled, builtin, verified, comparator, "
+          "homepage, created_at) VALUES(?,?,?,?,?,?,1,?,?,?,?)",
+          (s["id"], s["name"], s["search_url"], s["platform"], s["color"], int(s.get("enabled", True)),
+           int(s.get("verified", False)), int(s.get("comparator", False)), s.get("homepage"), time.time()))
+
+
+def stores(enabled_only: bool = False) -> list[dict]:
+    sql = "SELECT * FROM stores" + (" WHERE enabled=1" if enabled_only else "") + " ORDER BY builtin DESC, name"
+    return [dict(r) for r in q(sql)]
+
+
+def store(store_id: str) -> dict | None:
+    r = q("SELECT * FROM stores WHERE id=?", (store_id,))
+    return dict(r[0]) if r else None
+
+
+def add_store(data: dict) -> dict:
+    base = "".join(ch if ch.isalnum() else "-" for ch in data["name"].lower()).strip("-") or "magazin"
+    sid, n = base, 2
+    while store(sid):
+        sid, n = f"{base}-{n}", n + 1
+    x("INSERT INTO stores(id, name, search_url, platform, color, enabled, builtin, verified, comparator, homepage, "
+      "notes, created_at) VALUES(?,?,?,?,?,1,0,?,?,?,?,?)",
+      (sid, data["name"], data["search_url"], data["platform"], data.get("color") or "#607D8B",
+       int(data.get("verified", False)), int(data.get("comparator", False)), data.get("homepage"),
+       data.get("notes"), time.time()))
+    return store(sid)
+
+
+def update_store(store_id: str, data: dict) -> dict | None:
+    sets, args = [], []
+    for k in STORE_FIELDS:
+        if k in data:
+            v = data[k]
+            if k in ("enabled", "verified", "comparator"):
+                v = int(v in (True, 1, "1", "true", "on"))
+            sets.append(f"{k}=?")
+            args.append(v)
+    if sets:
+        x(f"UPDATE stores SET {', '.join(sets)} WHERE id=?", (*args, store_id))
+    return store(store_id)
+
+
+def delete_store(store_id: str):
+    x("DELETE FROM stores WHERE id=? AND builtin=0", (store_id,))
+
+
+def record_store_result(store_id: str, ok: bool, seconds: float, found: int | None = None,
+                        error: str | None = None, cooldown_until: float | None = None, streak_limit: int = 3,
+                        cooldown_seconds: float = 900):
+    now = time.time()
+    if ok:
+        x("UPDATE stores SET last_ok=?, last_checked=?, last_error=NULL, fail_streak=0, cooldown_until=0, "
+          "ok_count=ok_count+1, last_found=?, avg_seconds=CASE WHEN avg_seconds IS NULL THEN ? "
+          "ELSE avg_seconds*0.8+?*0.2 END WHERE id=?", (now, now, found, seconds, seconds, store_id))
+        return
+    x("UPDATE stores SET last_checked=?, last_error=?, fail_streak=fail_streak+1, err_count=err_count+1 WHERE id=?",
+      (now, error, store_id))
+    s = store(store_id)
+    if cooldown_until is None and s and s["fail_streak"] >= streak_limit:
+        cooldown_until = now + cooldown_seconds
+    if cooldown_until:
+        x("UPDATE stores SET cooldown_until=? WHERE id=?", (cooldown_until, store_id))
+
+
+def reset_store(store_id: str):
+    x("UPDATE stores SET cooldown_until=0, fail_streak=0, last_error=NULL WHERE id=?", (store_id,))
+
+
+# ---------- istoric ----------
+
+def log_search(qtext: str, qn: str, results: int):
+    x("INSERT INTO searches(q, qn, ts, results) VALUES(?,?,?,?)", (qtext, qn, time.time(), results))
+
+
+def popular_searches(limit: int = 20) -> list[dict]:
+    return [dict(r) for r in q(
+        "SELECT MAX(q) AS q, COUNT(*) AS n, MAX(ts) AS last, MAX(results) AS results FROM searches "
+        "GROUP BY qn ORDER BY n DESC, last DESC LIMIT ?", (limit,))]
+
+
+def recent_searches(limit: int = 30) -> list[dict]:
+    return [dict(r) for r in q("SELECT q, ts, results FROM searches ORDER BY ts DESC LIMIT ?", (limit,))]
+
+
+def record_prices(offers: list[dict]):
+    day = time.strftime("%Y-%m-%d")
+    with _lock:
+        c = conn()
+        c.execute("BEGIN")
+        for o in offers:
+            c.execute("INSERT INTO prices(url, day, store, title, price) VALUES(?,?,?,?,?) "
+                      "ON CONFLICT(url, day) DO UPDATE SET price=MIN(price, excluded.price)",
+                      (o["url"], day, o["store"], o["title"], o["price"]))
+        c.execute("COMMIT")
+
+
+def price_history(urls: list[str], days: int = 30) -> dict[str, dict]:
+    if not urls:
+        return {}
+    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+    out = {}
+    for i in range(0, len(urls), 400):
+        chunk = urls[i:i + 400]
+        marks = ",".join("?" * len(chunk))
+        for r in q(f"SELECT url, MIN(price) AS lo, MAX(price) AS hi, COUNT(*) AS days FROM prices "
+                   f"WHERE day>=? AND url IN ({marks}) GROUP BY url", (since, *chunk)):
+            out[r["url"]] = {"min": r["lo"], "max": r["hi"], "days": r["days"]}
+    return out
+
+
+def history_points(url: str, days: int = 90) -> list[dict]:
+    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+    return [dict(r) for r in q("SELECT day, price FROM prices WHERE url=? AND day>=? ORDER BY day", (url, since))]
+
+
+def remember_names(pairs: list[tuple[str, str]]):
+    now = time.time()
+    with _lock:
+        c = conn()
+        c.execute("BEGIN")
+        for key, name in pairs:
+            c.execute("INSERT INTO names(key, name, hits, last_seen) VALUES(?,?,1,?) "
+                      "ON CONFLICT(key) DO UPDATE SET hits=hits+1, last_seen=excluded.last_seen", (key, name, now))
+        c.execute("COMMIT")
+
+
+def names_like(words: list[str], limit: int = 400) -> list[str]:
+    if not words:
+        return []
+    cond = " AND ".join("key LIKE ?" for _ in words)
+    return [r["name"] for r in q(f"SELECT name FROM names WHERE {cond} ORDER BY hits DESC, last_seen DESC LIMIT ?",
+                                 (*[f"%{w}%" for w in words], limit))]
+
+
+def stats() -> dict:
+    return {
+        "searches": q("SELECT COUNT(*) AS n FROM searches")[0]["n"],
+        "searches_24h": q("SELECT COUNT(*) AS n FROM searches WHERE ts>?", (time.time() - 86400,))[0]["n"],
+        "prices": q("SELECT COUNT(*) AS n FROM prices")[0]["n"],
+        "names": q("SELECT COUNT(*) AS n FROM names")[0]["n"],
+        "db_path": DB_PATH,
+        "db_size_kb": round(os.path.getsize(DB_PATH) / 1024) if os.path.exists(DB_PATH) else 0,
+    }

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PretRadar — Admin</title>
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<style>
+:root{--bg:#f5f7fb;--panel:#fff;--panel2:#f0f3f8;--line:#e3e8f0;--txt:#0f172a;--mut:#64748b;--acc:#10b981;--acc-d:#059669;--acc-bg:#ecfdf5;--warn:#f59e0b;--warn-bg:#fffbeb;--bad:#ef4444;--bad-bg:#fef2f2;--shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);--r:14px}
+[data-theme=dark]{--bg:#0b0f17;--panel:#121826;--panel2:#182032;--line:#232d42;--txt:#e5e9f2;--mut:#8a96ad;--acc:#34d399;--acc-d:#10b981;--acc-bg:#0f2a22;--warn:#fbbf24;--warn-bg:#2a2210;--bad:#f87171;--bad-bg:#2a1414;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.4px;text-decoration:none;color:inherit;margin:0 6px 22px}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal}
+.logo b{color:var(--acc)}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:var(--mut);text-decoration:none;cursor:pointer;margin-bottom:2px;font-weight:500}
+nav a:hover{background:var(--panel2);color:var(--txt)}
+nav a.on{background:var(--acc-bg);color:var(--acc-d);font-weight:700}
+aside .bottom{position:absolute;bottom:16px;left:14px;right:14px;display:flex;gap:6px}
+main{padding:26px 32px 80px;max-width:1200px}
+h1{font-size:22px;letter-spacing:-.5px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.stat span{display:block;color:var(--mut);font-size:12px}.stat b{font-size:22px;letter-spacing:-.4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.btn{padding:8px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--acc-d)}.btn:disabled{opacity:.6;cursor:wait}
+.ghost{padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;color:var(--mut);text-decoration:none;font-size:13px}
+.ghost:hover{color:var(--txt);border-color:var(--mut)}
+.ghost.red:hover{color:var(--bad);border-color:var(--bad)}
+input[type=text],input[type=number],input[type=password],select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--mut);white-space:nowrap}
+.tag.ok{background:var(--acc-bg);color:var(--acc-d)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.warn{background:var(--warn-bg);color:#b45309}
+.mut{color:var(--mut);font-size:12.5px}
+.sw{position:relative;width:36px;height:20px;display:inline-block}
+.sw input{display:none}.sw span{position:absolute;inset:0;background:var(--line);border-radius:20px;cursor:pointer;transition:.15s}
+.sw span:before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}
+.sw input:checked+span{background:var(--acc)}.sw input:checked+span:before{transform:translateX(16px)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
+.field label{display:block;font-weight:600;margin-bottom:5px}
+.field .help{color:var(--mut);font-size:12px;margin-top:4px}
+.field.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.field.full{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+td .actions{flex-wrap:nowrap;gap:5px}td .ghost{padding:5px 9px;font-size:12px}td.u{max-width:340px}
+.alert{padding:12px 14px;border-radius:12px;background:var(--warn-bg);border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));margin-bottom:16px}
+.res{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.res .r{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--txt);color:var(--bg);padding:10px 16px;border-radius:10px;box-shadow:var(--shadow);opacity:0;transform:translateY(10px);transition:.2s;z-index:99}
+.toast.on{opacity:1;transform:none}
+.modal{position:fixed;inset:0;background:rgba(2,6,23,.55);display:none;place-items:center;z-index:60;padding:16px}
+.modal.open{display:grid}
+.modal .card{width:min(640px,100%);margin:0}
+.list li{padding:5px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.list{list-style:none;margin:0;padding:0}
+section{display:none}section.on{display:block}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside{position:static;height:auto}aside .bottom{position:static;margin-top:10px}.grid4{grid-template-columns:repeat(2,1fr)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <a class="logo" href="/"><i>P</i><span>Pret<b>Radar</b></span></a>
+  <nav>
+    <a data-s="overview" class="on">📊 Prezentare</a>
+    <a data-s="stores">🏬 Magazine</a>
+    <a data-s="add">➕ Adaugă magazine</a>
+    <a data-s="settings">⚙️ Setări globale</a>
+    <a data-s="security">🔒 Securitate & backup</a>
+  </nav>
+  <div class="bottom"><a class="ghost" href="/">← Căutare</a><button class="ghost" id="theme">◐</button></div>
+</aside>
+<main>
+
+<section id="overview" class="on">
+  <h1>Prezentare</h1><p class="sub">Starea aplicației și ce se caută.</p>
+  <div id="pwAlert"></div>
+  <div class="grid4" id="statsGrid"></div>
+  <div class="two">
+    <div class="card"><h2>Cele mai căutate</h2><ul class="list" id="popular"></ul></div>
+    <div class="card"><h2>Căutări recente</h2><ul class="list" id="recent"></ul></div>
+  </div>
+</section>
+
+<section id="stores">
+  <h1>Magazine</h1><p class="sub">Activează, editează și testează magazinele în care se caută. Un magazin care ne blochează intră automat pe pauză.</p>
+  <div class="card" style="padding:6px 10px">
+    <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Termen de test (implicit: samsung)" style="max-width:280px">
+      <button class="ghost" id="testAll">▶ Testează toate active</button><span class="mut" id="testInfo"></span></div>
+    <table><thead><tr><th>Activ</th><th>Magazin</th><th>Platformă</th><th>Stare</th><th>Ultimul test</th><th></th></tr></thead><tbody id="storeRows"></tbody></table>
+  </div>
+</section>
+
+<section id="add">
+  <h1>Adaugă magazine</h1><p class="sub">Lipește linkuri de magazine, câte unul pe rând. Aplicația recunoaște platforma (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro), găsește căutarea, face un test și salvează magazinul.</p>
+  <div class="card">
+    <h2>Lipește linkuri</h2>
+    <textarea id="urls" placeholder="https://www.magazin1.ro&#10;https://www.magazin2.ro/cauta?q=samsung   ← merge și un link de pagină cu rezultate"></textarea>
+    <div class="actions" style="margin-top:10px"><input type="text" id="detQ" placeholder="Termen de test (ex: samsung)" style="max-width:260px"><button class="btn" id="detect">Analizează și adaugă</button><span class="mut" id="detInfo"></span></div>
+    <div class="res" id="detRes"></div>
+    <p class="mut">Sfat: dacă linkul de pornire nu e recunoscut, caută ceva pe site-ul magazinului și lipește linkul paginii cu rezultate — termenul căutat devine automat {q}.</p>
+  </div>
+  <div class="card">
+    <h2>Adaugă manual</h2>
+    <div class="form">
+      <div class="field"><label>Nume</label><input type="text" id="mName" placeholder="Magazinul meu"></div>
+      <div class="field"><label>Platformă</label><select id="mPlat"></select></div>
+      <div class="field full"><label>Adresa de căutare</label><input type="text" id="mUrl" placeholder="https://www.magazin.ro/cauta?q={q+}">
+        <div class="help">{q} = termenul codat cu %20 · {q+} = termenul codat cu +</div></div>
+      <div class="field"><label>Culoare</label><input type="text" id="mColor" value="#607D8B"></div>
+      <div class="field row"><span><b>Comparator de prețuri</b><div class="help">ex: ShopMania, compari.ro</div></span><label class="sw"><input type="checkbox" id="mComp"><span></span></label></div>
+    </div>
+    <div class="actions" style="margin-top:14px"><button class="btn" id="mAdd">Adaugă</button></div>
+  </div>
+</section>
+
+<section id="settings">
+  <h1>Setări globale</h1><p class="sub">Se aplică tuturor căutărilor. Valorile implicite sunt alese ca magazinele să nu ne limiteze.</p>
+  <div class="card"><div class="form" id="setForm"></div>
+    <div class="actions" style="margin-top:16px"><button class="btn" id="saveSet">Salvează setările</button><button class="ghost" id="clearCache">Golește cache-ul</button></div></div>
+</section>
+
+<section id="security">
+  <h1>Securitate & backup</h1><p class="sub">Parola de admin și exportul configurației.</p>
+  <div class="two">
+    <div class="card"><h2>Schimbă parola de admin</h2>
+      <div class="field"><label>Parolă nouă (minim 6 caractere)</label><input type="password" id="pw1"></div>
+      <div class="field" style="margin-top:10px"><label>Repetă parola</label><input type="password" id="pw2"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn" id="savePw">Schimbă parola</button></div>
+      <p class="mut">După schimbare, browserul îți va cere din nou parola. Numele de utilizator poate fi orice.</p></div>
+    <div class="card"><h2>Backup</h2>
+      <p class="mut">Exportă setările și lista de magazine într-un fișier JSON, ca să le poți muta pe alt server.</p>
+      <div class="actions"><a class="ghost" href="api/admin/export">⬇ Exportă</a>
+        <label class="ghost" style="cursor:pointer">⬆ Importă<input type="file" id="imp" accept="application/json" style="display:none"></label></div></div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('open')"><div class="card" id="mBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'—':Number(n).toLocaleString('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ago=ts=>{if(!ts)return '—';const s=Date.now()/1000-ts;if(s<60)return 'acum';if(s<3600)return Math.round(s/60)+' min';if(s<86400)return Math.round(s/3600)+' h';return Math.round(s/86400)+' zile'};
+const toast=(t,bad)=>{const el=$('toast');el.textContent=t;el.style.background=bad?'var(--bad)':'';el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600)};
+async function api(path,opt={}){
+  const r=await fetch('api/admin/'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})},body:opt.body&&typeof opt.body!=='string'?JSON.stringify(opt.body):opt.body});
+  if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{};throw new Error(m)}
+  return r.headers.get('content-type')?.includes('json')?r.json():r.text();
+}
+const theme=t=>document.documentElement.dataset.theme=t;
+theme(localStorage.getItem('pr_theme')?JSON.parse(localStorage.getItem('pr_theme')):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';theme(t);localStorage.setItem('pr_theme',JSON.stringify(t))};
+
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>show(a.dataset.s));
+function show(s){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));location.hash=s;
+  ({overview:loadOverview,stores:loadStores,add:loadPlatforms,settings:loadSettings})[s]?.()}
+
+// ---------- prezentare ----------
+async function loadOverview(){
+  const d=await api('overview'), st=await api('stores');
+  const active=st.stores.filter(s=>s.enabled), paused=st.stores.filter(s=>s.paused), ok=active.filter(s=>s.last_ok&&!s.last_error);
+  $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ Folosești parola implicită <b>admin</b>. Schimb-o din <a href="#security" onclick="show(\'security\')">Securitate</a> sau setează variabila ADMIN_PASSWORD în compose.</div>':'';
+  $('statsGrid').innerHTML=[['Magazine active',active.length+' / '+st.stores.length],['Funcționează',ok.length],['În pauză',paused.length],['Căutări (24h)',d.stats.searches_24h],
+    ['Căutări total',d.stats.searches],['Prețuri salvate',d.stats.prices],['Nume pentru autocompletare',d.stats.names],['Baza de date',d.stats.db_size_kb+' KB']]
+    .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
+  $('popular').innerHTML=d.popular.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}×</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
+  $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} oferte · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
+}
+
+// ---------- magazine ----------
+let PLAT={}, STORES=[];
+async function loadPlatforms(){if(!Object.keys(PLAT).length){PLAT=(await api('stores')).platforms}
+  $('mPlat').innerHTML=Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k==='generic'?'selected':''}>${esc(v)}</option>`).join('')}
+function stateTag(s){
+  if(!s.enabled)return '<span class="tag">oprit</span>';
+  if(s.paused)return `<span class="tag warn" title="${esc(s.last_error)}">pauză până la ${new Date(s.cooldown_until*1000).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})}</span>`;
+  if(s.last_error)return `<span class="tag bad" title="${esc(s.last_error)}">${esc(s.last_error)}</span>`;
+  if(s.last_ok)return `<span class="tag ok">OK · ${s.last_found??0} produse</span>`;
+  return '<span class="tag">netestat</span>';
+}
+async function loadStores(){
+  const d=await api('stores'); PLAT=d.platforms; STORES=d.stores;
+  $('storeRows').innerHTML=STORES.map(s=>`<tr data-id="${esc(s.id)}">
+    <td><label class="sw"><input type="checkbox" class="en" ${s.enabled?'checked':''}><span></span></label></td>
+    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">adăugat</span>'}
+      <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
+    <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
+    <td>${stateTag(s)}</td>
+    <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} erori</td>
+    <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Editează</button>
+      ${s.paused||s.fail_streak?'<button class="ghost rs" title="Scoate magazinul din pauză">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Șterge">✕</button>'}</div></td></tr>`).join('');
+  $('storeRows').querySelectorAll('tr').forEach(tr=>{
+    const id=tr.dataset.id, s=STORES.find(x=>x.id===id);
+    tr.querySelector('.en').onchange=async e=>{await api('stores/'+id,{method:'PUT',body:{enabled:e.target.checked}});toast(e.target.checked?'Activat':'Oprit')};
+    tr.querySelector('.t').onclick=()=>testStore(id,tr.querySelector('.t'));
+    tr.querySelector('.e').onclick=()=>editStore(s);
+    tr.querySelector('.rs')?.addEventListener('click',async()=>{await api('stores/'+id+'/reset',{method:'POST'});toast('Resetat');loadStores()});
+    tr.querySelector('.d')?.addEventListener('click',async()=>{if(!confirm('Ștergi '+s.name+'?'))return;await api('stores/'+id,{method:'DELETE'});toast('Șters');loadStores()});
+  });
+}
+async function testStore(id,btn){
+  btn.disabled=true;btn.textContent='…';
+  try{const r=await api('stores/'+id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});
+    const s=STORES.find(x=>x.id===id);
+    $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} produse</span>`} <span class="mut">în ${r.seconds}s</span></p>
+      ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} lei</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
+      ${r.found?'':'<p class="mut">Nu a găsit produse. Verifică adresa de căutare sau încearcă platforma „Generic”.</p>'}
+      <div class="actions" style="margin-top:12px"><button class="ghost" onclick="$('modal').classList.remove('open')">Închide</button></div>`;
+    $('modal').classList.add('open');
+  }catch(e){toast(e.message,true)} finally{btn.disabled=false;btn.textContent='Test';loadStores()}
+}
+$('testAll').onclick=async()=>{
+  const act=STORES.filter(s=>s.enabled);let n=0,ok=0;$('testAll').disabled=true;
+  await Promise.all(act.map(async s=>{try{const r=await api('stores/'+s.id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});if(r.found)ok++}catch{}n++;$('testInfo').textContent=`${n}/${act.length} testate · ${ok} funcționează`}));
+  $('testAll').disabled=false;loadStores();
+};
+function editStore(s){
+  $('mBody').innerHTML=`<h2>Editează ${esc(s.name)}</h2><div class="form">
+    <div class="field"><label>Nume</label><input type="text" id="eName" value="${esc(s.name)}"></div>
+    <div class="field"><label>Platformă</label><select id="ePlat">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+    <div class="field full"><label>Adresa de căutare</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">{q} = termen cu %20 · {q+} = termen cu +</div></div>
+    <div class="field"><label>Culoare</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
+    <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
+    <div class="field full"><label>Note</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
+    <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Salvează</button><button class="ghost" onclick="$('modal').classList.remove('open')">Anulează</button></div>`;
+  $('modal').classList.add('open');
+  $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value}});
+    $('modal').classList.remove('open');toast('Salvat');loadStores()}catch(e){toast(e.message,true)}};
+}
+
+// ---------- adaugare din linkuri ----------
+$('detect').onclick=async()=>{
+  if(!$('urls').value.trim())return;
+  $('detect').disabled=true;$('detInfo').textContent='Analizez și testez…';$('detRes').innerHTML='';
+  try{const d=await api('stores/detect',{method:'POST',body:{urls:$('urls').value,test_query:$('detQ').value||'samsung'}});
+    $('detRes').innerHTML=d.results.map(r=>`<div class="r"><b>${esc(r.name||r.url)}</b> <span class="mut">${esc(PLAT[r.platform]||r.platform||'')}</span>
+      ${r.saved?(r.found?`<span class="tag ok">adăugat · ${r.found} produse la test</span>`:'<span class="tag warn">adăugat dar oprit · 0 produse la test</span>'):''}
+      ${r.error?`<span class="tag bad">${esc(r.error)}</span>`:''}
+      <div class="mut">${esc(r.search_url||'')}${r.notes?' · '+esc(r.notes):''}</div>
+      ${(r.sample||[]).map(x=>`<div class="mut">• ${esc(x.title)} — <b>${fmt(x.price)} lei</b></div>`).join('')}</div>`).join('');
+    $('detInfo').textContent='Gata. Verifică magazinele în pagina Magazine.';$('urls').value='';
+  }catch(e){toast(e.message,true);$('detInfo').textContent=''}finally{$('detect').disabled=false}
+};
+$('mAdd').onclick=async()=>{try{await api('stores',{method:'POST',body:{name:$('mName').value,platform:$('mPlat').value,search_url:$('mUrl').value,color:$('mColor').value,comparator:$('mComp').checked}});
+  toast('Adăugat');$('mName').value=$('mUrl').value='';}catch(e){toast(e.message,true)}};
+
+// ---------- setari ----------
+const SET_META={
+  store_timeout:['Timp maxim per magazin (secunde)','Cât așteptăm răspunsul unui magazin.'],
+  search_deadline:['Timp maxim pentru o căutare (secunde)','După atât, afișăm ce avem; magazinele lente sunt marcate.'],
+  cache_ttl:['Cache rezultate (secunde)','Cât timp refolosim rezultatele unui magazin fără să-l mai întrebăm. Mai mare = mai puține cereri.'],
+  stale_ttl:['Rezultate de rezervă (secunde)','Dacă un magazin nu răspunde, folosim ultimele rezultate bune, dacă nu sunt mai vechi de atât.'],
+  per_host_concurrency:['Cereri simultane per magazin','1–2 e politicos; mai mult crește riscul de blocare.'],
+  per_host_interval:['Pauză între cereri la același magazin (secunde)','Distanțează cererile ca să nu fim limitați.'],
+  retries:['Reîncercări la erori temporare','Doar la timeout / erori 5xx, niciodată la blocare.'],
+  cooldown_minutes:['Pauză după blocare (minute)','Un magazin care răspunde 403/429 nu mai e întrebat atâta timp (sau cât cere el prin Retry-After).'],
+  failures_before_cooldown:['Erori la rând până la pauză','Pentru timeout-uri și erori repetate.'],
+  default_limit:['Rezultate afișate implicit',''],default_per_store:['Maxim produse per magazin (implicit)','0 = fără limită.'],
+  suspect_ratio:['Prag preț suspect','0.5 = ofertele sub 50% din prețul median primesc „⚠ VERIFICĂ”.'],
+  include_accessories:['Include accesorii implicit',''],include_refurbished:['Include resigilate / second-hand implicit',''],
+  hide_out_of_stock:['Ascunde produsele fără stoc implicit',''],suggest_from_web:['Autocompletare și din ShopMania','Sugestii mai bune pentru produse noi.'],
+  extra_accessory_words:['Cuvinte de accesorii în plus','Separate prin virgulă. Titlurile care încep cu ele sunt tratate ca accesorii.'],
+  api_rate_per_minute:['Căutări pe minut per IP','Protejează serverul de folosire abuzivă. 0 = fără limită.'],
+  blocked_words:['Cuvinte blocate','Separate prin virgulă. Titlurile care le conțin nu apar niciodată.'],
+};
+async function loadSettings(){
+  const s=await api('settings');
+  $('setForm').innerHTML=Object.entries(SET_META).map(([k,[label,help]])=>{const v=s[k];
+    if(typeof v==='boolean')return `<div class="field row"><span><b>${label}</b>${help?`<div class="help">${help}</div>`:''}</span><label class="sw"><input type="checkbox" data-k="${k}" ${v?'checked':''}><span></span></label></div>`;
+    const full=typeof v==='string';
+    return `<div class="field ${full?'full':''}"><label>${label}</label><input type="${full?'text':'number'}" step="any" data-k="${k}" value="${esc(v)}">${help?`<div class="help">${help}</div>`:''}</div>`}).join('');
+}
+$('saveSet').onclick=async()=>{const v={};$('setForm').querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.type==='checkbox'?i.checked:i.value);
+  try{await api('settings',{method:'PUT',body:v});toast('Setări salvate')}catch(e){toast(e.message,true)}};
+$('clearCache').onclick=async()=>{await api('cache/clear',{method:'POST'});toast('Cache golit')};
+
+// ---------- securitate ----------
+$('savePw').onclick=async()=>{if($('pw1').value!==$('pw2').value)return toast('Parolele nu coincid',true);
+  try{await api('password',{method:'POST',body:{password:$('pw1').value}});toast('Parola a fost schimbată');setTimeout(()=>location.reload(),1200)}catch(e){toast(e.message,true)}};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('import',{method:'POST',body:await f.text()});toast(`Importat · ${r.added} magazine noi`)}catch(err){toast(err.message,true)}};
+
+show((location.hash||'#overview').slice(1));
+</script>
+</body>
+</html>

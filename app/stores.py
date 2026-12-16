@@ -1,0 +1,543 @@
+"""Magazinele: adresa de cautare si cum citim rezultatele din fiecare.
+
+verified=True  -> parserul a fost scris si testat pe pagini reale ale magazinului.
+verified=False -> scris dupa structura cunoscuta a site-ului; daca magazinul o schimba,
+                  intra automat parserul generic (cauta singur cardurile de produs).
+"""
+import json
+import re
+from urllib.parse import quote, quote_plus, urljoin, urlparse
+
+from bs4 import BeautifulSoup
+
+from matching import parse_price, price_from_element
+
+
+def _soup(html: str) -> BeautifulSoup:
+    return BeautifulSoup(html, "lxml")
+
+
+def _img(el, base: str = "") -> str | None:
+    if el is None:
+        return None
+    for attr in ("data-src", "data-original", "data-lazy", "data-lazy-src", "src"):
+        v = el.get(attr)
+        if v and not v.startswith("data:") and not v.endswith(".svg"):
+            return urljoin(base, v.strip())
+    srcset = el.get("data-srcset") or el.get("srcset")
+    if srcset:
+        return urljoin(base, srcset.split(",")[0].split()[0])
+    return None
+
+
+def _text(el) -> str | None:
+    return el.get_text(" ", strip=True) if el is not None else None
+
+
+# ---------- parser generic (JSON-LD + recunoasterea cardurilor de produs) ----------
+
+_CURRENCY_NODE = re.compile(r"\b(lei|ron)\b", re.I)
+_OLD_CLASS = re.compile(r"(^|[-_])(old|rrp|pvp|initial|before|vechi|was|crossed|strike|strikethrough|recomandat|"
+                        r"line-through)([-_]|$)|(full|list|regular)[-_]?price|price[-_]?(full|list|regular)", re.I)
+_SKIP_LINK = re.compile(r"(^#|^javascript:|/cart|/cos|/wishlist|/favorite|/compare|/login|/cont)", re.I)
+
+
+_NOT_A_PRICE = re.compile(r"reducere|economis|discount|salvez|rat[ae]\b|/\s*luna|lunar|transport|livrare|"
+                          r"cashback|voucher|puncte|garantie|asigurare", re.I)
+
+
+def _price_element(node, stop=None):
+    """Urca de la textul "lei"/"RON" pana la elementul care tine un singur pret intreg."""
+    el = node.parent
+    while el.parent is not None and el.parent is not stop:
+        txt = el.parent.get_text(" ", strip=True)
+        if len(txt) > 40 or len(_CURRENCY_NODE.findall(txt)) > 1:
+            break
+        el = el.parent
+    return el
+
+
+def _from_jsonld(s: BeautifulSoup, base: str) -> list[dict]:
+    out = []
+
+    def walk(node):
+        if isinstance(node, list):
+            for n in node:
+                walk(n)
+        elif isinstance(node, dict):
+            t = node.get("@type")
+            types = t if isinstance(t, list) else [t]
+            if "Product" in types and node.get("name"):
+                offers = node.get("offers") or {}
+                if isinstance(offers, list):
+                    offers = offers[0] if offers else {}
+                price = offers.get("price") or offers.get("lowPrice")
+                avail = str(offers.get("availability") or "")
+                img = node.get("image")
+                if isinstance(img, list):
+                    img = img[0] if img else None
+                if isinstance(img, dict):
+                    img = img.get("url")
+                out.append({"title": node["name"], "price": parse_price(price),
+                            "url": urljoin(base, node.get("url") or offers.get("url") or ""),
+                            "image": img, "stock": "Stoc epuizat" if "OutOfStock" in avail else None})
+            for key in ("@graph", "itemListElement", "item", "mainEntity"):
+                if key in node:
+                    walk(node[key])
+
+    for sc in s.select('script[type="application/ld+json"]'):
+        try:
+            walk(json.loads(sc.string or ""))
+        except (ValueError, TypeError):
+            continue
+    return [o for o in out if o["price"] and o["url"] and o["url"] != base]
+
+
+def _product_links(el) -> list:
+    return [a for a in el.find_all("a", href=True) if not _SKIP_LINK.search(a["href"])]
+
+
+def _link_title(a) -> str:
+    t = a.get_text(" ", strip=True)
+    if len(t) < 8:
+        t = a.get("title") or (a.find("img") or {}).get("alt") or t
+    return t or ""
+
+
+def parse_generic(html: str, base: str) -> list[dict]:
+    s = _soup(html)
+    items = _from_jsonld(s, base)
+    if len(items) >= 2:
+        return items
+    for tag in s(["script", "style", "header", "footer", "nav"]):
+        tag.decompose()
+
+    # 1. elementele de pret: urcam de la textul "lei"/"RON" pana la elementul care tine tot pretul
+    price_els = []
+    for node in s.find_all(string=_CURRENCY_NODE):
+        el = _price_element(node)
+        if re.search(r"\d", el.get_text()) and el not in price_els:
+            price_els.append(el)
+
+    # 2. cardul = primul stramos cu un link de produs; il largim cat timp nu prinde alte produse
+    cards = []
+    for pe in price_els:
+        card = pe.parent
+        while card is not None and card.name not in ("body", "html"):
+            links = [a for a in _product_links(card) if len(_link_title(a)) >= 12]
+            if links:
+                break
+            card = card.parent
+        if card is None or card.name in ("body", "html"):
+            continue
+        hrefs = {a["href"] for a in _product_links(card)}
+        for _ in range(3):
+            par = card.parent
+            if par is None or par.name in ("body", "html"):
+                break
+            if {a["href"] for a in _product_links(par) if len(_link_title(a)) >= 12} - hrefs:
+                break
+            card = par
+        if card not in cards:
+            cards.append(card)
+
+    # 3. pastram tipul de card cel mai des intalnit (lista de produse), nu bannerele
+    sig = lambda c: (c.name, tuple(sorted(c.get("class") or [])))  # noqa: E731
+    counts: dict = {}
+    for c in cards:
+        counts[sig(c)] = counts.get(sig(c), 0) + 1
+    if not counts:
+        return []
+    best = max(counts, key=counts.get)
+    if counts[best] < 2:
+        return []
+
+    out = []
+    for c in cards:
+        if sig(c) != best:
+            continue
+        links = [a for a in _product_links(c) if len(_link_title(a)) >= 12]
+        name_el = c.select_one("[class*=name] a, [class*=title] a, a[class*=name], a[class*=title], h2 a, h3 a")
+        a = name_el if name_el is not None and name_el.get("href") else max(links, key=lambda x: len(_link_title(x)))
+        prices, olds = [], []
+        for pe in c.find_all(string=_CURRENCY_NODE):
+            el = _price_element(pe, stop=c)
+            v = price_from_element(el)
+            near = el.get_text(" ", strip=True)
+            if el.parent is not None and len(el.parent.get_text(" ", strip=True)) <= 60:
+                near = el.parent.get_text(" ", strip=True)
+            if not v or _NOT_A_PRICE.search(near):
+                continue
+            chain = [el]
+            for x in el.parents:
+                if x is c or len(chain) > 2:
+                    break
+                chain.append(x)
+            old = any(x.name in ("del", "s", "strike") or any(_OLD_CLASS.search(k) for k in (x.get("class") or []))
+                      for x in chain)
+            (olds if old else prices).append(v)
+        if not prices:
+            continue
+        prices.sort()
+        stock_el = c.select_one("[class*=stoc], [class*=stock], [class*=availab], [class*=disponib]")
+        out.append({"title": _link_title(a), "url": urljoin(base, a["href"]), "price": prices[0],
+                    "old_price": max(olds) if olds and max(olds) > prices[0] else None, "image": _img(c.find("img"), base),
+                    "stock": _text(stock_el)})
+    return out
+
+
+# ---------- parsere dedicate ----------
+
+def parse_emag(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for c in s.select("div.card-item.js-product-data"):
+        title, price = None, None
+        dp = c.select_one("[data-product]")
+        if dp is not None:
+            try:
+                d = json.loads(dp["data-product"])
+                title, price = d.get("product_name"), parse_price(d.get("price"))
+            except (ValueError, TypeError, KeyError):
+                pass
+        title = title or c.get("data-name") or _text(c.select_one(".card-v2-title, a.product-title"))
+        price = price or price_from_element(c.select_one(".product-new-price"))
+        stock = c.select_one("[class*=text-availability]")
+        old = c.select_one(".product-old-price s, .product-old-price, .rrp-lp30d-content")
+        out.append({"title": title, "price": price, "url": c.get("data-url"),
+                    "image": _img(c.select_one("img"), base), "stock": _text(stock),
+                    "old_price": parse_price(_text(old)) if old else None})
+    return out
+
+
+def parse_cel(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for c in s.select("div.product_data"):
+        a = c.select_one("a.product_name")
+        pr = c.select_one("span.price")
+        if not a or not pr:
+            continue
+        stock = c.select_one(".info_stoc")
+        seller = c.select_one(".oferte_alternative .specialColor")
+        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a.get("href", "")),
+                    "price": parse_price(pr.get("content")) or price_from_element(pr),
+                    "image": _img(c.select_one(".productListing-poza img"), base),
+                    "stock": _text(stock).replace("Stoc:", "").strip() if stock else None,
+                    "seller": _text(seller)})
+    return out
+
+
+def parse_shopmania(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for li in s.select("li.prod-item"):
+        name = li.select_one(".prod-item-name")
+        price = price_from_element(li.select_one(".prod-price"))
+        if name is None or not price:
+            continue
+        title = name.get_text(" ", strip=True)
+        merchant = li.select_one(".prod-item-merchant-link")
+        offers = _text(li.select_one("span.prod-offers"))
+        shipping = _text(li.select_one(".prod-item-shipping"))
+        img = li.select_one("noscript img") or li.select_one("img")
+        url = name.get("href") or f"https://www.shopmania.ro/shopping?q={quote_plus(title)}"
+        if merchant is not None:
+            seller = merchant.get("title") or _text(merchant)
+        else:
+            seller = f"{offers} pe ShopMania" if offers else None
+        out.append({"title": title, "price": price, "url": url, "image": _img(img, base),
+                    "stock": shipping.split("|")[0].strip() if shipping else None, "seller": seller,
+                    "price_from": merchant is None})  # "de la X" = cel mai mic pret din mai multe magazine
+    return out
+
+
+def parse_itgalaxy(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for a in s.select("h2.name a[href]"):
+        pid = a.get("data-ecpid")
+        card = a
+        while card is not None and not (card.name == "div" and "position-relative" in (card.get("class") or [])
+                                        and "row" in (card.get("class") or [])):
+            card = card.parent
+        card = card or a.parent
+        price_el = s.find(id=f"price-{pid}") if pid else card.select_one("[id^=price-]")
+        price = price_from_element(price_el)
+        if not price:
+            continue
+        old = card.select_one(".old-price, del, s")
+        out.append({"title": a.get_text(" ", strip=True) or a.get("title"), "url": urljoin(base, a["href"]),
+                    "price": price, "old_price": parse_price(_text(old)) if old else None,
+                    "image": _img(card.select_one("img"), base), "stock": _text(card.select_one(".availability"))})
+    return out
+
+
+def parse_merchantpro(html: str, base: str):
+    """Magazine pe platforma MerchantPro (ex: Techstar)."""
+    s = _soup(html)
+    out = []
+    for c in s.select("div.product.product--grid, div.product.product--list"):
+        a = c.select_one("a.product__name")
+        price = price_from_element(c.select_one(".product__info--price-gross"))
+        if a is None or not price:
+            continue
+        old = c.select_one(".product__info--old-price-gross")
+        stock = c.select_one("[class*=stock], [class*=availability]")
+        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+                    "old_price": price_from_element(old) if old else None,
+                    "image": _img(c.select_one("img"), base), "stock": _text(stock)})
+    return out
+
+
+def parse_magento(html: str, base: str):
+    """Magazine pe Magento 2 (ex: Flanco, iStyle)."""
+    s = _soup(html)
+    cards = s.select("li.product-item") or s.select("div.product-item-info")
+    out = []
+    for c in cards:
+        a = c.select_one("a.product-item-link, .product-item-name a, .product-name a")
+        fp = c.select_one('[data-price-type="finalPrice"]')
+        op = c.select_one('[data-price-type="oldPrice"]')
+        if a is None or fp is None:
+            continue
+        price = parse_price(fp.get("data-price-amount")) or price_from_element(fp)
+        old = (parse_price(op.get("data-price-amount")) or price_from_element(op)) if op else None
+        stock = c.select_one(".stock.unavailable, .out-of-stock, .stock")
+        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+                    "old_price": old, "image": _img(c.select_one("img.product-image-photo, img"), base),
+                    "stock": _text(stock)})
+    return out
+
+
+def parse_pcgarage(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for c in s.select("div.product_box"):
+        a = c.select_one(".product_box_name a, .product_box_name h2 a")
+        price = price_from_element(c.select_one(".product_box_price_container .price, .price"))
+        if a is None or not price:
+            continue
+        old = c.select_one(".product_box_price_container .old-price, .price_old, del")
+        out.append({"title": a.get("title") or a.get_text(" ", strip=True), "url": urljoin(base, a["href"]),
+                    "price": price, "old_price": price_from_element(old) if old else None,
+                    "image": _img(c.select_one(".product_box_image img, img"), base),
+                    "stock": _text(c.select_one(".product_box_availability"))})
+    return out
+
+
+def parse_evomag(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for c in s.select(".nice_product_item"):
+        a = c.select_one(".npi_name a, h2 a")
+        price = price_from_element(c.select_one(".real_price, .price"))
+        if a is None or not price:
+            continue
+        old = c.select_one(".old_price, del")
+        out.append({"title": a.get("title") or a.get_text(" ", strip=True), "url": urljoin(base, a["href"]),
+                    "price": price, "old_price": price_from_element(old) if old else None,
+                    "image": _img(c.select_one("img"), base),
+                    "stock": _text(c.select_one(".stock_text, [class*=stock]"))})
+    return out
+
+
+def parse_vtex(body: str, base: str):
+    """Magazine pe VTEX (ex: F64) - API public de catalog in JSON."""
+    out = []
+    for p in json.loads(body):
+        items = p.get("items") or []
+        if not items or not items[0].get("sellers"):
+            continue
+        it = items[0]
+        offer = it["sellers"][0].get("commertialOffer") or {}
+        price, lst = offer.get("Price"), offer.get("ListPrice")
+        cats = " ".join(p.get("categories") or [])
+        out.append({"title": p.get("productName"), "url": p.get("link"), "price": parse_price(price),
+                    "old_price": parse_price(lst) if lst and price and lst > price else None,
+                    "image": (it.get("images") or [{}])[0].get("imageUrl"),
+                    "stock": "In stoc" if offer.get("AvailableQuantity") else "Stoc epuizat",
+                    "condition": "second-hand" if re.search(r"consignatie|\(SH\)", cats, re.I) else None})
+    return out
+
+
+def parse_shopify(body: str, base: str):
+    """Magazine pe Shopify (ex: PhotoSetup) - cautarea predictiva in JSON."""
+    out = []
+    for p in json.loads(body).get("resources", {}).get("results", {}).get("products", []):
+        price = parse_price(p.get("price"))
+        old = parse_price(p.get("compare_at_price_max"))
+        out.append({"title": p.get("title"), "url": urljoin(base, (p.get("url") or "").split("?")[0]),
+                    "price": price, "old_price": old if old and price and old > price else None,
+                    "image": p.get("image") or (p.get("featured_image") or {}).get("url"),
+                    "stock": "In stoc" if p.get("available") else "Stoc epuizat"})
+    return out
+
+
+def parse_fenrir(body: str, base: str):
+    """Altex si Media Galaxy folosesc acelasi API de catalog (fenrir.<site>)."""
+    host = urlparse(base).netloc.replace("fenrir.", "")
+    site, cdn = host, "lcdn." + host
+    d = json.loads(body)
+    prods = d.get("products") or (d.get("data") or {}).get("products") or d.get("items") or []
+    out = []
+    for x in prods:
+        price = parse_price(x.get("price"))
+        special = parse_price(x.get("special_price") or x.get("final_price"))
+        regular = parse_price(x.get("regular_price") or x.get("old_price"))
+        if special and (not price or special < price):
+            regular, price = regular or price, special
+        url = x.get("url")
+        if not url and x.get("url_key") and x.get("sku"):
+            url = f"https://{site}/{x['url_key']}/cpd/{x['sku']}/"
+        img = x.get("image") or x.get("thumbnail")
+        if img and img.startswith("/"):
+            img = f"https://{cdn}/resize/media/catalog/product{img}"
+        st = x.get("stock_status")
+        if st is None and "in_stock" in x:
+            st = x["in_stock"]
+        stock = None if st is None else ("In stoc" if st in (1, True, "in_stock", "1") else "Stoc epuizat")
+        out.append({"title": x.get("name") or x.get("title"), "url": urljoin(f"https://{site}/", url or ""),
+                    "price": price, "old_price": regular if regular and price and regular > price else None,
+                    "image": img, "stock": stock})
+    return out
+
+
+def parse_woocommerce(body: str, base: str):
+    """Magazine WordPress + WooCommerce - Store API public (JSON)."""
+    out = []
+    data = json.loads(body)
+    for p in data if isinstance(data, list) else []:
+        pr = p.get("prices") or {}
+        div = 10 ** int(pr.get("currency_minor_unit") or 0)
+        cur = parse_price(pr.get("price"))
+        reg = parse_price(pr.get("regular_price"))
+        price = cur / div if cur else None
+        old = reg / div if reg else None
+        imgs = p.get("images") or []
+        out.append({"title": BeautifulSoup(p.get("name") or "", "lxml").get_text(" ", strip=True),
+                    "url": p.get("permalink"), "price": price,
+                    "old_price": old if old and price and old > price else None,
+                    "image": imgs[0].get("thumbnail") or imgs[0].get("src") if imgs else None,
+                    "stock": None if p.get("is_in_stock") is None else
+                    ("In stoc" if p.get("is_in_stock") else "Stoc epuizat")})
+    return out
+
+
+def parse_prestashop(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for c in s.select("article.product-miniature, div.product-miniature"):
+        a = c.select_one(".product-title a, h2 a, h3 a")
+        price = price_from_element(c.select_one("span.price, .product-price"))
+        if a is None or not price:
+            continue
+        old = c.select_one(".regular-price")
+        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+                    "old_price": price_from_element(old) if old else None,
+                    "image": _img(c.select_one("img"), base),
+                    "stock": _text(c.select_one(".product-availability, [class*=stock]"))})
+    return out
+
+
+def parse_opencart(html: str, base: str):
+    s = _soup(html)
+    out = []
+    for c in s.select("div.product-thumb, div.product-layout"):
+        a = c.select_one("h4 a, .name a, .caption a")
+        pe = c.select_one(".price-new") or c.select_one(".price")
+        if a is None or pe is None:
+            continue
+        for tax in pe.select(".price-tax, .price-old"):
+            tax.extract()
+        price = price_from_element(pe)
+        if not price:
+            continue
+        old = c.select_one(".price-old")
+        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+                    "old_price": price_from_element(old) if old else None,
+                    "image": _img(c.select_one("img"), base), "stock": None})
+    return out
+
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+
+# platforma -> (parser, raspuns JSON?, sablon de adresa de cautare pornind de la adresa magazinului)
+PLATFORMS: dict[str, dict] = {
+    "emag": {"parse": parse_emag, "label": "eMAG"},
+    "cel": {"parse": parse_cel, "label": "CEL.ro"},
+    "shopmania": {"parse": parse_shopmania, "label": "ShopMania"},
+    "itgalaxy": {"parse": parse_itgalaxy, "label": "ITGalaxy"},
+    "pcgarage": {"parse": parse_pcgarage, "label": "PC Garage"},
+    "evomag": {"parse": parse_evomag, "label": "evoMAG"},
+    "fenrir": {"parse": parse_fenrir, "json": True, "label": "Altex / Media Galaxy (API)"},
+    "magento": {"parse": parse_magento, "label": "Magento 2", "template": "{base}/catalogsearch/result/?q={q+}"},
+    "shopify": {"parse": parse_shopify, "json": True, "label": "Shopify",
+                "template": "{base}/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10"},
+    "vtex": {"parse": parse_vtex, "json": True, "label": "VTEX",
+             "template": "{base}/api/catalog_system/pub/products/search/?ft={q}&_from=0&_to=49"},
+    "woocommerce": {"parse": parse_woocommerce, "json": True, "label": "WooCommerce",
+                    "template": "{base}/wp-json/wc/store/v1/products?search={q}&per_page=50"},
+    "prestashop": {"parse": parse_prestashop, "label": "PrestaShop",
+                   "template": "{base}/index.php?controller=search&s={q+}"},
+    "opencart": {"parse": parse_opencart, "label": "OpenCart",
+                 "template": "{base}/index.php?route=product/search&search={q+}"},
+    "merchantpro": {"parse": parse_merchantpro, "label": "MerchantPro", "template": "{base}/catalog?q={q+}"},
+    "generic": {"parse": parse_generic, "label": "Generic (recunoastere automata)"},
+}
+
+BUILTIN_STORES = [
+    {"id": "emag", "name": "eMAG", "platform": "emag", "color": "#005EB8",
+     "search_url": "https://www.emag.ro/search/{q}", "homepage": "https://www.emag.ro"},
+    {"id": "altex", "name": "Altex", "platform": "fenrir", "color": "#E4002B",
+     "search_url": "https://fenrir.altex.ro/v2/catalog/search/{q}?size=48", "homepage": "https://altex.ro"},
+    {"id": "mediagalaxy", "name": "Media Galaxy", "platform": "fenrir", "color": "#6A1B9A",
+     "search_url": "https://fenrir.mediagalaxy.ro/v2/catalog/search/{q}?size=48",
+     "homepage": "https://mediagalaxy.ro"},
+    {"id": "flanco", "name": "Flanco", "platform": "magento", "color": "#00A0E3",
+     "search_url": "https://www.flanco.ro/catalogsearch/result/?q={q+}", "homepage": "https://www.flanco.ro"},
+    {"id": "cel", "name": "CEL.ro", "platform": "cel", "color": "#E30613",
+     "search_url": "https://www.cel.ro/cauta/{q+}/", "homepage": "https://www.cel.ro"},
+    {"id": "pcgarage", "name": "PC Garage", "platform": "pcgarage", "color": "#F26722",
+     "search_url": "https://www.pcgarage.ro/cauta/{q}/", "homepage": "https://www.pcgarage.ro"},
+    {"id": "evomag", "name": "evoMAG", "platform": "evomag", "color": "#0A7CC1",
+     "search_url": "https://www.evomag.ro/?sn.q={q+}", "homepage": "https://www.evomag.ro"},
+    {"id": "vexio", "name": "Vexio", "platform": "generic", "color": "#1E88E5",
+     "search_url": "https://www.vexio.ro/search?q={q+}", "homepage": "https://www.vexio.ro"},
+    {"id": "istyle", "name": "iStyle", "platform": "shopify", "color": "#333333", "verified": True,
+     "search_url": "https://istyle.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10",
+     "homepage": "https://istyle.ro"},
+    {"id": "itgalaxy", "name": "ITGalaxy", "platform": "itgalaxy", "color": "#0D47A1", "verified": True,
+     "search_url": "https://www.itgalaxy.ro/cauta/?q={q+}", "homepage": "https://www.itgalaxy.ro"},
+    {"id": "f64", "name": "F64", "platform": "vtex", "color": "#C62828", "verified": True,
+     "search_url": "https://www.f64.ro/api/catalog_system/pub/products/search/?ft={q}&_from=0&_to=49",
+     "homepage": "https://www.f64.ro"},
+    {"id": "photosetup", "name": "PhotoSetup", "platform": "shopify", "color": "#212121", "verified": True,
+     "search_url": "https://www.photosetup.ro/search/suggest.json?q={q}&resources%5Btype%5D=product"
+                   "&resources%5Blimit%5D=10", "homepage": "https://www.photosetup.ro"},
+    {"id": "techstar", "name": "Techstar", "platform": "merchantpro", "color": "#00897B", "verified": True,
+     "search_url": "https://www.techstar.ro/catalog?q={q+}", "homepage": "https://www.techstar.ro"},
+    {"id": "compari", "name": "compari.ro", "platform": "generic", "color": "#43A047", "comparator": True,
+     "search_url": "https://www.compari.ro/CategorySearch.php?st={q+}", "homepage": "https://www.compari.ro"},
+    {"id": "shopmania", "name": "ShopMania", "platform": "shopmania", "color": "#F4511E", "verified": True,
+     "comparator": True, "search_url": "https://www.shopmania.ro/shopping?q={q+}",
+     "homepage": "https://www.shopmania.ro"},
+]
+
+
+def build_url(template: str, q: str) -> str:
+    return template.replace("{q+}", quote_plus(q)).replace("{q}", quote(q))
+
+
+def is_json(platform: str) -> bool:
+    return PLATFORMS.get(platform, {}).get("json", False)
+
+
+def parse_store(platform: str, body: str, url: str) -> list[dict]:
+    """Parserul platformei, iar daca nu gaseste nimic intr-o pagina HTML, parserul generic."""
+    cfg = PLATFORMS.get(platform) or PLATFORMS["generic"]
+    items = cfg["parse"](body, url)
+    if not items and not cfg.get("json") and cfg["parse"] is not parse_generic:
+        items = parse_generic(body, url)
+    return [i for i in items if i.get("title") and i.get("price") and i.get("url")]
