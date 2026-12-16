@@ -314,5 +314,6 @@ $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=a
 
 show((location.hash||'#overview').slice(1));
 </script>
+<script>document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'))});</script>
 </body>
 </html>
