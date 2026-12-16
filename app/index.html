@@ -300,7 +300,7 @@ function render(){
   const okS=d.stores.filter(st=>!st.error||st.source==='stale').sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&st.source!=='stale');
   h+='<div class="pills">'+okS.map(pill).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} în așteptare…</span>`:'')+
     (badS.length?`<span class="pill err more" id="moreErr">${badS.length} indisponibile ▾</span><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(pill).join('')}</div>`:'')+'</div>';
-  if(d.did_you_mean?.length&&d.type==='final')h+=`<div class="dym">Nu am găsit exact „${esc(d.query)}”. Poate te referi la:<br>${d.did_you_mean.map(x=>`<a data-q="${esc(x)}">${esc(x)}</a>`).join('')}</div>`;
+  if((d.did_you_mean?.length||d.broader)&&d.type==='final')h+=`<div class="dym">Nu am găsit exact „${esc(d.query)}”.${d.did_you_mean?.length?` Poate te referi la:<br>${d.did_you_mean.map(x=>`<a data-q="${esc(x)}">${esc(x)}</a>`).join('')}`:''}${d.broader?`<br><span style="color:var(--mut)">sau</span> <a data-q="${esc(d.broader)}">🔎 Caută mai larg: ${esc(d.broader)}</a>`:''}</div>`;
   let list=d.offers.filter(o=>(!state.filter||o.title.toLowerCase().includes(state.filter.toLowerCase())||o.store.toLowerCase().includes(state.filter.toLowerCase()))
     &&(!state.pmin||o.price>=+state.pmin)&&(!state.pmax||o.price<=+state.pmax));
   list=sorted(list);

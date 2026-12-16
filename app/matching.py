@@ -8,7 +8,8 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    "dopuri", "tips", "curea", "bratara", "protectie", "skin", "sticker", "set", "kit",
                    "compatibil", "compatibila", "compatibile", "pentru", "inlocuire", "replacement",
                    "case", "cover", "strap", "charger", "cable", "stand", "holder", "mount", "cage", "grip",
-                   "geanta", "rucsac", "filtru", "trepied", "telecomanda", "manson", "bumper", "lens", "protector"}
+                   "geanta", "rucsac", "filtru", "trepied", "telecomanda", "manson", "bumper", "lens", "protector",
+                   "acopera", "etui", "toc", "breloc", "sleeve", "pouch"}
 
 # "Cage pentru Canon EOS R50": un cuvant de legatura inainte de produsul cautat => e accesoriu pentru el
 FOR_WORDS = {"pentru", "for", "compatibil", "compatibila", "compatibile", "fits", "destinat", "destinata"}
@@ -201,7 +202,8 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
 
 
 TRAILING_ACCESSORY = {"case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
-                      "huse", "folii", "tempered"}
+                      "huse", "folii", "tempered", "acopera", "acoperire", "etui", "toc", "breloc", "keychain",
+                      "charm", "sleeve", "pouch"}
 CHARGING_WORDS = {"charging", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
                   "with", "including", "include"}
 GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gift"}

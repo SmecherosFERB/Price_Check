@@ -207,6 +207,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                     "stores_with_offers": len({o["store_id"] for o in capped})},
         "hidden": {"counts": counts, "items": hidden[:200]},
         "did_you_mean": did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300)) if not capped else [],
+        "broader": (relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None)) if not capped else None,
         "_all_titles": all_titles,
     }
 
