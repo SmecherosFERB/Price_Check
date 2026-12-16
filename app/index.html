@@ -330,7 +330,7 @@ function render(){
       <div><a class="t" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>
         <div class="meta"><span class="store" style="background:${esc(o.color)}">${esc(o.store)}</span>
           ${isBest?'<span class="b best">CEL MAI BUN PREȚ</span>':''}
-          ${o.out_of_stock?'<span class="b oos">FĂRĂ STOC</span>':''}
+          ${o.out_of_stock?'<span class="b oos">FĂRĂ STOC</span>':''}${o.colors>1?`<span title="Aceeași ofertă există și în alte culori, la același preț">+${o.colors-1} culori</span>`:''}
           ${o.refurbished?'<span class="b ref">RESIGILAT / SH</span>':''}
           ${o.suspect?'<span class="b sus" title="Prețul e mult sub celelalte oferte. Poate fi accesoriu, alt model sau o greșeală.">⚠ VERIFICĂ</span>':''}
           ${lowNow?'<span class="b low">minim 30 zile</span>':''}${drop>=3?`<span class="b low" title="Față de cel mai mare preț văzut în ultimele 30 de zile (${fmt(o.history.max)} lei)">↓ ${drop}%</span>`:''}

@@ -43,3 +43,15 @@ def test_duplicate_title_keeps_the_credible_price(monkeypatch, tmp_path):
     d = appmod.aggregate("canon eos r50", results, opts, db.settings(), {"a": "A", "b": "B"})
     assert ("a", 3000) in [(o["store_id"], o["price"]) for o in d["offers"]]
     assert all(o["price"] != 300 for o in d["offers"])
+
+
+def test_same_offer_in_other_colours_is_merged(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    import db
+    items = [_item(f"iPhone 16 128GB {c}", 4499.99, "a", i) for i, c in enumerate(["Negru", "Roz", "Turcoaz"])]
+    opts = {"limit": 30, "per_store": 3, "accessories": False, "refurb": False, "in_stock": False}
+    d = appmod.aggregate("iphone 16", {"a": {"items": items}}, opts, db.settings(), {"a": "A"})
+    assert len(d["offers"]) == 1 and d["offers"][0]["colors"] == 3
+    d = appmod.aggregate("iphone 16 roz", {"a": {"items": items}}, opts, db.settings(), {"a": "A"})
+    assert [o["title"] for o in d["offers"]] == ["iPhone 16 128GB Roz"]   # culoarea cautata ramane exacta

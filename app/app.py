@@ -16,12 +16,12 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 import db
 import detect
 import fetcher
-from matching import (clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
+from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
 from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania, parse_shopmania_offers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REASON_ORDER = {"peste limita per magazin": 0, "resigilat / second-hand": 1, "accesoriu": 2, "alt model": 3,
+REASON_ORDER = {"peste limita per magazin": 0, "altă culoare": 0, "resigilat / second-hand": 1, "accesoriu": 2, "alt model": 3,
                 "duplicat": 4, "cuvânt blocat": 5, "fără stoc": 1}
 
 app = FastAPI(title="PretRadar", docs_url=None, redoc_url=None)
@@ -245,6 +245,20 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             continue
         seen |= keys
         uniq.append(o)
+
+    # aceeasi oferta in alte culori (acelasi magazin si pret): una singura, cu "+N culori"
+    if not any(w in COLOR_OF for w in norm(q).split()):
+        by_key, merged = {}, []
+        for o in uniq:
+            key = (o["store_id"], o["price"], " ".join(w for w in norm(o["title"]).split() if w not in COLOR_OF))
+            first = by_key.get(key)
+            if first is not None:
+                first["colors"] = first.get("colors", 1) + 1
+                hidden.append({**o, "reason": "altă culoare"})
+                continue
+            by_key[key] = o
+            merged.append(o)
+        uniq = merged
 
     # locurile per magazin merg intai la ofertele in stoc si cu pret credibil
     per, capped = {}, []

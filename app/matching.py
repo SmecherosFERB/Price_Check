@@ -123,7 +123,9 @@ COLOR_GROUPS = [{"negru", "black", "neagra", "negri", "negre", "midnight", "onyx
                 {"rosu", "red", "rosie"}, {"verde", "green"}, {"galben", "yellow", "galbena"},
                 {"gri", "grey", "gray", "graphite", "grafit"}, {"argintiu", "silver", "argintie"},
                 {"auriu", "gold", "aurie"}, {"roz", "pink"}, {"mov", "purple", "violet", "lavender", "lila"},
-                {"portocaliu", "orange"}, {"maro", "brown"}, {"bej", "beige", "crem", "cream"}]
+                {"portocaliu", "orange"}, {"maro", "brown"}, {"bej", "beige", "crem", "cream"},
+                {"turcoaz", "teal", "turquoise"}, {"ultramarin", "ultramarine"}, {"menta", "mint"},
+                {"coral"}, {"cyan"}, {"bronz", "bronze"}, {"lime"}, {"sage"}, {"lavanda"}]
 COLOR_OF = {w: g for g in COLOR_GROUPS for w in g}
 SYNONYM_GROUPS = [{"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "headphones", "earbuds", "headset"},
