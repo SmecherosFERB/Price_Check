@@ -50,17 +50,61 @@ def parse_price(text) -> float | None:
         return None
 
 
-def matches(title: str, query: str, allow_accessories: bool) -> bool:
-    nt = norm(title)
-    compact = nt.replace(" ", "")
-    words = set(nt.split())
+# cuvinte care schimba modelul cand vin dupa numar: "Buds 5" nu e "Buds 5 Pro", "iPhone 15" nu e "iPhone 15 Pro"
+VARIANT_WORDS = {"pro", "max", "plus", "ultra", "lite", "mini", "neo", "se", "fe", "air", "prime",
+                 "edge", "nano", "slim", "xl", "xs", "xr", "classic", "sport", "active"}
+
+
+def has_digit(tok: str) -> bool:
+    return any(ch.isdigit() for ch in tok)
+
+
+def query_groups(query: str) -> list[list[str]]:
+    """Imparte cautarea in grupuri care trebuie sa apara lipite in titlu.
+
+    Un cuvant cu cifre se lipeste de cuvantul dinainte ("buds 5"), iar o varianta
+    se lipeste de numar ("buds 5 pro"). "oppo enco buds 5 pro" -> [oppo] [enco] [buds 5 pro].
+    """
+    groups: list[list[str]] = []
     for tok in norm(query).split():
-        if tok not in words and tok not in compact:
+        if groups and has_digit(tok) and not has_digit(groups[-1][-1]):
+            groups[-1].append(tok)
+        elif groups and tok in VARIANT_WORDS and any(has_digit(t) for t in groups[-1]):
+            groups[-1].append(tok)
+        else:
+            groups.append([tok])
+    return groups
+
+
+def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool:
+    """Grupul trebuie sa apara ca cuvinte intregi, unul langa altul ("buds 5" sau "buds5")."""
+    target = "".join(group)
+    with_number = has_digit(target)
+    for i in range(len(words)):
+        acc = ""
+        for j in range(i, len(words)):
+            acc += words[j]
+            if acc == target:
+                nxt = words[j + 1] if j + 1 < len(words) else None
+                if with_number and nxt in VARIANT_WORDS and nxt not in qwords:
+                    break  # e alt model (ex: cautam "buds 5", titlul e "buds 5 pro")
+                return True
+            if not target.startswith(acc):
+                break
+    # un cuvant fara cifre poate fi inceputul unui cuvant mai lung ("enco" in "encobuds")
+    if not with_number and len(target) >= 4:
+        return any(w.startswith(target) for w in words)
+    return False
+
+
+def matches(title: str, query: str, allow_accessories: bool) -> bool:
+    words = norm(title).split()
+    qwords = set(norm(query).split())
+    for group in query_groups(query):
+        if not group_in_title(words, group, qwords):
             return False
     if not allow_accessories:
-        qwords = set(norm(query).split())
-        first = nt.split()[:3]
-        if any(w in ACCESSORY_WORDS and w not in qwords for w in first):
+        if any(w in ACCESSORY_WORDS and w not in qwords for w in words[:3]):
             return False
     return True
 
