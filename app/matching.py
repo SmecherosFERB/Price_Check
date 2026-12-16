@@ -249,8 +249,6 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
                   blocked: frozenset = frozenset()) -> str | None:
     """De ce nu se potriveste un titlu (None = se potriveste)."""
     nt = norm(title)
-    words = nt.split()
-    qwords = set(norm(query).split())
     if blocked and any(b in f" {nt} " for b in (f" {w} " for w in blocked)):
         return "cuvânt blocat"
     if not allow_accessories and is_accessory(title, query, extra_accessories):
