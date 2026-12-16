@@ -16,7 +16,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 import db
 import detect
 import fetcher
-from matching import (clean_query, did_you_mean, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
+from matching import (clean_query, correct_query, did_you_mean, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
 from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania, parse_shopmania_offers
 
@@ -302,9 +302,14 @@ def parse_opts(limit, per_store, accessories, refurb, in_stock, settings) -> dic
 @app.get("/api/search")
 async def api_search(request: Request, q: str = Query(..., min_length=2, max_length=120), limit: int | None = None,
                      per_store: int | None = None, accessories: bool | None = None, refurb: bool | None = None,
-                     in_stock: bool | None = None, stores: str = "", stream: bool = False, fresh: bool = False):
+                     in_stock: bool | None = None, stores: str = "", stream: bool = False, fresh: bool = False,
+                     exact: bool = False):
     q = clean_query(" ".join(q.split()))
     settings = db.settings()
+    typed = q
+    if not exact and settings.get("autocorrect", True):
+        q = correct_query(q, db.vocabulary())
+    corrected_from = typed if q != typed else None
     ip = request.client.host if request.client else "?"
     if rate_limited(ip, int(settings["api_rate_per_minute"])):
         raise HTTPException(429, "Prea multe căutări într-un minut. Încearcă din nou puțin mai târziu.")
@@ -342,7 +347,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
 
     if not stream:
         results = await collect()
-        return finish(q, aggregate(q, results, opts, settings, names), opts)
+        return {**finish(q, aggregate(q, results, opts, settings, names), opts), "corrected_from": corrected_from}
 
     queue: asyncio.Queue = asyncio.Queue()
 
@@ -350,17 +355,20 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
         data = aggregate(q, results, opts, settings, names, final=False)
         data.pop("_all_titles", None)
         data["hidden"]["items"] = []  # lista completa vine la final; aici doar numerele
-        await queue.put({"type": "partial", "remaining": remaining, "total_stores": len(chosen), **data})
+        await queue.put({"type": "partial", "remaining": remaining, "total_stores": len(chosen), **data,
+                         "corrected_from": corrected_from})
 
     async def producer():
         results = await collect(on_update)
         data = finish(q, aggregate(q, results, opts, settings, names), opts)
-        await queue.put({"type": "final", "remaining": 0, "total_stores": len(chosen), **data})
+        await queue.put({"type": "final", "remaining": 0, "total_stores": len(chosen), **data,
+                         "corrected_from": corrected_from})
         await queue.put(None)
 
     async def gen():
         task = asyncio.create_task(producer())
-        yield json.dumps({"type": "start", "total_stores": len(chosen), "stores": list(names.values())}) + "\n"
+        yield json.dumps({"type": "start", "total_stores": len(chosen), "stores": list(names.values()), "query": q,
+                          "corrected_from": corrected_from}, ensure_ascii=False) + "\n"
         try:
             while True:
                 item = await queue.get()

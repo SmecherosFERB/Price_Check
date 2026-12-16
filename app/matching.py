@@ -377,3 +377,38 @@ def relaxed_query(q: str) -> str | None:
     if len(kept) < 2 or len(kept) == len(words):
         return None
     return " ".join(kept)
+
+
+# cuvinte cunoscute de la inceput (marci si produse); vocabularul creste cu numele vazute in magazine
+KNOWN_WORDS = set("""
+samsung apple iphone ipad macbook airpods imac xiaomi redmi poco huawei honor oppo realme oneplus motorola nokia
+google pixel sony playstation xbox nintendo switch lenovo legion thinkpad ideapad asus rog zenbook vivobook acer
+predator nitro aspire dell alienware inspiron latitude xps hp omen victus pavilion elitebook msi gigabyte logitech
+razer corsair steelseries hyperx canon nikon fujifilm panasonic olympus gopro insta360 garmin fitbit amazfit
+philips bosch dyson rowenta tefal delonghi braun gorenje whirlpool electrolux arctic beko indesit tcl hisense
+jbl bose sennheiser marshall beats anker baseus ugreen galaxy watch ultra laptop notebook televizor telefon
+casti monitor tableta consola aspirator frigider imprimanta router camera aparat boxa difuzor smartwatch
+procesor placa video memorie ssd tastatura mouse microfon proiector drona trotineta bicicleta espressor
+cafetiera blender mixer friteuza cuptor microunde centrala aer conditionat masina spalat uscator
+""".split())
+
+
+def correct_query(q: str, vocab: dict[str, int]) -> str:
+    """Corecteaza greselile de tastare ("samsng" -> "samsung") dupa cuvintele cunoscute.
+    Corecteaza doar cuvinte de minim 4 litere, fara cifre, care nu exista deloc in vocabular."""
+    words = norm(q).split()
+    known = set(vocab) | KNOWN_WORDS
+    out, changed = [], False
+    for w in words:
+        if len(w) < 4 or has_digit(w) or w in known or w in COLOR_OF or w in SYNONYMS or w in FILLER_WORDS:
+            out.append(w)
+            continue
+        cands = difflib.get_close_matches(w, [k for k in known if k[:1] == w[:1] and abs(len(k) - len(w)) <= 2],
+                                          n=3, cutoff=0.75 if len(w) <= 5 else 0.8)
+        if cands:
+            best = max(cands, key=lambda c: (difflib.SequenceMatcher(None, w, c).ratio(), vocab.get(c, 0)))
+            out.append(best)
+            changed = True
+        else:
+            out.append(w)
+    return " ".join(out) if changed else q

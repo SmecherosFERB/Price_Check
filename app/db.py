@@ -29,6 +29,7 @@ DEFAULT_SETTINGS = {
     "extra_accessory_words": "",    # cuvinte in plus, separate prin virgula
     "blocked_words": "",            # titlurile care contin aceste cuvinte nu apar niciodata
     "suggest_from_web": True,       # autocompletare si din ShopMania
+    "autocorrect": True,            # corecteaza greselile de tastare ("samsng" -> "samsung")
     "relaxed_retry": True,          # reincearca un magazin fara culoare/capacitate daca nu gaseste nimic
     "api_rate_per_minute": 30,
     "watch_interval_hours": 6.0,    # la cate ore reverificam produsele urmarite (0 = oprit)
@@ -313,6 +314,23 @@ def remember_names(pairs: list[tuple[str, str]]):
             c.execute("INSERT INTO names(key, name, hits, last_seen) VALUES(?,?,1,?) "
                       "ON CONFLICT(key) DO UPDATE SET hits=hits+1, last_seen=excluded.last_seen", (key, name, now))
         c.execute("COMMIT")
+
+
+_vocab_cache: tuple[float, dict[str, int]] = (0.0, {})
+
+
+def vocabulary(max_age: float = 600) -> dict[str, int]:
+    """Cuvintele din numele de produse vazute (pentru corectarea greselilor de tastare)."""
+    global _vocab_cache
+    if time.time() - _vocab_cache[0] < max_age:
+        return _vocab_cache[1]
+    counts: dict[str, int] = {}
+    for r in q("SELECT key, hits FROM names ORDER BY last_seen DESC LIMIT 20000"):
+        for w in set(r["key"].split()):
+            if len(w) >= 3 and not any(ch.isdigit() for ch in w):
+                counts[w] = counts.get(w, 0) + r["hits"]
+    _vocab_cache = (time.time(), counts)
+    return counts
 
 
 def names_like(words: list[str], limit: int = 400) -> list[str]:

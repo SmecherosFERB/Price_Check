@@ -117,3 +117,13 @@ def test_n_in_1_is_not_a_screen_size():
     from matching import norm
     assert norm("Hub USB-C 7 in 1") == "hub usb c 7 in 1"
     assert norm('TV 55" LG') == "tv 55inch lg"
+
+
+def test_typo_correction():
+    from matching import correct_query
+    vocab = {"enco": 5, "buds": 9, "note": 4}
+    assert correct_query("samsng galaxi s24", vocab) == "samsung galaxy s24"
+    assert correct_query("oppo enko buds 5 pro", vocab) == "oppo enco buds 5 pro"
+    assert correct_query("redmi nota 13", vocab) == "redmi note 13"
+    assert correct_query("canon eos r50", vocab) == "canon eos r50"      # nimic de corectat
+    assert correct_query("husa iphone 15", vocab) == "husa iphone 15"    # cuvinte necunoscute fara vecin apropiat raman

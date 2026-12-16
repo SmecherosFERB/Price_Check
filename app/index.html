@@ -247,8 +247,10 @@ $('q').addEventListener('keydown',e=>{
 
 // ---------- cautarea (rezultate live, pe masura ce raspund magazinele) ----------
 let ctrl=null;
+let exactNext=false;
 async function run(e){
-  if(e)e.preventDefault();
+  if(e&&e.preventDefault)e.preventDefault();
+  const exact=exactNext; exactNext=false;
   const q=$('q').value.trim(); if(q.length<2)return;
   acReq++; clearTimeout(acTimer); closeAc(); $('q').blur(); addRecent(q); history.replaceState(null,'','?q='+encodeURIComponent(q));
   if(ctrl)ctrl.abort(); ctrl=new AbortController();
@@ -257,6 +259,7 @@ async function run(e){
   setProgress(0,1,'Pornesc căutarea…');
   const p=new URLSearchParams({q,limit:$('lim').value,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
+  if(exact)p.set('exact',1);
   try{
     const r=await fetch('api/search?'+p,{signal:ctrl.signal});
     if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{};$('out').innerHTML='<div class="empty">'+esc(m)+'</div>';setProgress(1,1,'');return}
@@ -302,6 +305,7 @@ function render(){
   const okS=d.stores.filter(st=>!st.error||st.source==='stale').sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&st.source!=='stale');
   h+='<div class="pills">'+okS.map(pill).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} în așteptare…</span>`:'')+
     (badS.length?`<span class="pill err more" id="moreErr">${badS.length} indisponibile ▾</span><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(pill).join('')}</div>`:'')+'</div>';
+  if(d.corrected_from)h+=`<div class="dym">Am căutat „<b>${esc(d.query)}</b>” (ai scris „${esc(d.corrected_from)}”). <a data-exact="${esc(d.corrected_from)}">Caută exact „${esc(d.corrected_from)}”</a></div>`;
   if((d.did_you_mean?.length||d.broader)&&d.type==='final')h+=`<div class="dym">Nu am găsit exact „${esc(d.query)}”.${d.did_you_mean?.length?` Poate te referi la:<br>${d.did_you_mean.map(x=>`<a data-q="${esc(x)}">${esc(x)}</a>`).join('')}`:''}${d.broader?`<br><span style="color:var(--mut)">sau</span> <a data-q="${esc(d.broader)}">🔎 Caută mai larg: ${esc(d.broader)}</a>`:''}</div>`;
   let list=d.offers.filter(o=>(!state.filter||o.title.toLowerCase().includes(state.filter.toLowerCase())||o.store.toLowerCase().includes(state.filter.toLowerCase()))
     &&(!state.pmin||o.price>=+state.pmin)&&(!state.pmax||o.price<=+state.pmax));
@@ -358,7 +362,8 @@ function render(){
     const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`pretradar-${d.query.replace(/\W+/g,'-')}.csv`;a.click()});
   $('moreErr')?.addEventListener('click',()=>{state.showErr=!state.showErr;$('errs').classList.toggle('open',state.showErr)});
-  $('out').querySelectorAll('.dym a').forEach(a=>a.onclick=()=>pick(a.dataset.q));
+  $('out').querySelectorAll('.dym a[data-q]').forEach(a=>a.onclick=()=>pick(a.dataset.q));
+  $('out').querySelectorAll('.dym a[data-exact]').forEach(a=>a.onclick=()=>{exactNext=true;pick(a.dataset.exact)});
   $('out').querySelectorAll('.hist:not(.offs)').forEach(a=>a.onclick=()=>showHistory(a.dataset.u,a.dataset.t));
   $('out').querySelectorAll('.offs').forEach(a=>a.onclick=()=>showOffers(a.dataset.u,a.dataset.t,d.query));
 }
