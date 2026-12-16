@@ -83,7 +83,7 @@ section{display:none}section.on{display:block}
     <a data-s="settings">⚙️ Setări globale</a>
     <a data-s="security">🔒 Securitate & backup</a>
   </nav>
-  <div class="bottom"><a class="ghost" href="/">← Căutare</a><button class="ghost" id="theme">◐</button></div>
+  <div class="bottom"><a class="ghost" href="/">← Căutare</a><button class="ghost" id="theme" title="Temă deschisă / închisă" aria-label="Schimbă tema">◐</button></div>
 </aside>
 <main>
 
@@ -210,7 +210,7 @@ async function loadStores(){
     <td>${stateTag(s)}</td>
     <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} erori</td>
     <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Editează</button>
-      ${s.paused||s.fail_streak?'<button class="ghost rs" title="Scoate magazinul din pauză">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Șterge">✕</button>'}</div></td></tr>`).join('');
+      ${s.paused||s.fail_streak?'<button class="ghost rs" title="Scoate magazinul din pauză" aria-label="Scoate din pauză">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Șterge" aria-label="Șterge magazinul">✕</button>'}</div></td></tr>`).join('');
   $('storeRows').querySelectorAll('tr').forEach(tr=>{
     const id=tr.dataset.id, s=STORES.find(x=>x.id===id);
     tr.querySelector('.en').onchange=async e=>{await api('stores/'+id,{method:'PUT',body:{enabled:e.target.checked}});toast(e.target.checked?'Activat':'Oprit')};
