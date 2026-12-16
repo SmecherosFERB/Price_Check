@@ -18,7 +18,7 @@ import detect
 import fetcher
 from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
-from stores import BUILTIN_STORES, PLATFORMS, parse_shopmania, parse_shopmania_offers
+from stores import BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, parse_shopmania, parse_shopmania_offers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"peste limita per magazin": 0, "altă culoare": 0, "resigilat / second-hand": 1, "accesoriu": 2, "alt model": 3,
@@ -62,7 +62,7 @@ security = HTTPBasic(realm="PretRadar admin", auto_error=False)
 
 @asynccontextmanager
 async def lifespan(_app):
-    db.seed_stores(BUILTIN_STORES)
+    db.seed_stores(BUILTIN_STORES, FIXED_TEMPLATES)
     task = asyncio.create_task(watch_loop())
     yield
     task.cancel()
@@ -602,9 +602,10 @@ def check_store_fields(body: dict, new: bool):
     if new and not (body.get("name") or "").strip():
         raise HTTPException(400, "Magazinul trebuie să aibă un nume")
     if new or "search_url" in body:
-        url = (body.get("search_url") or "").strip()
+        url = detect.normalize_search_url(body.get("search_url") or "") or ""
         if not url.startswith(("https://", "http://")) or "{q" not in url:
-            raise HTTPException(400, "Adresa de căutare trebuie să înceapă cu https:// și să conțină {q} sau {q+}")
+            raise HTTPException(400, "Lipește adresa unei căutări, de ex. https://magazin.ro/cauta?q=samsung "
+                                     "(sau scrie {q} în locul cuvântului căutat)")
         body["search_url"] = url
     if body.get("color") and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", body["color"]):
         raise HTTPException(400, "Culoarea trebuie să fie de forma #1A73E8")

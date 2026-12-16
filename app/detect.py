@@ -4,7 +4,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 from bs4 import BeautifulSoup
 
-from stores import PLATFORMS
+from stores import FIXED_TEMPLATES, PLATFORMS, host_of
 
 SEARCH_KEYS = ("q", "s", "search", "query", "keyword", "keywords", "search_query", "term", "k", "text", "st",
                "sn.q", "search_value", "searchword", "filter_name", "search_text", "cauta", "w")
@@ -39,6 +39,28 @@ def template_from_search_url(url: str, sample: str | None = None) -> str | None:
         path = p.path[:m.start(2)] + "{q}" + p.path[m.end(2):]
         return urlunparse(p._replace(path=path))
     return None
+
+
+def normalize_search_url(url: str, sample: str | None = None) -> str | None:
+    """Repara adresa de cautare scrisa de mana: {q} pus ca nume de parametru (?{q}=), lipsa lui {q}
+    (?q= sau ?q=SAMSUNG) si site-urile cu adresa fixa (altex.ro -> /cauta/?q={q+})."""
+    url = (url or "").strip()
+    if not url:
+        return None
+    if re.match(r"[a-zA-Z][\w+.-]*:", url) and not url.lower().startswith(("http://", "https://")):
+        return url  # alta schema (javascript:, ftp:) -> o respinge validarea
+    if "://" not in url:
+        url = "https://" + url
+    if host_of(url) in FIXED_TEMPLATES:
+        return FIXED_TEMPLATES[host_of(url)]
+    p = urlparse(url)
+    params = parse_qsl(p.query, keep_blank_values=True)
+    if any("{q" in k for k, _ in params):  # ?{q}= -> ?q={q+}
+        fixed = [("q", "__Q__") if "{q" in k else (k, v) for k, v in params]
+        return urlunparse(p._replace(query=urlencode(fixed, safe="/{}+"))).replace("__Q__", "{q+}")
+    if "{q" in url:
+        return url
+    return template_from_search_url(url, sample)
 
 
 def template_from_form(html: str, base: str) -> str | None:
@@ -98,8 +120,11 @@ async def analyse(client, url: str, headers: dict) -> dict:
     host = urlparse(base).netloc.replace("www.", "")
     if host in HOST_PLATFORMS:  # site-uri cu parser dedicat (ex: altex.ro/cauta/?q=)
         platform = HOST_PLATFORMS[host]
-    from_link = template_from_search_url(url)
-    if platform and PLATFORMS[platform].get("template") and (PLATFORMS[platform].get("json") or not from_link):
+    from_link = normalize_search_url(url) if (host_of(url) in FIXED_TEMPLATES or "{q" in url) \
+        else template_from_search_url(url)
+    if host in FIXED_TEMPLATES:
+        search_url = FIXED_TEMPLATES[host]
+    elif platform and PLATFORMS[platform].get("template") and (PLATFORMS[platform].get("json") or not from_link):
         search_url = PLATFORMS[platform]["template"].replace("{base}", base)
     elif from_link:
         search_url = from_link

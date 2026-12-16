@@ -122,8 +122,8 @@ section{display:none}section.on{display:block}
     <div class="form">
       <div class="field"><label>Nume</label><input type="text" id="mName" placeholder="Magazinul meu"></div>
       <div class="field"><label>Platformă</label><select id="mPlat"></select></div>
-      <div class="field full"><label>Adresa de căutare</label><input type="text" id="mUrl" placeholder="https://www.magazin.ro/cauta?q={q+}">
-        <div class="help">{q} = termenul codat cu %20 · {q+} = termenul codat cu +</div></div>
+      <div class="field full"><label>Adresa de căutare</label><input type="text" id="mUrl" placeholder="https://altex.ro/cauta/?q=SAMSUNG">
+        <div class="help">Lipește linkul unei căutări făcute pe site (ex: https://altex.ro/cauta/?q=SAMSUNG) — cuvântul căutat e înlocuit automat. Nu scrie acolade.</div></div>
       <div class="field"><label>Culoare</label><input type="text" id="mColor" value="#607D8B"></div>
       <div class="field row"><span><b>Comparator de prețuri</b><div class="help">ex: ShopMania, compari.ro</div></span><label class="sw"><input type="checkbox" id="mComp"><span></span></label></div>
     </div>
@@ -251,7 +251,7 @@ function editStore(s){
   $('mBody').innerHTML=`<h2>Editează ${esc(s.name)}</h2><div class="form">
     <div class="field"><label>Nume</label><input type="text" id="eName" value="${esc(s.name)}"></div>
     <div class="field"><label>Platformă</label><select id="ePlat">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
-    <div class="field full"><label>Adresa de căutare</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">{q} = termen cu %20 · {q+} = termen cu +</div></div>
+    <div class="field full"><label>Adresa de căutare</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">Poți lipi direct un link de căutare (ex: https://altex.ro/cauta/?q=SAMSUNG). {q+} = locul cuvântului căutat.</div></div>
     <div class="field"><label>Culoare</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
     <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
     <div class="field full"><label>Note</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>

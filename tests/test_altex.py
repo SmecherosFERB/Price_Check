@@ -59,3 +59,34 @@ def test_old_altex_url_is_migrated(monkeypatch, tmp_path):
     db.seed_stores(BUILTIN_STORES)
     row = db.store("altex")
     assert row["search_url"] == "https://altex.ro/cauta/?q={q+}" and row["platform"] == "altex"
+
+
+def test_altex_url_always_q_param():
+    import detect
+    from stores import build_url
+    for bad in ("https://altex.ro/cauta/?{q}=", "https://altex.ro/cauta/?samsung=", "https://altex.ro/cauta/?SAMSUNG",
+                "https://altex.ro/cauta/?q=", "https://altex.ro/cauta/?q=SAMSUNG", "altex.ro",
+                "https://www.altex.ro/cauta/?{q}="):
+        assert detect.normalize_search_url(bad) == "https://altex.ro/cauta/?q={q+}"
+        assert build_url(bad, "SAMSUNG") == "https://altex.ro/cauta/?q=SAMSUNG"
+    assert build_url("https://altex.ro/cauta/?{q}=", "samsung galaxy s24") == \
+        "https://altex.ro/cauta/?q=samsung+galaxy+s24"
+
+
+def test_placeholder_as_key_and_example_links_are_repaired():
+    import detect
+    assert detect.normalize_search_url("https://shop.ro/cauta/?{q}=") == "https://shop.ro/cauta/?q={q+}"
+    assert detect.normalize_search_url("https://shop.ro/search?q=") == "https://shop.ro/search?q={q+}"
+    assert detect.normalize_search_url("https://shop.ro/search?q=SAMSUNG") == "https://shop.ro/search?q={q+}"
+    assert detect.normalize_search_url("https://shop.ro/search?q={q}") == "https://shop.ro/search?q={q}"
+
+
+def test_seed_repairs_wrong_altex_row(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import db
+    from stores import BUILTIN_STORES, FIXED_TEMPLATES
+    db.seed_stores(BUILTIN_STORES, FIXED_TEMPLATES)
+    db.x("UPDATE stores SET search_url=?, platform='generic' WHERE id='altex'", ("https://altex.ro/cauta/?{q}=",))
+    db.seed_stores(BUILTIN_STORES, FIXED_TEMPLATES)
+    row = db.store("altex")
+    assert row["search_url"] == "https://altex.ro/cauta/?q={q+}" and row["platform"] == "altex"

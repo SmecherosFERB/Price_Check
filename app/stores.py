@@ -632,7 +632,17 @@ BUILTIN_STORES = [
 ]
 
 
+# Site-uri la care adresa de cautare e fixa, orice ar fi salvat in baza (ex: altex.ro/cauta/?q=SAMSUNG).
+FIXED_TEMPLATES = {"altex.ro": "https://altex.ro/cauta/?q={q+}"}
+
+
+def host_of(url: str) -> str:
+    host = urlparse(url if "://" in url else "https://" + url).netloc.lower()
+    return host[4:] if host.startswith("www.") else host
+
+
 def build_url(template: str, q: str) -> str:
+    template = FIXED_TEMPLATES.get(host_of(template), template)
     return template.replace("{q+}", quote_plus(q)).replace("{q}", quote(q))
 
 

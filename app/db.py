@@ -6,6 +6,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from urllib.parse import urlparse
 
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else os.path.join(os.path.dirname(__file__), "data"))
 DB_PATH = os.path.join(DATA_DIR, "pretradar.db")
@@ -181,9 +182,20 @@ OUTDATED_URLS = {
 }
 
 
-def seed_stores(builtin: list[dict]):
-    """Adauga magazinele incorporate care lipsesc (nu le suprascrie pe cele editate de admin)."""
+def seed_stores(builtin: list[dict], fixed: dict | None = None):
+    """Adauga magazinele incorporate care lipsesc (nu le suprascrie pe cele editate de admin).
+    Site-urile din `fixed` (host -> adresa) primesc mereu adresa corecta, chiar daca a fost salvata gresit."""
     by_id = {s["id"]: s for s in builtin}
+    for r in q("SELECT id, search_url, homepage FROM stores"):
+        for url in (r["search_url"], r["homepage"]):
+            host = urlparse(url if url and "://" in url else "https://" + (url or "")).netloc.lower()
+            host = host[4:] if host.startswith("www.") else host
+            if fixed and host in fixed:
+                if r["search_url"] != fixed[host]:
+                    plat = next((b["platform"] for b in builtin if b["search_url"] == fixed[host]), None)
+                    x("UPDATE stores SET search_url=?, platform=COALESCE(?, platform), cooldown_until=0, "
+                      "fail_streak=0 WHERE id=?", (fixed[host], plat, r["id"]))
+                break
     for sid, old_urls in OUTDATED_URLS.items():
         new = by_id.get(sid)
         row = q("SELECT search_url FROM stores WHERE id=?", (sid,))
