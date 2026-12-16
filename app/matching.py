@@ -39,7 +39,7 @@ CATEGORY_WORDS = {"casti", "telefon", "mobil", "smartphone", "tableta", "laptop"
                   "procesor", "sursa", "unitate", "telefoane", "mobile", "tws", "inteligent", "smart"}
 
 
-_INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|inchi\b|inci\b|toli\b|in\b)", re.I)
+_INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|inchi\b|inci\b|toli\b)", re.I)
 _SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", re.I)
 
 

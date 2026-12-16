@@ -111,3 +111,9 @@ def test_playstation_aliases_and_games():
     assert reject_reason("Consola Sony PlayStation 5 Pro", "ps5", False) == "alt model"
     assert reject_reason("Joc EA FC 25 PS5", "ps5", False) == "accesoriu"
     assert reject_reason("Joc EA FC 25 PS5", "joc fc 25 ps5", False) is None
+
+
+def test_n_in_1_is_not_a_screen_size():
+    from matching import norm
+    assert norm("Hub USB-C 7 in 1") == "hub usb c 7 in 1"
+    assert norm('TV 55" LG') == "tv 55inch lg"
