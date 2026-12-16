@@ -54,6 +54,17 @@ async def lifespan(_app):
 app.router.lifespan_context = lifespan
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith("/api/admin") or request.url.path == "/admin":
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -> dict:
     """Cauta intr-un magazin; daca textul complet nu da nimic, reincearca o data cu varianta scurta."""
     res = await fetcher.fetch(s, q, settings, use_cache=use_cache)
@@ -132,10 +143,24 @@ async def watch_loop():
         await asyncio.sleep(300)
 
 
-def require_admin(cred: HTTPBasicCredentials = Depends(security)):
+_failed_logins: dict[str, list[float]] = {}
+LOGIN_MAX_FAILS, LOGIN_WINDOW = 10, 600
+
+
+def require_admin(request: Request, cred: HTTPBasicCredentials = Depends(security)):
+    ip = request.client.host if request.client else "?"
+    now = time.time()
+    fails = [t for t in _failed_logins.get(ip, []) if now - t < LOGIN_WINDOW]
+    if len(fails) >= LOGIN_MAX_FAILS:
+        wait = int(LOGIN_WINDOW - (now - fails[0])) // 60 + 1
+        raise HTTPException(429, f"Prea multe parole greșite. Încearcă din nou peste {wait} min.")
     if not db.check_admin_password(cred.password):
+        fails.append(now)
+        _failed_logins[ip] = fails
+        fetcher.log_event({"name": "Admin"}, "warn", f"parolă greșită de la {ip} ({len(fails)}/{LOGIN_MAX_FAILS})")
         time.sleep(0.5)
         raise HTTPException(401, "Parolă greșită", headers={"WWW-Authenticate": 'Basic realm="PretRadar admin"'})
+    _failed_logins.pop(ip, None)
     return True
 
 

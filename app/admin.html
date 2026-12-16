@@ -184,7 +184,7 @@ async function loadOverview(){
     ['Căutări total',d.stats.searches],['Prețuri salvate',d.stats.prices],['Nume pentru autocompletare',d.stats.names],['Baza de date',d.stats.db_size_kb+' KB']]
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
   $('popular').innerHTML=d.popular.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}×</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
-  $('events').innerHTML=d.events.map(e=>`<li><span><span class="tag ${e.kind==='pause'?'warn':'bad'}">${e.kind==='pause'?'pauză':'eroare'}</span> <b>${esc(e.store)}</b> <span class="mut">${esc(e.text)}</span></span><span class="mut">${ago(e.ts)}</span></li>`).join('')||'<li class="mut">Nicio problemă.</li>';
+  $('events').innerHTML=d.events.map(e=>`<li><span><span class="tag ${e.kind==='pause'?'warn':'bad'}">${({pause:'pauză',warn:'securitate'})[e.kind]||'eroare'}</span> <b>${esc(e.store)}</b> <span class="mut">${esc(e.text)}</span></span><span class="mut">${ago(e.ts)}</span></li>`).join('')||'<li class="mut">Nicio problemă.</li>';
   $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} oferte · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
 }
 
