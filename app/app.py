@@ -166,7 +166,7 @@ def require_admin(request: Request, cred: HTTPBasicCredentials = Depends(securit
 
 # ---------- cautarea ----------
 
-def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: dict) -> dict:
+def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: dict, final: bool = True) -> dict:
     """Din rezultatele brute ale magazinelor -> oferte filtrate, sortate, fara duplicate."""
     extra_acc = word_set(settings["extra_accessory_words"])
     blocked = word_set(settings["blocked_words"])
@@ -231,8 +231,10 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                     "median": statistics.median(prices) if prices else None, "offers": len(capped),
                     "stores_with_offers": len({o["store_id"] for o in capped})},
         "hidden": {"counts": counts, "items": hidden[:200]},
-        "did_you_mean": did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300)) if not capped else [],
-        "broader": (relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None)) if not capped else None,
+        "did_you_mean": did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300))
+        if final and not capped else [],
+        "broader": (relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None))
+        if final and not capped else None,
         "_all_titles": all_titles,
     }
 
@@ -312,8 +314,9 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     queue: asyncio.Queue = asyncio.Queue()
 
     async def on_update(results, remaining):
-        data = aggregate(q, results, opts, settings, names)
+        data = aggregate(q, results, opts, settings, names, final=False)
         data.pop("_all_titles", None)
+        data["hidden"]["items"] = []  # lista completa vine la final; aici doar numerele
         await queue.put({"type": "partial", "remaining": remaining, "total_stores": len(chosen), **data})
 
     async def producer():
