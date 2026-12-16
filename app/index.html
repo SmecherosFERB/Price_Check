@@ -101,6 +101,9 @@ button,input,select{font:inherit;color:inherit}
 .toolbar{display:flex;gap:6px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}
 .toolbar input{height:var(--h);padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;width:92px;outline:none;font-size:12.5px}
 .toolbar input:focus{border-color:var(--acc);background:var(--panel)}
+.toolbar input.bad{border-color:var(--bad);background:var(--bad-bg)}
+.toolbar .rerr{font-size:12px;color:var(--bad)}
+#pmin,#pmax{font-variant-numeric:tabular-nums}
 .toolbar input.f{width:170px}
 .toolbar .cnt{color:var(--mut);font-size:12.5px;margin-right:auto}
 .list{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -365,6 +368,21 @@ function sorted(list){
 }
 const pl=(n,one,many)=>n===1?`1 ${one}`:`${n} ${many}`;
 const disc=o=>o.old_price&&o.old_price>o.price?(1-o.price/o.old_price)*100:0;
+// Pret min / max: doar cifre (lipesti "2.500 lei" -> 2500), fara zerouri in fata, maxim 7 cifre.
+const MAX_PRICE_DIGITS=7;
+function cleanPrice(raw,pos,pasted){
+  if(pasted)raw=raw.replace(/[.,]\d{1,2}\s*(lei|ron)?\s*$/i,'');  // lipit "1.999,99 lei" -> 1999
+  const before=raw.slice(0,pos).replace(/\D/g,'').length;
+  let digits=raw.replace(/\D/g,'');
+  const zeros=digits.length-digits.replace(/^0+/,'').length;
+  digits=digits.replace(/^0+/,'').slice(0,MAX_PRICE_DIGITS);
+  return {v:digits,pos:Math.max(0,Math.min(digits.length,before-zeros))};
+}
+function priceRange(){
+  const min=state.pmin?+state.pmin:0, max=state.pmax?+state.pmax:0;
+  if(min&&max&&min>max)return {min:0,max:0,bad:true};  // interval imposibil: nu filtram, aratam de ce
+  return {min,max,bad:false};
+}
 function render(){
   const d=state.data; if(!d)return;
   const s=d.summary;
@@ -383,14 +401,16 @@ function render(){
     (badS.length?`<span class="pill err more" id="moreErr">${badS.length} indisponibile</span><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(pill).join('')}</div>`:'')+'</div>';
   if(d.corrected_from)h+=`<div class="dym">Am căutat „<b>${esc(d.query)}</b>” (ai scris „${esc(d.corrected_from)}”). <a data-exact="${esc(d.corrected_from)}">Caută exact „${esc(d.corrected_from)}”</a></div>`;
   if((d.did_you_mean?.length||d.broader)&&d.type==='final')h+=`<div class="dym">Nu am găsit exact „${esc(d.query)}”.${d.did_you_mean?.length?` Poate te referi la:<br>${d.did_you_mean.map(x=>`<a data-q="${esc(x)}">${esc(x)}</a>`).join('')}`:''}${d.broader?`<br><span style="color:var(--mut)">sau</span> <a data-q="${esc(d.broader)}">Caută mai larg: ${esc(d.broader)}</a>`:''}</div>`;
+  const range=priceRange();
   const hasSh=d.offers.some(o=>o.sh), kind=hasSh?(state.kind||'all'):'all';
   let list=d.offers.filter(o=>(kind==='all'||(kind==='sh')===!!o.sh)&&(!state.filter||o.title.toLowerCase().includes(state.filter.toLowerCase())||o.store.toLowerCase().includes(state.filter.toLowerCase()))
-    &&(!state.pmin||o.price>=+state.pmin)&&(!state.pmax||o.price<=+state.pmax));
+    &&(!range.min||o.price>=range.min)&&(!range.max||o.price<=range.max));
   list=sorted(list);
   const watched=WATCHES.find(w=>w.q.toLowerCase()===d.query.toLowerCase());
   h+=`<div class="toolbar"><span class="cnt">${pl(list.length,'ofertă afișată','oferte afișate')}${d.total>d.offers.length?` (din ${d.total})`:''}</span>
     <input class="f" id="flt" placeholder="Filtrează în rezultate…" value="${esc(state.filter)}">
-    <input id="pmin" type="number" placeholder="Preț min" value="${esc(state.pmin)}"><input id="pmax" type="number" placeholder="Preț max" value="${esc(state.pmax)}">
+    <input id="pmin" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="Preț min" title="Doar cifre, în lei (ex: 2000)" class="${range.bad?'bad':''}" value="${esc(state.pmin)}"><input id="pmax" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="Preț max" title="Doar cifre, în lei (ex: 3500)" class="${range.bad?'bad':''}" value="${esc(state.pmax)}">
+    ${range.bad?'<span class="rerr">Minimul e mai mare decât maximul</span>':''}
     ${hasSh?`<label class="chip">Arată <select id="kindSel"><option value="all">tot</option><option value="shop">magazine</option><option value="sh">second hand</option></select></label>`:''}
     <label class="chip">Sortează <select id="sort">
       <option value="price">preț crescător</option><option value="price_desc">preț descrescător</option><option value="relevance">potrivire</option>
@@ -434,8 +454,13 @@ function render(){
   $('sort').value=state.sort;
   if($('kindSel')){$('kindSel').value=kind;$('kindSel').onchange=e=>{state.kind=e.target.value;render()}}
   $('sort').onchange=e=>{state.sort=e.target.value;LS.set('sort',state.sort);render()};
-  const keep=(id,key)=>{const el=$(id);el.oninput=()=>{state[key]=el.value;const pos=el.selectionStart;render();const n=$(id);n.focus();try{n.setSelectionRange(pos,pos)}catch{}}};
-  keep('flt','filter');keep('pmin','pmin');keep('pmax','pmax');
+  // la fiecare tasta lista se redeseneaza: pastram focusul si pozitia cursorului
+  const keep=(id,key,clean)=>{const el=$(id);el.oninput=e=>{
+    let pos=el.selectionStart??el.value.length, v=el.value;
+    if(clean){const c=clean(v,pos,e.inputType==='insertFromPaste');v=c.v;pos=c.pos}
+    state[key]=v; render(); const n=$(id); n.focus(); try{n.setSelectionRange(pos,pos)}catch{}}};
+  keep('flt','filter');keep('pmin','pmin',cleanPrice);keep('pmax','pmax',cleanPrice);
+  ['pmin','pmax'].forEach(id=>$(id).onkeydown=e=>{if(e.key==='Escape'&&$(id).value){state[id]='';render();$(id).focus()}});
   $('watchBtn')?.addEventListener('click',()=>askWatch(d.query,watched));
   $('csvBtn')?.addEventListener('click',()=>{
     const rows=[['Magazin','Produs','Pret (lei)','Pret vechi','Stoc','Vanzator','Link'],...list.map(o=>[o.store,o.title,o.price,o.old_price??'',o.stock??'',o.seller??'',o.url])];
