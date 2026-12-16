@@ -57,7 +57,7 @@ app.router.lifespan_context = lifespan
 async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -> dict:
     """Cauta intr-un magazin; daca textul complet nu da nimic, reincearca o data cu varianta scurta."""
     res = await fetcher.fetch(s, q, settings, use_cache=use_cache)
-    short = relaxed_query(q)
+    short = relaxed_query(q) if settings.get("relaxed_retry", True) else None
     if short and not res.get("items") and not res.get("error") and res.get("source") in ("live", "cache"):
         again = await fetcher.fetch(s, short, settings, use_cache=use_cache)
         if again.get("items"):

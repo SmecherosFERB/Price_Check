@@ -336,7 +336,7 @@ function render(){
   const hc=d.hidden?.counts||{}, hn=Object.values(hc).reduce((a,b)=>a+b,0);
   if(hn&&d.type==='final'){
     h+=`<details class="hidden"><summary>${hn} rezultate ascunse — ${Object.entries(hc).map(([k,v])=>`${v} ${esc(k)}`).join(', ')}</summary>`+
-      d.hidden.items.map(x=>`<div class="r"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} lei</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(lipsește „${esc(x.missing)}”)</span>`:''}</span></div>`).join('')+'</details>';
+      d.hidden.items.map(x=>`<div class="r"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} lei</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(${esc(x.missing)})</span>`:''}</span></div>`).join('')+'</details>';
   }
   $('out').innerHTML=h;
   $('sort').value=state.sort;

@@ -42,6 +42,9 @@ def norm(text: str) -> str:
     text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
     text = re.sub(r"(?<=[a-z0-9])\+", " plus", text)  # "S24+" -> "s24 plus", "Pro+" -> "pro plus"
     text = re.sub(r"(?<=\d)(pro|max|plus|ultra|lite|mini)\b", r" \1", text)  # "5pro" -> "5 pro"
+    # generatii: "(2nd generation)", "gen 2", "generatia a 2-a", "2. gen" -> "2"
+    text = re.sub(r"\(?\b(\d{1,2})\s*(?:st|nd|rd|th|\.)?\s*gen(?:eration|eratie|eratia)?\b\)?", r" \1 ", text)
+    text = re.sub(r"\(?\bgen(?:eration|eratia|eratie)?\s*(?:a\s+)?(\d{1,2})(?:\s*-?\s*a)?\b\)?", r" \1 ", text)
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
 
@@ -219,12 +222,28 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
 
 
 def missing_group(title: str, query: str) -> str | None:
-    """Prima parte din cautare care lipseste din titlu (ex. "128gb"), pentru explicatii."""
+    """Explica de ce titlul e alt model: ce lipseste ("lipsește „128gb”") sau ce varianta e."""
     words = norm(title).split()
     qwords = set(norm(query).split())
     for group in query_groups(query):
         if not group_in_title(words, group, qwords):
-            return " ".join(group)
+            variant = _variant_after(words, "".join(group))
+            g = " ".join(group)
+            return f"e „{g} {variant}”, nu „{g}”" if variant else f"lipsește „{g}”"
+    return None
+
+
+def _variant_after(words: list[str], target: str) -> str | None:
+    """Daca titlul contine grupul urmat de o varianta ("iphone 15 pro"), intoarce varianta."""
+    for i in range(len(words)):
+        acc = ""
+        for j in range(i, len(words)):
+            acc += words[j]
+            if acc == target:
+                nxt = words[j + 1] if j + 1 < len(words) else None
+                return nxt if nxt and is_variant_word(nxt) else None
+            if not target.startswith(acc):
+                break
     return None
 
 

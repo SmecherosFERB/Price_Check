@@ -29,6 +29,7 @@ DEFAULT_SETTINGS = {
     "extra_accessory_words": "",    # cuvinte in plus, separate prin virgula
     "blocked_words": "",            # titlurile care contin aceste cuvinte nu apar niciodata
     "suggest_from_web": True,       # autocompletare si din ShopMania
+    "relaxed_retry": True,          # reincearca un magazin fara culoare/capacitate daca nu gaseste nimic
     "api_rate_per_minute": 30,
     "watch_interval_hours": 6.0,    # la cate ore reverificam produsele urmarite (0 = oprit)
     "notify_url": "",               # ntfy.sh/<topic>, webhook Discord sau orice URL care primeste POST

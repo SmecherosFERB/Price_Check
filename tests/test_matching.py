@@ -57,3 +57,19 @@ def test_relaxed_query_drops_colour_and_capacity():
     assert relaxed_query("iphone 16 pro 256 alb") == "iphone 16 pro"
     assert relaxed_query("oppo enco buds 5 pro") is None
     assert relaxed_query("negru 256gb") is None
+
+
+def test_missing_group_explains_variant_and_missing_part():
+    from matching import missing_group
+    assert missing_group("iPhone 15 Pro 512GB", "iphone 15") == "e „iphone 15 pro”, nu „iphone 15”"
+    assert missing_group("iPhone 15 256GB Negru", "iphone 15 128gb") == "lipsește „128gb”"
+    assert missing_group("iPhone 15 128GB Negru", "iphone 15 128gb") is None
+
+
+def test_generation_phrases_match_plain_number():
+    from matching import reject_reason
+    for title in ["Apple AirPods Pro (2nd generation) USB-C", "Apple AirPods Pro Gen 2",
+                  "Casti AirPods Pro generatia a 2-a", "Casti Apple AirPods Pro 2"]:
+        assert reject_reason(title, "airpods pro 2", False) is None, title
+    assert reject_reason("Apple AirPods Pro 3", "airpods pro 2", False) == "alt model"
+    assert reject_reason("Apple iPad 10th gen 64GB", "ipad 10", False) is None
