@@ -95,6 +95,7 @@ section{display:none}section.on{display:block}
     <div class="card"><h2>Cele mai căutate</h2><ul class="list" id="popular"></ul></div>
     <div class="card"><h2>Căutări recente</h2><ul class="list" id="recent"></ul></div>
   </div>
+  <div class="card"><h2>Căutări fără rezultate <span class="mut">(ultimele 30 de zile — poate lipsește un magazin sau numele e scris altfel)</span></h2><ul class="list" id="zero"></ul></div>
   <div class="card"><h2>Jurnal magazine <span class="mut">(blocări, pauze, erori — de la ultima pornire)</span></h2><ul class="list" id="events"></ul></div>
 </section>
 
@@ -186,6 +187,7 @@ async function loadOverview(){
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
   $('popular').innerHTML=d.popular.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}×</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
   $('events').innerHTML=d.events.map(e=>`<li><span><span class="tag ${e.kind==='pause'?'warn':'bad'}">${({pause:'pauză',warn:'securitate'})[e.kind]||'eroare'}</span> <b>${esc(e.store)}</b> <span class="mut">${esc(e.text)}</span></span><span class="mut">${ago(e.ts)}</span></li>`).join('')||'<li class="mut">Nicio problemă.</li>';
+  $('zero').innerHTML=(d.zero||[]).map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}× · ultima ${ago(p.last)}</span></li>`).join('')||'<li class="mut">Toate căutările au găsit oferte. 👍</li>';
   $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} oferte · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
 }
 

@@ -241,6 +241,14 @@ def popular_searches(limit: int = 20) -> list[dict]:
         "GROUP BY qn ORDER BY n DESC, last DESC LIMIT ?", (limit,))]
 
 
+def zero_result_searches(limit: int = 15, days: int = 30) -> list[dict]:
+    """Cautari care nu au gasit nicio oferta (si nici mai tarziu): unde lipsesc magazine sau modele."""
+    return [dict(r) for r in q(
+        "SELECT MAX(q) AS q, COUNT(*) AS n, MAX(ts) AS last FROM searches WHERE ts>? "
+        "GROUP BY qn HAVING MAX(results)=0 ORDER BY n DESC, last DESC LIMIT ?",
+        (time.time() - days * 86400, limit))]
+
+
 def recent_searches(limit: int = 30) -> list[dict]:
     return [dict(r) for r in q("SELECT q, ts, results FROM searches ORDER BY ts DESC LIMIT ?", (limit,))]
 

@@ -28,3 +28,13 @@ def test_compose_example_password_counts_as_default(monkeypatch, tmp_path):
     assert db.admin_password_is_default()
     monkeypatch.setenv("ADMIN_PASSWORD", "o-parola-lunga-si-buna")
     assert not db.admin_password_is_default()
+
+
+def test_zero_result_searches(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import db
+    db.log_search("model inexistent xyz", "model inexistent xyz", 0)
+    db.log_search("model inexistent xyz", "model inexistent xyz", 0)
+    db.log_search("iphone 15", "iphone 15", 4)
+    zero = [z["q"] for z in db.zero_result_searches()]
+    assert "model inexistent xyz" in zero and "iphone 15" not in zero

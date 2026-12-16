@@ -480,6 +480,7 @@ async def health():
 @app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
 async def admin_overview():
     return {"stats": db.stats(), "popular": db.popular_searches(15), "recent": db.recent_searches(20),
+            "zero": db.zero_result_searches(15),
             "default_password": db.admin_password_is_default(), "events": list(fetcher.EVENTS)[:60]}
 
 
