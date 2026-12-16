@@ -119,8 +119,10 @@ async def refresh_watch(w: dict, settings: dict):
     price, target = best["price"], w.get("target")
     hit_now = target and price <= target and not (old is not None and old <= target)
     drop = old and price < old and (old - price) / old * 100 >= float(settings["notify_drop_percent"])
-    if hit_now or drop:
-        why = f"a ajuns la ținta de {target:.2f} lei" if hit_now else f"a scăzut de la {old:.2f} lei"
+    back = bool(w.get("last_run")) and not w.get("offers")  # la verificarea trecuta nu era nicaieri in stoc
+    if hit_now or drop or back:
+        why = (f"a ajuns la ținta de {target:.2f} lei" if hit_now else
+               f"a scăzut de la {old:.2f} lei" if drop else "e din nou disponibil")
         await notify(settings, f"PretRadar: {w['q']}",
                      f"{w['q']}: {price:.2f} lei la {best['store']} ({why}).", best["url"])
 

@@ -57,3 +57,27 @@ def test_discord_format():
     setup(100)
     ok = asyncio.run(appmod.notify({"notify_url": "https://discord.com/api/webhooks/1/abc"}, "T", "mesaj", "https://x"))
     assert ok and json.loads(sent[-1].content)["content"].startswith("**T**")
+
+
+def test_back_in_stock_notification():
+    sent.clear()
+    db.x("DELETE FROM stores")
+    db.x("INSERT INTO stores(id,name,search_url,platform,color,enabled) VALUES('t','Test','https://t.test/s.json?q={q}','shopify','#000',1)")
+    db.save_settings({"notify_url": "https://ntfy.sh/pretradar-test", "per_host_interval": 0})
+    wid = db.add_watch("canon eos r50", {}, None)
+
+    def refresh(products):
+        def handler(req):
+            if req.method == "POST":
+                sent.append(req)
+                return httpx.Response(200)
+            return httpx.Response(200, text=json.dumps({"resources": {"results": {"products": products}}}))
+        fetcher._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        fetcher.clear_cache()
+        w = next(x for x in db.watches() if x["id"] == wid)
+        asyncio.run(appmod.refresh_watch(w, db.settings()))
+
+    refresh([])                                    # nu e nicaieri
+    assert not sent
+    refresh([{"title": "Canon EOS R50 Body", "price": "3000.00", "url": "/products/r50", "available": True}])
+    assert len(sent) == 1 and "disponibil" in sent[0].content.decode()

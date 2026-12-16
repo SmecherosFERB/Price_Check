@@ -25,6 +25,8 @@ Pentru actualizare: în Dockge, **Update** pe stack.
 - **⚠ VERIFICĂ** pe prețurile suspect de mici față de restul ofertelor.
 - **Limită per magazin**, fără duplicate; lista cu tot ce s-a ascuns și de ce.
 - **Autocompletare** din produsele văzute, căutările populare și ShopMania; „Poate te referi la…” când nu există modelul.
+- **Produse urmărite (☆):** verificare automată la câteva ore și notificare pe telefon (ntfy) sau Discord când prețul
+  atinge ținta, scade cu cel puțin X% sau produsul e din nou disponibil. URL-ul de notificare se pune în Admin → Setări.
 - **Istoric de preț** pe 30 de zile pentru fiecare ofertă, cu insigne „minim 30 zile” și „↓ X%” față de maximul lunii.
 
 ## Admin
