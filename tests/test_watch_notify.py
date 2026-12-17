@@ -1,4 +1,4 @@
-"""Produse urmarite: notificare la tinta atinsa / scadere de pret, ntfy si Discord."""
+"""Watched products: notification on target reached / price drop, ntfy and Discord."""
 import asyncio
 import json
 import os
@@ -40,13 +40,13 @@ def test_target_hit_and_drop_notifications():
         w = next(x for x in db.watches() if x["id"] == wid)
         asyncio.run(appmod.refresh_watch(w, db.settings()))
 
-    refresh(3000)                      # prima verificare, peste tinta: fara notificare
+    refresh(3000)                      # first check, above the target: no notification
     assert not sent
-    refresh(2990)                      # scadere mica (<5%): fara notificare
+    refresh(2990)                      # small drop (<5%): no notification
     assert not sent
-    refresh(2850)                      # sub tinta: notificare ntfy
+    refresh(2850)                      # below the target: ntfy notification
     assert len(sent) == 1 and b"2850.00" in sent[0].content and sent[0].headers["Click"]
-    refresh(2840)                      # deja sub tinta, scadere mica: fara notificare noua
+    refresh(2840)                      # already below the target, small drop: no new notification
     assert len(sent) == 1
     w = next(x for x in db.watches() if x["id"] == wid)
     assert w["best"] == 2840 and w["lowest"] == 2840 and len(w["points"]) == 4
@@ -77,7 +77,7 @@ def test_back_in_stock_notification():
         w = next(x for x in db.watches() if x["id"] == wid)
         asyncio.run(appmod.refresh_watch(w, db.settings()))
 
-    refresh([])                                    # nu e nicaieri
+    refresh([])                                    # it is nowhere
     assert not sent
     refresh([{"title": "Canon EOS R50 Body", "price": "3000.00", "url": "/products/r50", "available": True}])
-    assert len(sent) == 1 and "disponibil" in sent[0].content.decode()
+    assert len(sent) == 1 and "available again" in sent[0].content.decode()

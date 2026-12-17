@@ -19,12 +19,12 @@ def test_right_model_kept(title):
 
 
 @pytest.mark.parametrize("title", [
-    "OPPO Enco Buds 3 Pro, Bluetooth 5.4, ANC",      # "5" din Bluetooth 5.4
-    "Casti OPPO Enco Buds2 Pro, 5 ore autonomie",    # "5" din 5 ore
+    "OPPO Enco Buds 3 Pro, Bluetooth 5.4, ANC",      # the "5" of Bluetooth 5.4
+    "Casti OPPO Enco Buds2 Pro, 5 ore autonomie",    # the "5" of "5 ore" (5 hours)
     "OPPO Enco Buds 2 Pro, Negru",
-    "OPPO Enco Buds 5, Negru",                       # lipseste Pro
-    "Husa pentru OPPO Enco Buds 5 Pro",              # accesoriu
-    "OPPO Enco Buds 5 Pro+",                         # Pro+ e alt model
+    "OPPO Enco Buds 5, Negru",                       # missing Pro
+    "Husa pentru OPPO Enco Buds 5 Pro",              # accessory
+    "OPPO Enco Buds 5 Pro+",                         # Pro+ is another model
 ])
 def test_other_models_dropped(title):
     assert not matches(title, Q, False)
@@ -61,8 +61,8 @@ def test_relaxed_query_drops_colour_and_capacity():
 
 def test_missing_group_explains_variant_and_missing_part():
     from matching import missing_group
-    assert missing_group("iPhone 15 Pro 512GB", "iphone 15") == "e „iphone 15 pro”, nu „iphone 15”"
-    assert missing_group("iPhone 15 256GB Negru", "iphone 15 128gb") == "lipsește „128gb”"
+    assert missing_group("iPhone 15 Pro 512GB", "iphone 15") == 'is "iphone 15 pro", not "iphone 15"'
+    assert missing_group("iPhone 15 256GB Negru", "iphone 15 128gb") == 'missing "128gb"'
     assert missing_group("iPhone 15 128GB Negru", "iphone 15 128gb") is None
 
 
@@ -71,16 +71,16 @@ def test_generation_phrases_match_plain_number():
     for title in ["Apple AirPods Pro (2nd generation) USB-C", "Apple AirPods Pro Gen 2",
                   "Casti AirPods Pro generatia a 2-a", "Casti Apple AirPods Pro 2"]:
         assert reject_reason(title, "airpods pro 2", False) is None, title
-    assert reject_reason("Apple AirPods Pro 3", "airpods pro 2", False) == "alt model"
+    assert reject_reason("Apple AirPods Pro 3", "airpods pro 2", False) == "other model"
     assert reject_reason("Apple iPad 10th gen 64GB", "ipad 10", False) is None
 
 
 def test_screen_sizes_and_slash_capacity():
     from matching import reject_reason, relaxed_query
     assert reject_reason('Televizor LG 55" OLED', "lg 55 inch", False) is None
-    assert reject_reason('Televizor LG 65" OLED', "lg 55 inch", False) == "alt model"
+    assert reject_reason('Televizor LG 65" OLED', "lg 55 inch", False) == "other model"
     assert reject_reason("Televizor LED Samsung, 139 cm, 4K", "tv samsung 55 inch", False) is None
-    assert reject_reason('Laptop ASUS 14" i5', "laptop asus 15.6 inch", False) == "alt model"
+    assert reject_reason('Laptop ASUS 14" i5', "laptop asus 15.6 inch", False) == "other model"
     assert reject_reason('Laptop ASUS 15.6" i5', "laptop asus 15.6 inch", False) is None
     assert reject_reason("Xiaomi Redmi Note 13 8/256GB", "redmi note 13 8gb 256gb", False) is None
     assert reject_reason("Televizor Samsung 55 inch", "samsung 55", False) is None
@@ -108,8 +108,8 @@ def test_playstation_aliases_and_games():
     from matching import reject_reason
     assert reject_reason("Consola Sony PlayStation 5 Slim Digital", "ps5", False) is None
     assert reject_reason("Consola Sony PS5 Slim", "playstation 5", False) is None
-    assert reject_reason("Consola Sony PlayStation 5 Pro", "ps5", False) == "alt model"
-    assert reject_reason("Joc EA FC 25 PS5", "ps5", False) == "accesoriu"
+    assert reject_reason("Consola Sony PlayStation 5 Pro", "ps5", False) == "other model"
+    assert reject_reason("Joc EA FC 25 PS5", "ps5", False) == "accessory"
     assert reject_reason("Joc EA FC 25 PS5", "joc fc 25 ps5", False) is None
 
 
@@ -125,23 +125,23 @@ def test_typo_correction():
     assert correct_query("samsng galaxi s24", vocab) == "samsung galaxy s24"
     assert correct_query("oppo enko buds 5 pro", vocab) == "oppo enco buds 5 pro"
     assert correct_query("redmi nota 13", vocab) == "redmi note 13"
-    assert correct_query("canon eos r50", vocab) == "canon eos r50"      # nimic de corectat
-    assert correct_query("husa iphone 15", vocab) == "husa iphone 15"    # cuvinte necunoscute fara vecin apropiat raman
+    assert correct_query("canon eos r50", vocab) == "canon eos r50"      # nothing to correct
+    assert correct_query("husa iphone 15", vocab) == "husa iphone 15"    # unknown words with no close neighbour stay
 
 
 def test_brand_may_be_missing_from_title():
     from matching import reject_reason
     assert reject_reason("iPhone 16 128GB Negru", "apple iphone 16", False) is None
     assert reject_reason("Galaxy S24 128GB", "samsung galaxy s24", False) is None
-    assert reject_reason("Xiaomi Galaxy S24 clone", "samsung galaxy s24", False) == "alt model"
-    assert reject_reason("iPhone 15 128GB", "apple iphone 16", False) == "alt model"
+    assert reject_reason("Xiaomi Galaxy S24 clone", "samsung galaxy s24", False) == "other model"
+    assert reject_reason("iPhone 15 128GB", "apple iphone 16", False) == "other model"
 
 
 def test_category_words_are_optional_with_a_model():
     from matching import fallback_queries, reject_reason
     assert reject_reason("Samsung Galaxy S24 256GB", "telefon samsung galaxy s24", False) is None
     assert reject_reason("Sony WH-1000XM5 negru", "casti sony wh-1000xm5", False) is None
-    assert reject_reason("Samsung Galaxy S24", "casti samsung", False) == "alt model"   # fara model: ramane strict
+    assert reject_reason("Samsung Galaxy S24", "casti samsung", False) == "other model"   # no model: stays strict
     assert fallback_queries("telefon samsung galaxy s24") == ["samsung galaxy s24", "galaxy s24"]
     assert fallback_queries("casti sony wh-1000xm5") == ["sony wh-1000xm5", "wh-1000xm5"]
 

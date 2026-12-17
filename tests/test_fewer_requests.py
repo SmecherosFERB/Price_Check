@@ -1,4 +1,4 @@
-"""Mai putine cereri catre magazine (limita pe ora, cache pentru cautari populare, 304) si rezerva ShopMania."""
+"""Fewer requests to the stores (hourly limit, cache for popular searches, 304) and the ShopMania fallback."""
 import asyncio
 import os
 import sys
@@ -45,8 +45,8 @@ def test_hourly_limit_stops_asking_the_store():
     for q in ("canon a", "canon b"):
         assert asyncio.run(fetcher.fetch(s, q, st))["source"] == "live"
     third = asyncio.run(fetcher.fetch(s, "canon c", st))
-    assert len(calls) == 2 and "pe oră" in third["error"] and third["source"] == "skipped"
-    assert db.store("hourly")["fail_streak"] == 0  # limita noastra nu e o eroare a magazinului
+    assert len(calls) == 2 and "hourly limit" in third["error"] and third["source"] == "skipped"
+    assert db.store("hourly")["fail_streak"] == 0  # our own limit is not a store error
 
 
 def test_not_modified_reuses_results_without_download():
@@ -73,7 +73,7 @@ def test_popular_searches_stay_longer_in_cache():
     st = settings(cache_ttl=0, popular_cache_ttl=3600)
     asyncio.run(fetcher.fetch(s, "canon r50", st))
     assert asyncio.run(fetcher.fetch(s, "canon r50", st))["source"] == "cache" and len(calls) == 1
-    asyncio.run(fetcher.fetch(s, "canon r6", st))  # cautare rara: cache-ul normal (0) => cerere noua
+    asyncio.run(fetcher.fetch(s, "canon r6", st))  # rare search: normal cache (0) => new request
     asyncio.run(fetcher.fetch(s, "canon r6", st))
     assert len(calls) == 3
 
@@ -103,29 +103,29 @@ def test_blocked_store_gets_prices_from_shopmania(monkeypatch):
               {"id": "shopmania", "name": "ShopMania", "color": "#f40", "homepage": "https://www.shopmania.ro",
                "search_url": "https://www.shopmania.ro/shopping?q={q+}", "platform": "shopmania", "comparator": 1}]
     results = {
-        "emag": {"items": [], "error": "blocat anti-bot (403)", "source": "live"},
-        "flanco": {"items": [], "error": "în pauză până la 18:00", "source": "skipped"},
+        "emag": {"items": [], "error": "blocked by anti-bot (403)", "source": "live"},
+        "flanco": {"items": [], "error": "paused until 18:00", "source": "skipped"},
         "shopmania": {"items": [
             {"title": "Canon EOS R50 Body", "price": 3100, "url": "https://www.shopmania.ro/aparate/p-1",
-             "price_from": True, "seller": "7 pe ShopMania"},
+             "price_from": True, "seller": "7 offers on ShopMania"},
             {"title": "Canon EOS R50 Kit", "price": 3500, "url": "https://www.shopmania.ro/aparate/p-2",
              "price_from": False, "seller": "Flanco"},
             {"title": "Husa Canon EOS R50", "price": 50, "url": "https://www.shopmania.ro/huse/p-3",
-             "price_from": True, "seller": "3 pe ShopMania"}], "error": None, "source": "live"}}
+             "price_from": True, "seller": "3 offers on ShopMania"}], "error": None, "source": "live"}}
     opened = []
 
     async def fake_page(url, settings, parser, timeout=None):
         opened.append(url)
-        return [{"store": "eMAG.ro", "title": "Canon EOS R50 Body", "price": 3199.0, "stock": "în stoc"},
-                {"store": "altex.ro", "title": "Canon EOS R50 Body", "price": 3150.0, "stock": "în stoc"}]
+        return [{"store": "eMAG.ro", "title": "Canon EOS R50 Body", "price": 3199.0, "stock": "in stock"},
+                {"store": "altex.ro", "title": "Canon EOS R50 Body", "price": 3150.0, "stock": "in stock"}]
     monkeypatch.setattr(appmod.fetcher, "fetch_page", fake_page)
     asyncio.run(appmod.comparator_fallback(q, results, stores, db.settings(), __import__("time").time() + 10))
-    assert opened == ["https://www.shopmania.ro/aparate/p-1"]  # husa nu e deschisa
+    assert opened == ["https://www.shopmania.ro/aparate/p-1"]  # the case is not opened
     emag = results["emag"]
     assert emag["source"] == "comparator" and emag["items"][0]["price"] == 3199.0
     assert emag["items"][0]["via"] == "ShopMania" and emag["items"][0]["store_id"] == "emag"
-    assert results["flanco"]["items"][0]["price"] == 3500  # oferta unui singur magazin, fara pagina in plus
-    assert "altex" not in results  # Altex nu era blocat: nu adaugam nimic
+    assert results["flanco"]["items"][0]["price"] == 3500  # a single-store offer, no extra page
+    assert "altex" not in results  # Altex was not blocked: we add nothing
 
 
 def test_fallback_can_be_turned_off(monkeypatch):

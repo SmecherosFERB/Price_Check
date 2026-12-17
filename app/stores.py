@@ -1,11 +1,12 @@
-"""Magazinele: adresa de cautare si cum citim rezultatele din fiecare.
+"""The stores: the search address and how to read the results of each one.
 
-verified=True  -> parserul a fost scris si testat pe pagini reale ale magazinului.
-verified=False -> scris dupa structura cunoscuta a site-ului; daca magazinul o schimba,
-                  intra automat parserul generic (cauta singur cardurile de produs).
+verified=True  -> the parser was written and tested on real pages of the store.
+verified=False -> written from the known structure of the site; if the store changes it,
+                  the generic parser takes over automatically (it finds the product cards by itself).
 """
 import json
 import re
+import unicodedata
 from urllib.parse import quote, quote_plus, urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -34,7 +35,7 @@ def _text(el) -> str | None:
     return el.get_text(" ", strip=True) if el is not None else None
 
 
-# ---------- parser generic (JSON-LD + recunoasterea cardurilor de produs) ----------
+# ---------- generic parser (JSON-LD + product-card recognition) ----------
 
 _CURRENCY_NODE = re.compile(r"\b(lei|ron)\b", re.I)
 _OLD_CLASS = re.compile(r"(^|[-_])(old|rrp|pvp|initial|before|vechi|was|crossed|strike|strikethrough|recomandat|"
@@ -47,12 +48,12 @@ _NOT_A_PRICE = re.compile(r"reducere|economis|discount|salvez|rat[ae]\b|/\s*luna
 
 
 def _price_element(node, stop=None):
-    """Urca de la textul "lei"/"RON" pana la elementul care tine un singur pret intreg."""
+    """Climb from the "lei"/"RON" text up to the element that holds a single whole price."""
     el = node.parent
     while el.parent is not None and el.parent is not stop:
         txt = el.parent.get_text(" ", strip=True)
         if len(txt) > 40 or len(_CURRENCY_NODE.findall(txt)) > 1 or el.parent.find("a", href=True):
-            break  # pretul nu contine linkul produsului: ne oprim inainte de card
+            break  # the price does not contain the product link: stop before the card
         el = el.parent
     return el
 
@@ -80,7 +81,7 @@ def _from_jsonld(s: BeautifulSoup, base: str) -> list[dict]:
                     img = img.get("url")
                 out.append({"title": node["name"], "price": parse_price(price),
                             "url": urljoin(base, node.get("url") or offers.get("url") or ""),
-                            "image": img, "stock": "Stoc epuizat" if "OutOfStock" in avail else None})
+                            "image": img, "stock": "Out of stock" if "OutOfStock" in avail else None})
             for key in ("@graph", "itemListElement", "item", "mainEntity"):
                 if key in node:
                     walk(node[key])
@@ -112,14 +113,14 @@ def parse_generic(html: str, base: str) -> list[dict]:
     for tag in s(["script", "style", "header", "footer", "nav"]):
         tag.decompose()
 
-    # 1. elementele de pret: urcam de la textul "lei"/"RON" pana la elementul care tine tot pretul
+    # 1. the price elements: climb from the "lei"/"RON" text up to the element that holds the whole price
     price_els = []
     for node in s.find_all(string=_CURRENCY_NODE):
         el = _price_element(node)
         if re.search(r"\d", el.get_text()) and el not in price_els:
             price_els.append(el)
 
-    # 2. cardul = primul stramos cu un link de produs; il largim cat timp nu prinde alte produse
+    # 2. the card = the first ancestor with a product link; widen it as long as it does not catch other products
     cards = []
     for pe in price_els:
         card = pe.parent
@@ -141,7 +142,7 @@ def parse_generic(html: str, base: str) -> list[dict]:
         if card not in cards:
             cards.append(card)
 
-    # 3. pastram tipul de card cel mai des intalnit (lista de produse), nu bannerele
+    # 3. keep the most common card type (the product list), not the banners
     sig = lambda c: (c.name, tuple(sorted(c.get("class") or [])))  # noqa: E731
     counts: dict = {}
     for c in cards:
@@ -186,7 +187,7 @@ def parse_generic(html: str, base: str) -> list[dict]:
     return out
 
 
-# ---------- parsere dedicate ----------
+# ---------- dedicated parsers ----------
 
 def parse_emag(html: str, base: str):
     s = _soup(html)
@@ -245,15 +246,16 @@ def parse_shopmania(html: str, base: str):
         if merchant is not None:
             seller = merchant.get("title") or _text(merchant)
         else:
-            seller = f"{offers} pe ShopMania" if offers else None
+            offers = re.sub(r"\bofert[aă]\b", "offer", re.sub(r"\boferte\b", "offers", offers or ""))
+            seller = f"{offers} on ShopMania" if offers else None
         out.append({"title": title, "price": price, "url": url, "image": _img(img, base),
                     "stock": shipping.split("|")[0].strip() if shipping else None, "seller": seller,
-                    "price_from": merchant is None})  # "de la X" = cel mai mic pret din mai multe magazine
+                    "price_from": merchant is None})  # "from X" = the lowest price among several stores
     return out
 
 
 def parse_shopmania_offers(html: str, base: str) -> list[dict]:
-    """Ofertele individuale de pe o pagina de produs ShopMania (magazin, pret, livrare, stoc)."""
+    """The individual offers on a ShopMania product page (store, price, shipping, stock)."""
     s = _soup(html)
     out, seen = [], set()
     for r in s.select("div.offer-row"):
@@ -263,7 +265,7 @@ def parse_shopmania_offers(html: str, base: str) -> list[dict]:
             continue
         key = (r.select_one(".offer-site-img").get("alt") if r.select_one(".offer-site-img") else "",
                name.get_text(" ", strip=True), price)
-        if key in seen:  # aceeasi oferta apare si in lista de variante a magazinului
+        if key in seen:  # the same offer also appears in the store's variants list
             continue
         seen.add(key)
         logo = r.select_one(".offer-site-img")
@@ -301,7 +303,7 @@ def parse_itgalaxy(html: str, base: str):
 
 
 def parse_merchantpro(html: str, base: str):
-    """Magazine pe platforma MerchantPro (ex: Techstar)."""
+    """Stores on the MerchantPro platform (e.g. Techstar)."""
     s = _soup(html)
     out = []
     for c in s.select("div.product.product--grid, div.product.product--list"):
@@ -318,7 +320,7 @@ def parse_merchantpro(html: str, base: str):
 
 
 def parse_magento(html: str, base: str):
-    """Magazine pe Magento 2 (ex: Flanco, iStyle)."""
+    """Stores on Magento 2 (e.g. Flanco, iStyle)."""
     s = _soup(html)
     cards = s.select("li.product-item") or s.select("div.product-item-info")
     out = []
@@ -370,7 +372,7 @@ def parse_evomag(html: str, base: str):
 
 
 def parse_vtex(body: str, base: str):
-    """Magazine pe VTEX (ex: F64) - API public de catalog in JSON."""
+    """Stores on VTEX (e.g. F64) - public catalog API in JSON."""
     out = []
     for p in json.loads(body):
         items = p.get("items") or []
@@ -383,13 +385,13 @@ def parse_vtex(body: str, base: str):
         out.append({"title": p.get("productName"), "url": p.get("link"), "price": parse_price(price),
                     "old_price": parse_price(lst) if lst and price and lst > price else None,
                     "image": (it.get("images") or [{}])[0].get("imageUrl"),
-                    "stock": "In stoc" if offer.get("AvailableQuantity") else "Stoc epuizat",
+                    "stock": "In stock" if offer.get("AvailableQuantity") else "Out of stock",
                     "condition": "second-hand" if re.search(r"consignatie|\(SH\)", cats, re.I) else None})
     return out
 
 
 def parse_shopify(body: str, base: str):
-    """Magazine pe Shopify (ex: PhotoSetup) - cautarea predictiva in JSON."""
+    """Stores on Shopify (e.g. PhotoSetup) - predictive search in JSON."""
     out = []
     for p in json.loads(body).get("resources", {}).get("results", {}).get("products", []):
         price = parse_price(p.get("price"))
@@ -397,19 +399,19 @@ def parse_shopify(body: str, base: str):
         out.append({"title": p.get("title"), "url": urljoin(base, (p.get("url") or "").split("?")[0]),
                     "price": price, "old_price": old if old and price and old > price else None,
                     "image": p.get("image") or (p.get("featured_image") or {}).get("url"),
-                    "stock": "In stoc" if p.get("available") else "Stoc epuizat"})
+                    "stock": "In stock" if p.get("available") else "Out of stock"})
     return out
 
 
 def _num(v):
-    """Pret din numar, text sau obiect ({"value": 1299.99} / {"amount": ...})."""
+    """Price from a number, text or object ({"value": 1299.99} / {"amount": ...})."""
     if isinstance(v, dict):
         v = v.get("value") or v.get("amount") or v.get("final") or v.get("current")
     return parse_price(v) if v not in (None, "", 0, "0") else None
 
 
 def parse_fenrir(body: str, base: str):
-    """Altex si Media Galaxy folosesc acelasi API de catalog (fenrir.<site>)."""
+    """Altex and Media Galaxy use the same catalog API (fenrir.<site>)."""
     d = json.loads(body)
     prods = d.get("products") or (d.get("data") or {}).get("products") or d.get("items") or []
     return _fenrir_items(prods, base)
@@ -434,7 +436,7 @@ def _fenrir_items(prods, base: str) -> list[dict]:
         st = x.get("stock_status")
         if st is None and "in_stock" in x:
             st = x["in_stock"]
-        stock = None if st is None else ("In stoc" if st in (1, True, "in_stock", "1") else "Stoc epuizat")
+        stock = None if st is None else ("In stock" if st in (1, True, "in_stock", "1") else "Out of stock")
         if not price or not (x.get("name") or x.get("title")):
             continue
         out.append({"title": x.get("name") or x.get("title"), "url": urljoin(f"https://{site}/", url or ""),
@@ -467,7 +469,7 @@ def _walk_products(node, found: list, depth: int = 0):
 
 
 def _json_blobs(html: str):
-    """JSON-urile dintr-o pagina Next.js: __NEXT_DATA__, application/json si fragmentele self.__next_f."""
+    """The JSON blobs in a Next.js page: __NEXT_DATA__, application/json and the self.__next_f fragments."""
     for m in re.finditer(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', html, re.S):
         try:
             yield json.loads(m.group(1))
@@ -494,7 +496,7 @@ def _json_blobs(html: str):
 
 
 def parse_altex(html: str, base: str) -> list[dict]:
-    """Pagina de cautare altex.ro/cauta/?q= (Next.js): produsele din datele paginii, altfel din HTML."""
+    """The altex.ro/cauta/?q= search page (Next.js): products from the page data, otherwise from the HTML."""
     if html.lstrip().startswith("{"):
         return parse_fenrir(html, base)
     found: list = []
@@ -509,7 +511,7 @@ def parse_altex(html: str, base: str) -> list[dict]:
 
 
 def parse_woocommerce(body: str, base: str):
-    """Magazine WordPress + WooCommerce - Store API public (JSON)."""
+    """WordPress + WooCommerce stores - public Store API (JSON)."""
     out = []
     data = json.loads(body)
     for p in data if isinstance(data, list) else []:
@@ -525,7 +527,7 @@ def parse_woocommerce(body: str, base: str):
                     "old_price": old if old and price and old > price else None,
                     "image": imgs[0].get("thumbnail") or imgs[0].get("src") if imgs else None,
                     "stock": None if p.get("is_in_stock") is None else
-                    ("In stoc" if p.get("is_in_stock") else "Stoc epuizat")})
+                    ("In stock" if p.get("is_in_stock") else "Out of stock")})
     return out
 
 
@@ -565,13 +567,26 @@ def parse_opencart(html: str, base: str):
     return out
 
 
-# ---------- second hand (anunturi) ----------
+# ---------- second hand (classified ads) ----------
 
-EUR_RON = 5.0  # curs aproximativ, doar pentru anunturile cu pret in euro
+EUR_RON = 5.0  # approximate rate, only for ads priced in euro
+
+
+# Condition labels seen on Romanian ad sites -> English (anything else is shown as written)
+_STATES = {"nou": "New", "nou cu eticheta": "New with tags", "nou fara eticheta": "New without tags",
+           "stare foarte buna": "Very good", "foarte buna": "Very good", "stare buna": "Good", "buna": "Good",
+           "satisfacatoare": "Fair", "utilizat": "Used", "folosit": "Used", "second hand": "Used"}
+
+
+def _state_en(state):
+    if not state:
+        return state
+    key = "".join(c for c in unicodedata.normalize("NFKD", str(state).lower()) if not unicodedata.combining(c)).strip()
+    return _STATES.get(key, state)
 
 
 def _sh_item(title, url, price, currency="RON", image=None, location=None, condition=None, old=None):
-    """Anunt second hand in formatul comun; pretul in euro e convertit aproximativ in lei."""
+    """A second-hand ad in the common format; a price in euro is converted approximately to RON."""
     price, old = _num(price), _num(old)
     if not title or not url or not price:
         return None
@@ -581,11 +596,11 @@ def _sh_item(title, url, price, currency="RON", image=None, location=None, condi
         price, old = round(price * EUR_RON, 2), (round(old * EUR_RON, 2) if old else None)
     return {"title": " ".join(str(title).split()), "url": url, "price": price,
             "old_price": old if old and old > price else None, "image": image, "stock": None,
-            "condition": "second-hand", "sh_state": condition, "location": location, "orig_price": note}
+            "condition": "second-hand", "sh_state": _state_en(condition), "location": location, "orig_price": note}
 
 
 def parse_olx(html: str, base: str) -> list[dict]:
-    """olx.ro/oferte/q-.../ : anunturile sunt in window.__PRERENDERED_STATE__ (JSON intr-un sir)."""
+    """olx.ro/oferte/q-.../ : the ads are in window.__PRERENDERED_STATE__ (JSON inside a string)."""
     m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*("(?:[^"\\]|\\.)*")', html)
     if not m:
         return []
@@ -603,7 +618,7 @@ def parse_olx(html: str, base: str) -> list[dict]:
         item = _sh_item(a.get("title"), a.get("url"), reg.get("value"), reg.get("currencyCode"),
                         photos[0].replace(";s=754x1000", ";s=300x300") if photos else None,
                         (a.get("location") or {}).get("cityName"),
-                        {"used": "Utilizat", "new": "Nou"}.get(state_param, state_param))
+                        _state_en({"used": "Used", "new": "New"}.get(state_param, state_param)))
         if item:
             out.append(item)
     return out
@@ -632,7 +647,7 @@ def parse_publi24(html: str, base: str) -> list[dict]:
 
 
 def parse_lajumate(html: str, base: str) -> list[dict]:
-    """lajumate.ro: anunturile sunt in __NEXT_DATA__ (props.pageProps.adsServer)."""
+    """lajumate.ro: the ads are in __NEXT_DATA__ (props.pageProps.adsServer)."""
     m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
     if not m:
         return []
@@ -654,7 +669,7 @@ def parse_lajumate(html: str, base: str) -> list[dict]:
 
 
 def parse_vinted(html: str, base: str) -> list[dict]:
-    """vinted.ro/catalog?search_text= : cardurile au data-testid="product-item-id-<id>"."""
+    """vinted.ro/catalog?search_text= : the cards have data-testid="product-item-id-<id>"."""
     s = BeautifulSoup(html, "lxml")
     out = []
     for card in s.select('[data-testid^="product-item-id-"]'):
@@ -681,7 +696,7 @@ def parse_vinted(html: str, base: str) -> list[dict]:
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
-# platforma -> (parser, raspuns JSON?, sablon de adresa de cautare pornind de la adresa magazinului)
+# platform -> (parser, JSON response?, search-address template built from the store address)
 PLATFORMS: dict[str, dict] = {
     "emag": {"parse": parse_emag, "label": "eMAG"},
     "cel": {"parse": parse_cel, "label": "CEL.ro"},
@@ -690,7 +705,7 @@ PLATFORMS: dict[str, dict] = {
     "pcgarage": {"parse": parse_pcgarage, "label": "PC Garage"},
     "evomag": {"parse": parse_evomag, "label": "evoMAG"},
     "fenrir": {"parse": parse_fenrir, "json": True, "label": "Altex / Media Galaxy (API)"},
-    "altex": {"parse": parse_altex, "label": "Altex (pagina de căutare)"},
+    "altex": {"parse": parse_altex, "label": "Altex (search page)"},
     "magento": {"parse": parse_magento, "label": "Magento 2", "template": "{base}/catalogsearch/result/?q={q+}"},
     "shopify": {"parse": parse_shopify, "json": True, "label": "Shopify",
                 "template": "{base}/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10"},
@@ -703,11 +718,11 @@ PLATFORMS: dict[str, dict] = {
     "opencart": {"parse": parse_opencart, "label": "OpenCart",
                  "template": "{base}/index.php?route=product/search&search={q+}"},
     "merchantpro": {"parse": parse_merchantpro, "label": "MerchantPro", "template": "{base}/catalog?q={q+}"},
-    "olx": {"parse": parse_olx, "label": "OLX (anunțuri)"},
-    "publi24": {"parse": parse_publi24, "label": "Publi24 (anunțuri)"},
-    "lajumate": {"parse": parse_lajumate, "label": "Lajumate (anunțuri)"},
+    "olx": {"parse": parse_olx, "label": "OLX (classified ads)"},
+    "publi24": {"parse": parse_publi24, "label": "Publi24 (classified ads)"},
+    "lajumate": {"parse": parse_lajumate, "label": "Lajumate (classified ads)"},
     "vinted": {"parse": parse_vinted, "label": "Vinted"},
-    "generic": {"parse": parse_generic, "label": "Generic (recunoastere automata)"},
+    "generic": {"parse": parse_generic, "label": "Generic (automatic detection)"},
 }
 
 BUILTIN_STORES = [
@@ -746,7 +761,7 @@ BUILTIN_STORES = [
     {"id": "shopmania", "name": "ShopMania", "platform": "shopmania", "color": "#F4511E", "verified": True,
      "comparator": True, "search_url": "https://www.shopmania.ro/shopping?q={q+}",
      "homepage": "https://www.shopmania.ro"},
-    # second hand: se cauta in ele doar cand e pornit butonul "Second hand"
+    # second hand: searched only when the "Second hand" switch is on
     {"id": "olx", "name": "OLX", "platform": "olx", "color": "#002F34", "kind": "sh", "verified": True,
      "search_url": "https://www.olx.ro/oferte/q-{q-}/", "homepage": "https://www.olx.ro"},
     {"id": "publi24", "name": "Publi24", "platform": "publi24", "color": "#E2001A", "kind": "sh", "verified": True,
@@ -760,7 +775,7 @@ BUILTIN_STORES = [
 ]
 
 
-# Site-uri la care adresa de cautare e fixa, orice ar fi salvat in baza (ex: altex.ro/cauta/?q=SAMSUNG).
+# Sites whose search address is fixed, whatever was saved in the database (e.g. altex.ro/cauta/?q=SAMSUNG).
 FIXED_TEMPLATES = {"altex.ro": "https://altex.ro/cauta/?q={q+}"}
 
 
@@ -780,7 +795,7 @@ def is_json(platform: str) -> bool:
 
 
 def parse_store(platform: str, body: str, url: str) -> list[dict]:
-    """Parserul platformei, iar daca nu gaseste nimic intr-o pagina HTML, parserul generic."""
+    """The platform parser, and if it finds nothing in an HTML page, the generic parser."""
     cfg = PLATFORMS.get(platform) or PLATFORMS["generic"]
     items = cfg["parse"](body, url)
     if not items and not cfg.get("json") and cfg["parse"] is not parse_generic:

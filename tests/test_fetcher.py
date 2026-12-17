@@ -1,4 +1,4 @@
-"""Protectiile la cereri: pauza la blocare, Retry-After, cache, rezultate vechi, o singura cerere comuna."""
+"""Request protections: pause on block, Retry-After, cache, stale results, one shared request."""
 import asyncio
 import os
 import sys
@@ -53,14 +53,14 @@ def test_block_puts_store_on_pause_with_retry_after_and_uses_stale():
     with_transport(lambda req: httpx.Response(state["code"], text=SHOPIFY_OK if state["code"] == 200 else "no",
                                               headers={"Retry-After": "600"}))
     s = make_store("blockshop")
-    run(fetcher.fetch(s, "canon", settings()))                       # rezultate bune in cache
+    run(fetcher.fetch(s, "canon", settings()))                       # good results in the cache
     state["code"] = 429
-    res = run(fetcher.fetch(s, "canon", settings(cache_ttl=0)))      # magazinul ne limiteaza
+    res = run(fetcher.fetch(s, "canon", settings(cache_ttl=0)))      # the store limits us
     assert res["source"] == "stale" and res["items"] and "429" in res["error"]
     paused = db.store("blockshop")
-    assert paused["cooldown_until"] > __import__("time").time() + 500  # a respectat Retry-After
+    assert paused["cooldown_until"] > __import__("time").time() + 500  # Retry-After was honoured
     again = run(fetcher.fetch(paused, "canon", settings(cache_ttl=0)))
-    assert "pauză" in again["error"]                                  # nu l-am mai intrebat
+    assert "paused" in again["error"]                                  # we did not ask it again
 
 
 def test_no_retry_on_block_but_retry_on_5xx():

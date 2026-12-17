@@ -1,4 +1,4 @@
-"""Baza de date SQLite: magazine, setari globale, istoric cautari, istoric preturi, nume de produse."""
+"""SQLite database: stores, global settings, search history, price history, product names."""
 import hashlib
 import json
 import re
@@ -13,36 +13,36 @@ DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else os.path.
 DB_PATH = os.path.join(DATA_DIR, "pretradar.db")
 
 DEFAULT_SETTINGS = {
-    "store_timeout": 12.0,          # secunde de asteptare per magazin
-    "search_deadline": 25.0,        # dupa atatea secunde cautarea se termina cu ce avem
-    "cache_ttl": 900,               # secunde cat folosim rezultatele unui magazin fara sa-l mai intrebam
-    "stale_ttl": 86400,             # cat de vechi pot fi rezultatele folosite cand magazinul nu raspunde
-    "per_host_concurrency": 2,      # cereri simultane maxime catre acelasi site
-    "per_host_interval": 0.6,       # secunde minime intre doua cereri catre acelasi site
-    "retries": 1,                   # reincercari la timeout / eroare temporara (nu la blocari)
-    "cooldown_minutes": 15,         # pauza pentru un magazin care ne blocheaza (403/429)
-    "failures_before_cooldown": 3,  # erori la rand dupa care punem magazinul pe pauza
+    "store_timeout": 12.0,          # seconds to wait per store
+    "search_deadline": 25.0,        # after this many seconds the search ends with what we have
+    "cache_ttl": 900,               # seconds we reuse a store's results without asking it again
+    "stale_ttl": 86400,             # how old the results we fall back on may be when a store does not answer
+    "per_host_concurrency": 2,      # maximum simultaneous requests to the same site
+    "per_host_interval": 0.6,       # minimum seconds between two requests to the same site
+    "retries": 1,                   # retries on timeout / temporary error (never on blocks)
+    "cooldown_minutes": 15,         # pause for a store that blocks us (403/429)
+    "failures_before_cooldown": 3,  # consecutive errors after which the store is paused
     "default_limit": 30,
     "default_per_store": 3,
-    "suspect_ratio": 0.5,           # pret sub 50% din mediana = suspect
+    "suspect_ratio": 0.5,           # price under 50% of the median = suspect
     "include_accessories": False,
     "include_refurbished": False,
     "hide_out_of_stock": False,
-    "extra_accessory_words": "",    # cuvinte in plus, separate prin virgula
-    "blocked_words": "",            # titlurile care contin aceste cuvinte nu apar niciodata
-    "suggest_from_web": True,       # autocompletare si din ShopMania
-    "autocorrect": True,            # corecteaza greselile de tastare ("samsng" -> "samsung")
-    "relaxed_retry": True,          # reincearca un magazin fara culoare/capacitate daca nu gaseste nimic
+    "extra_accessory_words": "",    # extra words, comma-separated
+    "blocked_words": "",            # titles containing these words never appear
+    "suggest_from_web": True,       # autocomplete also from ShopMania
+    "autocorrect": True,            # fix typos ("samsng" -> "samsung")
+    "relaxed_retry": True,          # retry a store without color/capacity if it finds nothing
     "api_rate_per_minute": 30,
-    "watch_interval_hours": 6.0,    # la cate ore reverificam produsele urmarite (0 = oprit)
-    "notify_url": "",               # ntfy.sh/<topic>, webhook Discord sau orice URL care primeste POST
-    "notify_drop_percent": 5.0,     # anunta si cand pretul scade cu cel putin atat (%)
-    "comparator_fallback": True,    # magazin blocat -> pretul lui de pe ShopMania (marcat "prin ShopMania")
-    "comparator_fallback_pages": 3, # cate pagini de produs ShopMania deschidem pentru asta, la o cautare
-    "popular_cache_ttl": 3600,      # cautarile facute de 3+ ori in 24h se refolosesc atatea secunde
-    "store_max_per_hour": 120,      # cereri maxime pe ora catre acelasi site (0 = fara limita)
-    "watch_hours": "",              # ore in care se reverifica produsele urmarite, ex: 1-7 (gol = oricand)
-    "keep_history_days": 180,       # cat timp pastram istoricul de preturi si cautari      # cautari pe minut de la acelasi IP (protejeaza serverul); 0 = fara limita
+    "watch_interval_hours": 6.0,    # how often watched products are re-checked, in hours (0 = off)
+    "notify_url": "",               # ntfy.sh/<topic>, Discord webhook or any URL that accepts POST
+    "notify_drop_percent": 5.0,     # also notify when the price drops by at least this much (%)
+    "comparator_fallback": True,    # blocked store -> its price from ShopMania (marked "via ShopMania")
+    "comparator_fallback_pages": 3, # how many ShopMania product pages we open for this, per search
+    "popular_cache_ttl": 3600,      # searches made 3+ times in 24h are reused for this many seconds
+    "store_max_per_hour": 120,      # maximum requests per hour to the same site (0 = no limit)
+    "watch_hours": "",              # hours when watched products are re-checked, e.g. 1-7 (empty = any time)
+    "keep_history_days": 180,       # how long we keep price and search history
 }
 
 _lock = threading.RLock()
@@ -95,11 +95,11 @@ def _migrate(c: sqlite3.Connection):
     CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
     """)
     cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
-    if "kind" not in cols:  # 'shop' = magazin, 'sh' = second hand (anunturi)
+    if "kind" not in cols:  # 'shop' = store, 'sh' = second hand (classified ads)
         c.execute("ALTER TABLE stores ADD COLUMN kind TEXT DEFAULT 'shop'")
 
 
-# ---------- setari ----------
+# ---------- settings ----------
 
 def settings() -> dict:
     out = dict(DEFAULT_SETTINGS)
@@ -112,7 +112,7 @@ def settings() -> dict:
     return out
 
 
-# limite pentru setari, ca o valoare gresita sa nu blocheze aplicatia (ex: timeout 0)
+# limits for the settings, so a wrong value cannot break the app (e.g. timeout 0)
 SETTING_LIMITS = {
     "store_timeout": (2, 60), "search_deadline": (5, 120), "cache_ttl": (0, 7 * 86400), "stale_ttl": (0, 30 * 86400),
     "per_host_concurrency": (1, 8), "per_host_interval": (0, 10), "retries": (0, 3), "cooldown_minutes": (1, 1440),
@@ -124,7 +124,7 @@ SETTING_LIMITS = {
 
 
 def parse_hours(text: str) -> tuple[int, int] | None:
-    """"1-7" -> (1, 7); "22-6" trece peste miezul noptii. None daca e scris gresit."""
+    """"1-7" -> (1, 7); "22-6" wraps around midnight. None if written wrongly."""
     m = re.fullmatch(r"\s*(\d{1,2})\s*-\s*(\d{1,2})\s*", text or "")
     if not m or int(m.group(1)) > 23 or int(m.group(2)) > 23:
         return None
@@ -132,7 +132,7 @@ def parse_hours(text: str) -> tuple[int, int] | None:
 
 
 def hour_allowed(text: str, hour: int) -> bool:
-    """True daca ora e in interval (capatul de final inclus: 1-7 = de la 1:00 pana la 7:59)."""
+    """True if the hour is in the range (end included: 1-7 = from 1:00 to 7:59)."""
     rng = parse_hours(text) if text else None
     if rng is None:
         return True
@@ -156,17 +156,17 @@ def save_settings(values: dict) -> dict:
             else:
                 v = str(v).strip()
         except (TypeError, ValueError):
-            raise ValueError(f"Valoare invalidă pentru {k}: {v!r}") from None
+            raise ValueError(f"Invalid value for {k}: {v!r}") from None
         if k in SETTING_LIMITS and not isinstance(v, bool):
             lo, hi = SETTING_LIMITS[k]
             v = type(v)(min(max(v, lo), hi))
         if k == "notify_url" and v and not v.startswith(("https://", "http://")):
-            raise ValueError("URL-ul de notificare trebuie să înceapă cu https://")
+            raise ValueError("The notification URL must start with https://")
         if k == "watch_hours" and v and parse_hours(v) is None:
-            raise ValueError("Orele trebuie scrise ca interval, ex: 1-7 sau 22-6 (ore între 0 și 23)")
+            raise ValueError("Hours must be written as a range, e.g. 1-7 or 22-6 (hours from 0 to 23)")
         cur[k] = v
         pending[k] = v
-    for k, v in pending.items():  # salvam doar daca toate valorile sunt valide
+    for k, v in pending.items():  # save only if all the values are valid
         x("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
           (k, json.dumps(v)))
     return cur
@@ -190,31 +190,31 @@ def set_admin_password(pw: str):
       "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps([salt, _hash(pw, salt)]),))
 
 
-WEAK_PASSWORDS = {"", "admin", "schimba-ma", "password", "parola", "1234", "12345", "123456", "pretradar"}
+WEAK_PASSWORDS = {"", "admin", "change-me", "schimba-ma", "password", "parola", "1234", "12345", "123456", "pretradar"}
 
 
 def admin_password_is_default() -> bool:
-    """Parola e cea implicita sau cea din exemplul de compose ("schimba-ma")."""
+    """The password is the default one or the one from the compose example ("change-me")."""
     if q("SELECT 1 FROM settings WHERE key='admin_password'"):
         return False
     return os.getenv("ADMIN_PASSWORD", "admin").strip().lower() in WEAK_PASSWORDS
 
 
-# ---------- magazine ----------
+# ---------- stores ----------
 
 STORE_FIELDS = ("name", "search_url", "platform", "color", "enabled", "verified", "comparator", "homepage", "notes",
                 "kind")
 
 
-# adrese vechi ale magazinelor incorporate, inlocuite automat la pornire (doar daca adminul nu le-a schimbat)
+# old addresses of the built-in stores, replaced automatically at startup (only if the admin did not change them)
 OUTDATED_URLS = {
     "altex": {"https://fenrir.altex.ro/v2/catalog/search/{q}?size=48"},
 }
 
 
 def seed_stores(builtin: list[dict], fixed: dict | None = None):
-    """Adauga magazinele incorporate care lipsesc (nu le suprascrie pe cele editate de admin).
-    Site-urile din `fixed` (host -> adresa) primesc mereu adresa corecta, chiar daca a fost salvata gresit."""
+    """Add the built-in stores that are missing (never overwrites the ones edited by the admin).
+    Sites in `fixed` (host -> address) always get the correct address, even if a wrong one was saved."""
     by_id = {s["id"]: s for s in builtin}
     for r in q("SELECT id, search_url, homepage FROM stores"):
         for url in (r["search_url"], r["homepage"]):
@@ -254,7 +254,7 @@ def store(store_id: str) -> dict | None:
 
 
 def add_store(data: dict) -> dict:
-    base = "".join(ch if ch.isalnum() else "-" for ch in data["name"].lower()).strip("-") or "magazin"
+    base = "".join(ch if ch.isalnum() else "-" for ch in data["name"].lower()).strip("-") or "store"
     sid, n = base, 2
     while store(sid):
         sid, n = f"{base}-{n}", n + 1
@@ -306,7 +306,7 @@ def reset_store(store_id: str):
     x("UPDATE stores SET cooldown_until=0, fail_streak=0, last_error=NULL WHERE id=?", (store_id,))
 
 
-# ---------- istoric ----------
+# ---------- history ----------
 
 def log_search(qtext: str, qn: str, results: int):
     x("INSERT INTO searches(q, qn, ts, results) VALUES(?,?,?,?)", (qtext, qn, time.time(), results))
@@ -323,7 +323,7 @@ def popular_searches(limit: int = 20) -> list[dict]:
 
 
 def zero_result_searches(limit: int = 15, days: int = 30) -> list[dict]:
-    """Cautari care nu au gasit nicio oferta (si nici mai tarziu): unde lipsesc magazine sau modele."""
+    """Searches that never found an offer (not even later): where stores or models are missing."""
     return [dict(r) for r in q(
         "SELECT MAX(q) AS q, COUNT(*) AS n, MAX(ts) AS last FROM searches WHERE ts>? "
         "GROUP BY qn HAVING MAX(results)=0 ORDER BY n DESC, last DESC LIMIT ?",
@@ -380,7 +380,7 @@ _vocab_cache: tuple[float, dict[str, int]] = (0.0, {})
 
 
 def vocabulary(max_age: float = 600) -> dict[str, int]:
-    """Cuvintele din numele de produse vazute (pentru corectarea greselilor de tastare)."""
+    """The words from the product names seen so far (used to correct typos)."""
     global _vocab_cache
     if time.time() - _vocab_cache[0] < max_age:
         return _vocab_cache[1]
@@ -401,7 +401,7 @@ def names_like(words: list[str], limit: int = 400) -> list[str]:
                                  (*[f"%{w}%" for w in words], limit))]
 
 
-# ---------- produse urmarite ----------
+# ---------- watched products ----------
 
 def watches() -> list[dict]:
     out = []

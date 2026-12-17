@@ -1,4 +1,4 @@
-"""Second hand: cititoarele pentru anunturi, alegerea site-urilor si filtrele."""
+"""Second hand: the ad readers, the site selection and the filters."""
 import json
 import sys
 from pathlib import Path
@@ -20,8 +20,8 @@ OLX_STATE = {"listing": {"listing": {"ads": [
 def test_olx_reads_prerendered_state_and_converts_eur():
     html = "<script>window.__PRERENDERED_STATE__= " + json.dumps(json.dumps(OLX_STATE)) + ";</script>"
     items = parse_store("olx", html, "https://www.olx.ro/oferte/q-iphone-13/")
-    assert [i["price"] for i in items] == [1500, 1500]  # 300 EUR ~ 1500 lei; anuntul fara pret e sarit
-    assert items[0]["location"] == "Cluj" and items[0]["sh_state"] == "Utilizat"
+    assert [i["price"] for i in items] == [1500, 1500]  # 300 EUR ~ 1500 RON; the ad without a price is skipped
+    assert items[0]["location"] == "Cluj" and items[0]["sh_state"] == "Used"
     assert items[0]["condition"] == "second-hand" and items[1]["orig_price"] == "300 EUR"
 
 
@@ -55,7 +55,7 @@ def test_vinted_cards_use_total_price():
       <span data-testid="total-combined-price">768,34 RON</span></div>"""
     [it] = parse_store("vinted", html, "https://www.vinted.ro/catalog?search_text=iphone")
     assert it["title"] == "iPhone 13 128GB" and it["price"] == 768.34
-    assert it["url"] == "https://www.vinted.ro/items/11-iphone-13" and it["sh_state"] == "Foarte bună"
+    assert it["url"] == "https://www.vinted.ro/items/11-iphone-13" and it["sh_state"] == "Very good"
 
 
 def test_olx_url_uses_dashes():
@@ -96,4 +96,4 @@ def test_aggregate_keeps_sh_offers_and_drops_wanted_and_broken_ads():
     by_url = {o["url"]: o for o in data["offers"]}
     assert by_url["https://olx/1"]["sh"] and not by_url["https://olx/1"]["suspect"]
     counts = data["hidden"]["counts"]
-    assert counts["anunț de cumpărare"] == 1 and counts["defect / pentru piese"] == 1
+    assert counts["wanted-to-buy ad"] == 1 and counts["broken / for parts"] == 1

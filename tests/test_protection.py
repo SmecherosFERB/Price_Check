@@ -25,7 +25,7 @@ def test_normal_pages_are_not_flagged():
 
 
 def test_error_text_names_the_protection():
-    assert fetcher.explain(403, prot="Cloudflare") == "blocat anti-bot (403, Cloudflare)"
-    assert fetcher.explain(403) == "blocat anti-bot (403)"
+    assert fetcher.explain(403, prot="Cloudflare") == "blocked by anti-bot (403, Cloudflare)"
+    assert fetcher.explain(403) == "blocked by anti-bot (403)"
     assert "DataDome" in fetcher.diagnose(403, "captcha-delivery.com", {})
     assert "Cloudflare" in fetcher.diagnose(403, "", {"cf-ray": "1"})

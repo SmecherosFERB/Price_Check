@@ -29,7 +29,7 @@ def test_fetch_store_no_retry_on_error(monkeypatch, tmp_path):
 
     async def fake_fetch(store, q, settings, use_cache=True):
         calls.append(q)
-        return {"items": [], "error": "blocat anti-bot (403)", "seconds": 0.1, "source": "live"}
+        return {"items": [], "error": "blocked by anti-bot (403)", "seconds": 0.1, "source": "live"}
 
     monkeypatch.setattr(appmod.fetcher, "fetch", fake_fetch)
     asyncio.run(appmod.fetch_store({"id": "x"}, "samsung galaxy s24 256gb negru", {}))

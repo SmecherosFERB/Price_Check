@@ -15,10 +15,10 @@ def test_aggregate_caps_dedupes_and_prefers_credible_prices(monkeypatch, tmp_pat
     import db
     settings = db.settings()
     results = {
-        "a": {"items": [_item("Canon EOS R50 Body Black", 300, "a", 1),  # suspect: mult sub mediana
+        "a": {"items": [_item("Canon EOS R50 Body Black", 300, "a", 1),  # suspect: far below the median
                         _item("Canon EOS R50 Body", 3000, "a", 2),
                         _item("Canon EOS R50 Kit 18-45", 3400, "a", 3),
-                        _item("Canon EOS R50 Body", 3000, "a", 2),       # acelasi link: duplicat
+                        _item("Canon EOS R50 Body", 3000, "a", 2),       # same link: duplicate
                         _item("Cage pentru Canon EOS R50", 150, "a", 4),
                         _item("Canon EOS R50 V Body", 3600, "a", 5)]},
         "b": {"items": [_item("Canon EOS R50 Body", 2950, "b", 1)]},
@@ -26,9 +26,9 @@ def test_aggregate_caps_dedupes_and_prefers_credible_prices(monkeypatch, tmp_pat
     opts = {"limit": 30, "per_store": 2, "accessories": False, "refurb": False, "in_stock": False}
     d = appmod.aggregate("canon eos r50", results, opts, settings, {"a": "A", "b": "B"})
     shown = [(o["store_id"], o["price"]) for o in d["offers"]]
-    assert shown == [("b", 2950), ("a", 3000), ("a", 3400)]        # suspectul nu ia un loc
+    assert shown == [("b", 2950), ("a", 3000), ("a", 3400)]        # the suspect does not take a slot
     reasons = {h["reason"] for h in d["hidden"]["items"]}
-    assert {"duplicat", "accesoriu", "alt model", "peste limita per magazin"} <= reasons
+    assert {"duplicate", "accessory", "other model", "over per-store limit"} <= reasons
     assert d["best_url"] == "https://b.ro/p1"
     assert not d["did_you_mean"] and d["broader"] is None
 
@@ -54,4 +54,4 @@ def test_same_offer_in_other_colours_is_merged(monkeypatch, tmp_path):
     d = appmod.aggregate("iphone 16", {"a": {"items": items}}, opts, db.settings(), {"a": "A"})
     assert len(d["offers"]) == 1 and d["offers"][0]["colors"] == 3
     d = appmod.aggregate("iphone 16 roz", {"a": {"items": items}}, opts, db.settings(), {"a": "A"})
-    assert [o["title"] for o in d["offers"]] == ["iPhone 16 128GB Roz"]   # culoarea cautata ramane exacta
+    assert [o["title"] for o in d["offers"]] == ["iPhone 16 128GB Roz"]   # the searched color stays exact

@@ -25,9 +25,9 @@ def test_price_with_decimals_in_sup():
 
 
 @pytest.mark.parametrize("title,query", [
-    ("Canon EOS R50 V Camera vlogging", "canon eos r50"),       # V = alt model
-    ("Sony A7 III body", "sony a7"),                            # III = alt model
-    ("Placa video MSI GeForce RTX 4060 Ti 8GB", "rtx 4060"),    # Ti = alt model
+    ("Canon EOS R50 V Camera vlogging", "canon eos r50"),       # V = other model
+    ("Sony A7 III body", "sony a7"),                            # III = other model
+    ("Placa video MSI GeForce RTX 4060 Ti 8GB", "rtx 4060"),    # Ti = other model
     ("Samsung Galaxy S24+ 256GB", "samsung galaxy s24"),        # + = Plus
 ])
 def test_variants_are_other_models(title, query):
@@ -66,7 +66,7 @@ def test_refurbished_and_stock():
 
 
 def test_blocked_words():
-    assert reject_reason("iPhone 15 128GB Grade B", "iphone 15", False, blocked=word_set("grade b, renew")) == "cuvânt blocat"
+    assert reject_reason("iPhone 15 128GB Grade B", "iphone 15", False, blocked=word_set("grade b, renew")) == "blocked word"
     assert reject_reason("iPhone 15 128GB", "iphone 15", False, blocked=word_set("grade b")) is None
 
 
@@ -88,7 +88,7 @@ def test_clean_query():
 def test_colors_ro_en_and_bare_capacity():
     assert matches("Apple iPhone 16 128GB Black", "iphone 16 negru", False)
     assert not matches("Apple iPhone 16 128GB White", "iphone 16 negru", False)
-    assert matches("Apple iPhone 16 128GB", "iphone 16 negru", False)  # fara culoare in titlu: ramane
+    assert matches("Apple iPhone 16 128GB", "iphone 16 negru", False)  # no color in the title: it stays
     assert matches("Samsung Galaxy S24 256GB Onyx Black", "samsung s24 256", False)
     assert not matches("Samsung Galaxy S24 128GB", "samsung s24 256", False)
     assert not matches("Monitor 2560x1440", "monitor 256", False)

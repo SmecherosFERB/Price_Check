@@ -1,4 +1,4 @@
-"""Adauga un magazin dintr-un link lipit: gaseste platforma si adresa de cautare."""
+"""Add a store from a pasted link: find the platform and the search address."""
 import re
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
@@ -27,7 +27,7 @@ def base_of(url: str) -> str:
 
 
 def template_from_search_url(url: str, sample: str | None = None) -> str | None:
-    """Din linkul unei pagini de rezultate (ex: .../cauta?q=iphone) facem un sablon cu {q}."""
+    """From the link of a results page (e.g. .../cauta?q=iphone) build a template with {q}."""
     p = urlparse(url)
     params = parse_qsl(p.query, keep_blank_values=True)
     for i, (k, v) in enumerate(params):
@@ -42,13 +42,13 @@ def template_from_search_url(url: str, sample: str | None = None) -> str | None:
 
 
 def normalize_search_url(url: str, sample: str | None = None) -> str | None:
-    """Repara adresa de cautare scrisa de mana: {q} pus ca nume de parametru (?{q}=), lipsa lui {q}
-    (?q= sau ?q=SAMSUNG) si site-urile cu adresa fixa (altex.ro -> /cauta/?q={q+})."""
+    """Repair a hand-written search address: {q} used as a parameter name (?{q}=), a missing {q}
+    (?q= or ?q=SAMSUNG) and sites with a fixed address (altex.ro -> /cauta/?q={q+})."""
     url = (url or "").strip()
     if not url:
         return None
     if re.match(r"[a-zA-Z][\w+.-]*:", url) and not url.lower().startswith(("http://", "https://")):
-        return url  # alta schema (javascript:, ftp:) -> o respinge validarea
+        return url  # other scheme (javascript:, ftp:) -> validation rejects it
     if "://" not in url:
         url = "https://" + url
     if host_of(url) in FIXED_TEMPLATES:
@@ -83,7 +83,7 @@ def template_from_form(html: str, base: str) -> str | None:
 
 HOST_PLATFORMS = {"altex.ro": "altex", "olx.ro": "olx", "publi24.ro": "publi24", "lajumate.ro": "lajumate",
                   "vinted.ro": "vinted"}
-# site-uri de anunturi: se adauga direct in lista "Second hand", cu adresa de cautare stiuta
+# classified-ads sites: added straight to the "Second hand" list, with a known search address
 SH_SITES = {"olx.ro": "https://www.olx.ro/oferte/q-{q-}/", "publi24.ro": "https://www.publi24.ro/anunturi/?q={q+}",
             "lajumate.ro": "https://lajumate.ro/cauta_{q+}.html",
             "vinted.ro": "https://www.vinted.ro/catalog?search_text={q+}",
@@ -107,7 +107,7 @@ def site_name(html: str, base: str) -> str:
 
 
 async def analyse(client, url: str, headers: dict) -> dict:
-    """Intoarce {name, homepage, platform, search_url, notes} pentru un link lipit."""
+    """Returns {name, homepage, platform, search_url, notes} for a pasted link."""
     url = url.strip()
     if "://" not in url:
         url = "https://" + url
@@ -117,14 +117,14 @@ async def analyse(client, url: str, headers: dict) -> dict:
         r = await client.get(base + "/", headers=headers, timeout=12)
         html = r.text if r.status_code == 200 else ""
         if r.status_code != 200:
-            notes.append(f"pagina principala a raspuns {r.status_code}")
+            notes.append(f"the home page answered {r.status_code}")
         base = base_of(str(r.url)) if r.status_code == 200 else base
     except Exception as e:  # noqa: BLE001
-        notes.append(f"pagina principala nu s-a deschis ({type(e).__name__})")
+        notes.append(f"the home page did not open ({type(e).__name__})")
 
     platform = detect_platform(html) if html else None
     host = urlparse(base).netloc.replace("www.", "")
-    if host in HOST_PLATFORMS:  # site-uri cu parser dedicat (ex: altex.ro/cauta/?q=)
+    if host in HOST_PLATFORMS:  # sites with a dedicated parser (e.g. altex.ro/cauta/?q=)
         platform = HOST_PLATFORMS[host]
     from_link = normalize_search_url(url) if (host_of(url) in FIXED_TEMPLATES or "{q" in url) \
         else template_from_search_url(url)
@@ -140,7 +140,7 @@ async def analyse(client, url: str, headers: dict) -> dict:
         search_url = template_from_form(html, base) if html else None
     if not search_url:
         search_url = base + "/search?q={q+}"
-        notes.append("nu am gasit formularul de cautare; am pus /search?q= (verifica)")
+        notes.append("search form not found; used /search?q= (please check)")
     if not platform or not PLATFORMS[platform].get("template"):
         platform = platform if platform in PLATFORMS else "generic"
     return {"name": site_name(html, base) if html else urlparse(base).netloc.replace("www.", ""),

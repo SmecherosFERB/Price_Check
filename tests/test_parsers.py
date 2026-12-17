@@ -1,4 +1,4 @@
-"""Parserele pe pagini reale salvate din magazine (tests/fixtures)."""
+"""The parsers on real pages saved from the stores (tests/fixtures)."""
 import sys
 from pathlib import Path
 
@@ -47,7 +47,7 @@ def test_vtex_marks_second_hand():
 def test_shopify():
     items = stores.parse_store("shopify", load("photosetup.json"), "https://www.photosetup.ro/")
     assert len(items) == 4 and items[0]["url"].startswith("https://www.photosetup.ro/products/")
-    assert {i["stock"] for i in items} <= {"In stoc", "Stoc epuizat"}
+    assert {i["stock"] for i in items} <= {"In stock", "Out of stock"}
 
 
 def test_emag_fallback_price_and_old_price():

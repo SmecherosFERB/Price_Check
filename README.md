@@ -1,75 +1,79 @@
 # PRICE CHECKER (PretRadar)
 
-Caută un produs și compară ofertele din magazinele online din România, în timp real.
+Search for a product and compare offers from online stores in Romania, in real time.
 
-## Pornire în Dockge
+## Running it in Dockge
 
-Lipește `docker-compose.yml` ca stack nou și apasă **Deploy**. Imaginea se construiește direct din acest repo.
+Paste `docker-compose.yml` as a new stack and press **Deploy**. The image is built straight from this repo.
 
-- Căutare: `http://IP-SERVER:8180`
-- Admin: `http://IP-SERVER:8180/admin` — fără utilizator și parolă (aplicația e pe serverul tău privat)
+- Search: `http://SERVER-IP:8180`
+- Admin: `http://SERVER-IP:8180/admin` — no username or password (the app runs on your private server)
 
-Datele (magazine, setări, istoric de prețuri) stau în volumul `pretradar-data`, deci rămân la actualizări.
-Pentru actualizare: în Dockge, **Update** pe stack.
+The data (stores, settings, price history) lives in the `pretradar-data` volume, so it survives updates.
+To update: in Dockge, press **Update** on the stack.
 
-## Ce face
+## What it does
 
-- **Căutare live:** rezultatele apar pe măsură ce răspunde fiecare magazin.
-- **Model exact:** „Buds 5 Pro” nu arată Buds 3 Pro, „iPhone 15” nu arată iPhone 15 Pro, „EOS R50” nu arată R50 V.
-- **Înțelege titlurile:** 55" = 55 inch = 139 cm, „8/256GB”, „2nd generation” = „Gen 2” = „2”, tv = televizor, laptop = notebook, PS5 = PlayStation 5 (jocurile și husele nu apar când cauți consola/telefonul).
-- **Corectează greșelile:** „samsng galaxi s24” se caută ca „samsung galaxy s24” (cu link pentru textul exact).
-- **Găsește și titlurile incomplete:** „iPhone 16 128GB” pentru „apple iphone 16”, „Galaxy S24” pentru
-  „telefon samsung galaxy s24” (marca și cuvintele ca telefon/căști/laptop pot lipsi când modelul se potrivește).
-- **Fără dubluri de culoare:** aceeași ofertă în 5 culori la același preț apare o dată, cu „+4 culori”.
-- **Reîncercare scurtă:** dacă un magazin nu găsește „samsung galaxy s24 256gb negru”, mai caută „samsung galaxy s24”,
-  apoi „galaxy s24” (maxim două cereri în plus; rezultatele rămân filtrate exact).
-- **Explică ce ascunde:** „e iphone 15 pro, nu iphone 15”, „lipsește 128gb”, „accesoriu”; buton „Caută mai larg” când nu e nimic.
-- **Accesorii ascunse:** „Cage pentru Canon EOS R50” sau „Husă pentru…” nu apar (opțional se pot include).
-- **Resigilate / second-hand** ascunse implicit; **fără stoc** la final sau ascunse.
-- **⚠ VERIFICĂ** pe prețurile suspect de mici față de restul ofertelor.
-- **Limită per magazin**, fără duplicate; lista cu tot ce s-a ascuns și de ce.
-- **Autocompletare** din produsele văzute, căutările populare și ShopMania; „Poate te referi la…” când nu există modelul.
-- **Produse urmărite (☆):** verificare automată la câteva ore și notificare pe telefon (ntfy) sau Discord când prețul
-  atinge ținta, scade cu cel puțin X% sau produsul e din nou disponibil. URL-ul de notificare se pune în Admin → Setări.
-- **Istoric de preț** pe 30 de zile pentru fiecare ofertă, cu insigne „minim 30 zile” și „↓ X%” față de maximul lunii.
+- **Live search:** results appear as each store answers.
+- **Exact model:** "Buds 5 Pro" does not show Buds 3 Pro, "iPhone 15" does not show iPhone 15 Pro, "EOS R50" does not show R50 V.
+- **Understands titles:** 55" = 55 inch = 139 cm, "8/256GB", "2nd generation" = "Gen 2" = "2", tv = televizor, laptop = notebook, PS5 = PlayStation 5 (games and cases are hidden when you search for the console or the phone).
+- **Fixes typos:** "samsng galaxi s24" is searched as "samsung galaxy s24" (with a link for the exact text).
+- **Finds incomplete titles too:** "iPhone 16 128GB" for "apple iphone 16", "Galaxy S24" for
+  "telefon samsung galaxy s24" (the brand and words like phone/headphones/laptop may be missing when the model matches).
+- **No color duplicates:** the same offer in 5 colors at the same price shows once, with "+4 colors".
+- **Short retry:** if a store finds nothing for "samsung galaxy s24 256gb negru", it also searches "samsung galaxy s24",
+  then "galaxy s24" (at most two extra requests; the results are still filtered exactly).
+- **Explains what it hides:** "is iphone 15 pro, not iphone 15", "missing 128gb", "accessory"; a "Search more broadly" link when nothing matches.
+- **Accessories hidden:** "Cage pentru Canon EOS R50" or "Husă pentru…" do not show (they can optionally be included).
+- **Refurbished / second-hand** hidden by default; **out of stock** at the end or hidden.
+- **Check the price** badge on prices that are suspiciously low compared with the other offers.
+- **Per-store limit**, no duplicates; a list of everything that was hidden and why.
+- **Autocomplete** from the products seen, popular searches and ShopMania; "Did you mean…" when the model does not exist.
+- **Second hand:** its own switch and its own site selection (OLX, Publi24, Lajumate, Vinted…), separate from the stores.
+- **Watched products (☆):** automatic re-check every few hours and a notification on your phone (ntfy) or Discord when the price
+  reaches the target, drops by at least X% or the product is available again. The notification URL goes in Admin → Settings.
+- **Price history** over 30 days for each offer, with "30-day low" and "↓ X%" badges compared with the month's maximum.
 
 ## Admin
 
-- **Magazine:** activare/oprire, editare, test, ieșire din pauză.
-- **Adaugă magazine din linkuri:** lipești linkul unui magazin (sau al unei pagini cu rezultate). Aplicația recunoaște
-  platforma (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro sau generic), face un test și îl salvează.
-- **Setări globale:** timeout-uri, cache, cereri simultane, pauze, praguri, cuvinte blocate. Valorile sunt verificate
-  și ținute în limite sigure (un timeout 0 sau o greșeală de tastare nu strică aplicația).
-- **Prezentare:** cele mai căutate, căutări recente, **căutări fără rezultate** (unde lipsește un magazin) și jurnalul
-  de blocări/pauze.
-- **Versiune:** jos în meniul admin (și în `/api/health`) apare amprenta codului; după Update în Dockge trebuie să se schimbe.
-- **Backup:** export/import JSON cu setări, magazine și produse urmărite (fișier cu data în nume); la import, magazinele
-  cu linkuri invalide sunt sărite și raportate.
+- **Stores:** enable/disable, edit, test, take off pause.
+- **Add stores from links:** paste the link of a store (or of a results page). The app recognises the platform
+  (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro or generic), runs a test and saves it.
+- **Global settings:** timeouts, cache, simultaneous requests, pauses, thresholds, blocked words. The values are validated
+  and kept within safe limits (a timeout of 0 or a typo cannot break the app).
+- **Overview:** most searched, recent searches, **searches with no results** (where a store is missing) and the log
+  of blocks/pauses. For a blocked store the log names the anti-bot protection that answered.
+- **Version:** at the bottom of the admin menu (and in `/api/health`) the code fingerprint appears; after Update in Dockge it must change.
+- **Backup:** JSON export/import with settings, stores and watched products (the file name carries the date); on import, stores
+  with invalid links are skipped and reported.
 
-## Protecții, ca magazinele să nu ne limiteze
+## Protections, so the stores do not limit us
 
-- maxim 2 cereri simultane per magazin și o pauză minimă între cereri;
-- reîncercare doar la erori temporare (5xx), niciodată după un timeout sau o blocare;
-- la 403/429 magazinul intră pe pauză (respectăm `Retry-After`), în loc să insistăm;
-- cache pentru rezultate, iar dacă un magazin nu răspunde se folosesc ultimele rezultate bune;
-- căutările identice simultane împart aceeași cerere; limită de căutări pe minut per IP.
+- at most 2 simultaneous requests per store and a minimum pause between requests;
+- retry only on temporary errors (5xx), never after a timeout or a block;
+- on 403/429 the store is paused (we honour `Retry-After`) instead of insisting;
+- a results cache, and if a store does not answer the last good results are used;
+- identical simultaneous searches share the same request; a per-IP limit of searches per minute;
+- an hourly request limit per store, longer caching for popular searches, and `ETag` / `304` reuse;
+- a blocked store gets its prices from ShopMania, marked "via ShopMania".
 
-Unele magazine mari (eMAG, Flanco, PC Garage etc.) au protecție anti-bot. De pe un server de acasă din România
-merg de obicei; dacă un magazin te blochează, apare „blocat” / „pauză” și aplicația merge mai departe cu celelalte.
+Some large stores (eMAG, Flanco, PC Garage etc.) use anti-bot protection. From a home server in Romania they
+usually work; if a store blocks you, it shows as "blocked" / "paused" and the app carries on with the others.
+The app never tries to get around a store's protection.
 
-## Securitate
+## Security
 
-- adminul e deschis implicit. Dacă expui aplicația pe internet, pune în compose `ADMIN_AUTH: "on"` și
-  `ADMIN_PASSWORD: "..."`: atunci se cere parola (hash PBKDF2), iar după 10 parole greșite de la același IP
-  în 10 minute login-ul e blocat temporar;
-- antete `nosniff`, `SAMEORIGIN`, `no-referrer`; răspunsurile admin nu se salvează în cache;
-- `X-Forwarded-For` e crezut doar de la proxy-uri din rețele private (Nginx Proxy Manager, Traefik etc.).
-  Dacă proxy-ul tău e în altă parte, setează `FORWARDED_ALLOW_IPS` în compose.
+- the admin is open by default. If you expose the app to the internet, put `ADMIN_AUTH: "on"` and
+  `ADMIN_PASSWORD: "..."` in compose: then a password is required (PBKDF2 hash), and after 10 wrong passwords from the same IP
+  within 10 minutes the login is blocked temporarily;
+- `nosniff`, `SAMEORIGIN` and `no-referrer` headers; admin responses are not cached;
+- `X-Forwarded-For` is trusted only from proxies on private networks (Nginx Proxy Manager, Traefik etc.).
+  If your proxy is elsewhere, set `FORWARDED_ALLOW_IPS` in compose.
 
-## Dezvoltare
+## Development
 
 ```bash
-pip install fastapi uvicorn httpx beautifulsoup4 lxml pytest
+pip install fastapi uvicorn httpx beautifulsoup4 lxml tzdata pytest
 cd app && DATA_DIR=./data uvicorn app:app --reload
 pytest tests
 ```

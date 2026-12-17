@@ -16,7 +16,7 @@ def test_admin_locks_out_after_many_wrong_passwords(monkeypatch, tmp_path):
         assert c.get("/api/admin/settings", auth=("admin", "gresit")).status_code == 401
     r = c.get("/api/admin/settings", auth=("admin", "gresit"))
     assert r.status_code == 429
-    # chiar si parola buna e blocata pana expira fereastra
+    # even the right password is blocked until the window expires
     assert c.get("/api/admin/settings", auth=("admin", "admin")).status_code == 429
     appmod._failed_logins.clear()
     assert c.get("/api/admin/settings", auth=("admin", "admin")).status_code == 200
@@ -49,7 +49,7 @@ def test_settings_are_clamped_and_validated(monkeypatch, tmp_path):
     assert out["store_timeout"] == 2 and out["per_host_concurrency"] == 8 and out["suspect_ratio"] == 0.4
     with pytest.raises(ValueError):
         db.save_settings({"default_limit": 10, "retries": "multe"})
-    assert db.settings()["default_limit"] != 10   # nimic salvat cand o valoare e invalida
+    assert db.settings()["default_limit"] != 10   # nothing saved when a value is invalid
     with pytest.raises(ValueError):
         db.save_settings({"notify_url": "ntfy.sh/x"})
 

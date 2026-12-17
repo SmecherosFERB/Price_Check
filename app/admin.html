@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ro">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -91,83 +91,83 @@ section{display:none}section.on{display:block}
 <aside>
   <a class="logo" href="/"><i></i><span>Pret<b>Radar</b></span></a>
   <nav>
-    <a data-s="overview" class="on">Prezentare</a>
-    <a data-s="stores">Magazine</a>
-    <a data-s="add">Adaugă magazine</a>
-    <a data-s="settings">Setări globale</a>
-    <a data-s="security">Securitate și backup</a>
+    <a data-s="overview" class="on">Overview</a>
+    <a data-s="stores">Stores</a>
+    <a data-s="add">Add stores</a>
+    <a data-s="settings">Global settings</a>
+    <a data-s="security">Security & backup</a>
   </nav>
-  <div class="bottom"><span class="mut" id="ver" style="font-size:11px;display:block;margin:0 4px 8px"></span><a class="ghost" href="/">Înapoi la căutare</a><button class="ghost" id="theme" title="Temă deschisă / închisă" aria-label="Schimbă tema"><svg width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></button></div>
+  <div class="bottom"><span class="mut" id="ver" style="font-size:11px;display:block;margin:0 4px 8px"></span><a class="ghost" href="/">Back to search</a><button class="ghost" id="theme" title="Light / dark theme" aria-label="Switch theme"><svg width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></button></div>
 </aside>
 <main>
 
 <section id="overview" class="on">
-  <h1>Prezentare</h1><p class="sub">Starea aplicației și ce se caută.</p>
+  <h1>Overview</h1><p class="sub">The state of the app and what people search for.</p>
   <div id="pwAlert"></div>
   <div class="grid4" id="statsGrid"></div>
   <div class="two">
-    <div class="card"><h2>Cele mai căutate</h2><ul class="list" id="popular"></ul></div>
-    <div class="card"><h2>Căutări recente</h2><ul class="list" id="recent"></ul></div>
+    <div class="card"><h2>Most searched</h2><ul class="list" id="popular"></ul></div>
+    <div class="card"><h2>Recent searches</h2><ul class="list" id="recent"></ul></div>
   </div>
-  <div class="card"><h2>Căutări fără rezultate <span class="mut">(ultimele 30 de zile — poate lipsește un magazin sau numele e scris altfel)</span></h2><ul class="list" id="zero"></ul></div>
-  <div class="card"><h2>Jurnal magazine <span class="mut">(blocări, pauze, erori — de la ultima pornire)</span></h2><ul class="list" id="events"></ul></div>
+  <div class="card"><h2>Searches with no results <span class="mut">(last 30 days — a store may be missing or the name is spelled differently)</span></h2><ul class="list" id="zero"></ul></div>
+  <div class="card"><h2>Store log <span class="mut">(blocks, pauses, errors — since the last start)</span></h2><ul class="list" id="events"></ul></div>
 </section>
 
 <section id="stores">
-  <h1>Magazine</h1><p class="sub">Activează, editează și testează magazinele în care se caută. Un magazin care ne blochează intră automat pe pauză. Site-urile <b>Second hand</b> (OLX, Publi24…) sunt folosite doar când pe pagina de căutare e pornit comutatorul Second hand.</p>
-  <div class="actions" id="kindTabs" style="margin-bottom:10px"><button class="ghost" data-k="all">Toate</button><button class="ghost" data-k="shop">Magazine</button><button class="ghost" data-k="sh">Second hand</button></div>
+  <h1>Stores</h1><p class="sub">Enable, edit and test the stores that are searched. A store that blocks us is paused automatically. <b>Second hand</b> sites (OLX, Publi24…) are used only when the Second hand switch is on in the search page.</p>
+  <div class="actions" id="kindTabs" style="margin-bottom:10px"><button class="ghost" data-k="all">All</button><button class="ghost" data-k="shop">Stores</button><button class="ghost" data-k="sh">Second hand</button></div>
   <div class="card" style="padding:6px 10px">
-    <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Termen de test (implicit: samsung)" style="max-width:280px">
-      <button class="ghost" id="testAll">Testează toate active</button><button class="ghost" id="offBlocked" title="Oprește magazinele care ne-au blocat și n-au mers niciodată">Oprește magazinele blocate</button><span class="mut" id="testInfo"></span></div>
-    <div class="tscroll"><table><thead><tr><th>Activ</th><th>Magazin</th><th>Platformă</th><th>Stare</th><th>Ultimul test</th><th></th></tr></thead><tbody id="storeRows"></tbody></table></div>
+    <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Test term (default: samsung)" style="max-width:280px">
+      <button class="ghost" id="testAll">Test all enabled</button><button class="ghost" id="offBlocked" title="Turn off the stores that blocked us and never worked">Turn off blocked stores</button><span class="mut" id="testInfo"></span></div>
+    <div class="tscroll"><table><thead><tr><th>Enabled</th><th>Store</th><th>Platform</th><th>Status</th><th>Last test</th><th></th></tr></thead><tbody id="storeRows"></tbody></table></div>
   </div>
 </section>
 
 <section id="add">
-  <h1>Adaugă magazine</h1><p class="sub">Lipește linkuri de magazine, câte unul pe rând. Aplicația recunoaște platforma (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro), găsește căutarea, face un test și salvează magazinul.</p>
+  <h1>Add stores</h1><p class="sub">Paste store links, one per line. The app recognises the platform (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro), finds the search, runs a test and saves the store.</p>
   <div class="card">
-    <h2>Lipește linkuri</h2>
-    <textarea id="urls" placeholder="https://www.magazin1.ro&#10;https://www.magazin2.ro/cauta?q=samsung   ← merge și un link de pagină cu rezultate"></textarea>
-    <div class="actions" style="margin-top:10px"><input type="text" id="detQ" placeholder="Termen de test (ex: samsung)" style="max-width:260px"><label class="mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="detSh"> sunt site-uri second hand</label><button class="btn" id="detect">Analizează și adaugă</button><span class="mut" id="detInfo"></span></div>
+    <h2>Paste links</h2>
+    <textarea id="urls" placeholder="https://www.store1.ro&#10;https://www.store2.ro/cauta?q=samsung   ← a link to a results page works too"></textarea>
+    <div class="actions" style="margin-top:10px"><input type="text" id="detQ" placeholder="Test term (e.g. samsung)" style="max-width:260px"><label class="mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="detSh"> these are second-hand sites</label><button class="btn" id="detect">Analyse and add</button><span class="mut" id="detInfo"></span></div>
     <div class="res" id="detRes"></div>
-    <p class="mut">Sfat: dacă linkul de pornire nu e recunoscut, caută ceva pe site-ul magazinului și lipește linkul paginii cu rezultate — termenul căutat devine automat {q}.</p>
+    <p class="mut">Tip: if the starting link is not recognised, search for something on the store's site and paste the link of the results page — the searched term automatically becomes {q}.</p>
   </div>
   <div class="card">
-    <h2>Adaugă manual</h2>
+    <h2>Add manually</h2>
     <div class="form">
-      <div class="field"><label>Nume</label><input type="text" id="mName" placeholder="Magazinul meu"></div>
-      <div class="field"><label>Platformă</label><select id="mPlat"></select></div>
-      <div class="field"><label>Tip</label><select id="mKind"><option value="shop">Magazin</option><option value="sh">Second hand (anunțuri)</option></select></div>
-      <div class="field full"><label>Adresa de căutare</label><input type="text" id="mUrl" placeholder="https://altex.ro/cauta/?q=SAMSUNG">
-        <div class="help">Lipește linkul unei căutări făcute pe site (ex: https://altex.ro/cauta/?q=SAMSUNG) — cuvântul căutat e înlocuit automat. Nu scrie acolade.</div></div>
-      <div class="field"><label>Culoare</label><input type="text" id="mColor" value="#607D8B"></div>
-      <div class="field row"><span><b>Comparator de prețuri</b><div class="help">ex: ShopMania, compari.ro</div></span><label class="sw"><input type="checkbox" id="mComp"><span></span></label></div>
+      <div class="field"><label>Name</label><input type="text" id="mName" placeholder="My store"></div>
+      <div class="field"><label>Platform</label><select id="mPlat"></select></div>
+      <div class="field"><label>Type</label><select id="mKind"><option value="shop">Store</option><option value="sh">Second hand (classified ads)</option></select></div>
+      <div class="field full"><label>Search address</label><input type="text" id="mUrl" placeholder="https://altex.ro/cauta/?q=SAMSUNG">
+        <div class="help">Paste the link of a search made on the site (e.g. https://altex.ro/cauta/?q=SAMSUNG) — the searched word is replaced automatically. Do not type curly braces.</div></div>
+      <div class="field"><label>Color</label><input type="text" id="mColor" value="#607D8B"></div>
+      <div class="field row"><span><b>Price comparator</b><div class="help">e.g. ShopMania, compari.ro</div></span><label class="sw"><input type="checkbox" id="mComp"><span></span></label></div>
     </div>
-    <div class="actions" style="margin-top:14px"><button class="btn" id="mAdd">Adaugă</button></div>
+    <div class="actions" style="margin-top:14px"><button class="btn" id="mAdd">Add</button></div>
   </div>
 </section>
 
 <section id="settings">
-  <h1>Setări globale</h1><p class="sub">Se aplică tuturor căutărilor. Valorile implicite sunt alese ca magazinele să nu ne limiteze.</p>
+  <h1>Global settings</h1><p class="sub">They apply to all searches. The defaults are chosen so the stores do not limit us.</p>
   <div class="card"><div class="form" id="setForm"></div>
-    <div class="actions" style="margin-top:16px"><button class="btn" id="saveSet">Salvează setările</button><button class="ghost" id="clearCache">Golește cache-ul</button><button class="ghost" id="testNotify">🔔 Trimite notificare de test</button></div></div>
+    <div class="actions" style="margin-top:16px"><button class="btn" id="saveSet">Save settings</button><button class="ghost" id="clearCache">Clear cache</button><button class="ghost" id="testNotify">🔔 Send test notification</button></div></div>
 </section>
 
 <section id="security">
-  <h1>Securitate & backup</h1><p class="sub">Acces la admin și exportul configurației.</p>
+  <h1>Security & backup</h1><p class="sub">Admin access and configuration export.</p>
   <div class="two">
-    <div class="card" id="authOff" style="display:none"><h2>Acces fără parolă</h2>
-      <p class="mut">Adminul e deschis, fără utilizator și parolă — potrivit pentru un server privat, accesibil doar din rețeaua ta.</p>
-      <p class="mut">Dacă vrei totuși parolă (de ex. expui aplicația pe internet), adaugă în compose <code>ADMIN_AUTH: "on"</code> și <code>ADMIN_PASSWORD: "parola-ta"</code>, apoi Update.</p></div>
-    <div class="card" id="authOn"><h2>Schimbă parola de admin</h2>
-      <div class="field"><label>Parolă nouă (minim 6 caractere)</label><input type="password" id="pw1"></div>
-      <div class="field" style="margin-top:10px"><label>Repetă parola</label><input type="password" id="pw2"></div>
-      <div class="actions" style="margin-top:12px"><button class="btn" id="savePw">Schimbă parola</button></div>
-      <p class="mut">După schimbare, browserul îți va cere din nou parola. Numele de utilizator poate fi orice.</p></div>
+    <div class="card" id="authOff" style="display:none"><h2>Access without a password</h2>
+      <p class="mut">The admin is open, with no username or password — suitable for a private server reachable only from your own network.</p>
+      <p class="mut">If you still want a password (e.g. you expose the app to the internet), add <code>ADMIN_AUTH: "on"</code> and <code>ADMIN_PASSWORD: "your-password"</code> to the compose file, then press Update.</p></div>
+    <div class="card" id="authOn"><h2>Change the admin password</h2>
+      <div class="field"><label>New password (at least 6 characters)</label><input type="password" id="pw1"></div>
+      <div class="field" style="margin-top:10px"><label>Repeat the password</label><input type="password" id="pw2"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn" id="savePw">Change password</button></div>
+      <p class="mut">After the change, the browser will ask for the password again. The username can be anything.</p></div>
     <div class="card"><h2>Backup</h2>
-      <p class="mut">Exportă setările și lista de magazine într-un fișier JSON, ca să le poți muta pe alt server.</p>
-      <div class="actions"><a class="ghost" href="api/admin/export">⬇ Exportă</a>
-        <label class="ghost" style="cursor:pointer">⬆ Importă<input type="file" id="imp" accept="application/json" style="display:none"></label></div></div>
+      <p class="mut">Export the settings and the store list to a JSON file, so you can move them to another server.</p>
+      <div class="actions"><a class="ghost" href="api/admin/export">⬇ Export</a>
+        <label class="ghost" style="cursor:pointer">⬆ Import<input type="file" id="imp" accept="application/json" style="display:none"></label></div></div>
   </div>
 </section>
 
@@ -180,8 +180,8 @@ section{display:none}section.on{display:block}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>n==null?'—':Number(n).toLocaleString('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
-const ago=ts=>{if(!ts)return '—';const s=Date.now()/1000-ts;if(s<60)return 'acum';if(s<3600)return Math.round(s/60)+' min';if(s<86400)return Math.round(s/3600)+' h';return Math.round(s/86400)+' zile'};
+const fmt=n=>n==null?'—':Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ago=ts=>{if(!ts)return '—';const s=Date.now()/1000-ts;if(s<60)return 'just now';if(s<3600)return Math.round(s/60)+' min';if(s<86400)return Math.round(s/3600)+' h';return Math.round(s/86400)+' days'};
 const toast=(t,bad)=>{const el=$('toast');el.textContent=t;el.style.background=bad?'var(--bad)':'';el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600)};
 async function api(path,opt={}){
   const r=await fetch('api/admin/'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})},body:opt.body&&typeof opt.body!=='string'?JSON.stringify(opt.body):opt.body});
@@ -196,32 +196,32 @@ document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>show(a.dataset.s));
 function show(s){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));location.hash=s;
   ({overview:loadOverview,stores:loadStores,add:loadPlatforms,settings:loadSettings})[s]?.()}
 
-// ---------- prezentare ----------
+// ---------- overview ----------
 async function loadOverview(){
   const d=await api('overview'), st=await api('stores');
   $('authOff').style.display=d.auth?'none':'';$('authOn').style.display=d.auth?'':'none';
-  $('ver').textContent=d.version?`versiune ${d.version} · pornit ${ago(d.started)}`:'';
+  $('ver').textContent=d.version?`version ${d.version} · started ${ago(d.started)}`:'';
   const active=st.stores.filter(s=>s.enabled), paused=st.stores.filter(s=>s.paused), ok=active.filter(s=>s.last_ok&&!s.last_error);
-  $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ Folosești o parolă implicită sau slabă (de ex. <b>admin</b> / <b>schimba-ma</b>). Schimb-o din <a href="#security" onclick="show(\'security\')">Securitate</a> sau setează variabila ADMIN_PASSWORD în compose.</div>':'';
-  $('statsGrid').innerHTML=[['Magazine active',active.length+' / '+st.stores.length],['Funcționează',ok.length],['În pauză',paused.length],['Căutări (24h)',d.stats.searches_24h],
-    ['Căutări total',d.stats.searches],['Prețuri salvate',d.stats.prices],['Nume pentru autocompletare',d.stats.names],['Baza de date',d.stats.db_size_kb+' KB']]
+  $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ You are using a default or weak password (e.g. <b>admin</b> / <b>change-me</b>). Change it in <a href="#security" onclick="show(\'security\')">Security</a> or set the ADMIN_PASSWORD variable in compose.</div>':'';
+  $('statsGrid').innerHTML=[['Enabled stores',active.length+' / '+st.stores.length],['Working',ok.length],['Paused',paused.length],['Searches (24h)',d.stats.searches_24h],
+    ['Searches total',d.stats.searches],['Prices saved',d.stats.prices],['Names for autocomplete',d.stats.names],['Database',d.stats.db_size_kb+' KB']]
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
-  $('popular').innerHTML=d.popular.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}×</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
-  $('events').innerHTML=d.events.map(e=>`<li><span><span class="tag ${e.kind==='pause'?'warn':'bad'}">${({pause:'pauză',warn:'securitate'})[e.kind]||'eroare'}</span> <b>${esc(e.store)}</b> <span class="mut">${esc(e.text)}</span></span><span class="mut">${ago(e.ts)}</span></li>`).join('')||'<li class="mut">Nicio problemă.</li>';
-  $('zero').innerHTML=(d.zero||[]).map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}× · ultima ${ago(p.last)}</span></li>`).join('')||'<li class="mut">Toate căutările au găsit oferte. 👍</li>';
-  $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} oferte · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Încă nimic.</li>';
+  $('popular').innerHTML=d.popular.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}×</span></li>`).join('')||'<li class="mut">Nothing yet.</li>';
+  $('events').innerHTML=d.events.map(e=>`<li><span><span class="tag ${e.kind==='pause'?'warn':'bad'}">${({pause:'paused',warn:'security'})[e.kind]||'error'}</span> <b>${esc(e.store)}</b> <span class="mut">${esc(e.text)}</span></span><span class="mut">${ago(e.ts)}</span></li>`).join('')||'<li class="mut">No problems.</li>';
+  $('zero').innerHTML=(d.zero||[]).map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}× · last ${ago(p.last)}</span></li>`).join('')||'<li class="mut">Every search found offers. 👍</li>';
+  $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} offers · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Nothing yet.</li>';
 }
 
-// ---------- magazine ----------
+// ---------- stores ----------
 let PLAT={}, STORES=[];
 async function loadPlatforms(){if(!Object.keys(PLAT).length){PLAT=(await api('stores')).platforms}
   $('mPlat').innerHTML=Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k==='generic'?'selected':''}>${esc(v)}</option>`).join('')}
 function stateTag(s){
-  if(!s.enabled)return '<span class="tag">oprit</span>';
-  if(s.paused)return `<span class="tag warn" title="${esc(s.last_error)}">pauză până la ${new Date(s.cooldown_until*1000).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})}</span>`;
+  if(!s.enabled)return '<span class="tag">off</span>';
+  if(s.paused)return `<span class="tag warn" title="${esc(s.last_error)}">paused until ${new Date(s.cooldown_until*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>`;
   if(s.last_error)return `<span class="tag bad" title="${esc(s.last_error)}">${esc(s.last_error)}</span>`;
-  if(s.last_ok)return `<span class="tag ok">OK · ${s.last_found??0} produse</span>`;
-  return '<span class="tag">netestat</span>';
+  if(s.last_ok)return `<span class="tag ok">OK · ${s.last_found??0} products</span>`;
+  return '<span class="tag">untested</span>';
 }
 let KIND='all';
 async function loadStores(){
@@ -230,100 +230,100 @@ async function loadStores(){
     b.classList.toggle('on',b.dataset.k===KIND);b.textContent=b.textContent.replace(/ \(\d+\)$/,'')+` (${n})`;b.onclick=()=>{KIND=b.dataset.k;loadStores()}});
   $('storeRows').innerHTML=STORES.filter(s=>KIND==='all'||(s.kind||'shop')===KIND).map(s=>`<tr data-id="${esc(s.id)}">
     <td><label class="sw"><input type="checkbox" class="en" ${s.enabled?'checked':''}><span></span></label></td>
-    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">adăugat</span>'}
+    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">added</span>'}
       <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
-    <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} erori</td>
-    <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Editează</button>
-      ${s.paused||s.fail_streak?'<button class="ghost rs" title="Scoate magazinul din pauză" aria-label="Scoate din pauză">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Șterge" aria-label="Șterge magazinul">✕</button>'}</div></td></tr>`).join('');
+    <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} errors</td>
+    <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Edit</button>
+      ${s.paused||s.fail_streak?'<button class="ghost rs" title="Take the store off pause" aria-label="Take off pause">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Delete" aria-label="Delete the store">✕</button>'}</div></td></tr>`).join('');
   $('storeRows').querySelectorAll('tr').forEach(tr=>{
     const id=tr.dataset.id, s=STORES.find(x=>x.id===id);
-    tr.querySelector('.en').onchange=async e=>{await api('stores/'+id,{method:'PUT',body:{enabled:e.target.checked}});toast(e.target.checked?'Activat':'Oprit')};
+    tr.querySelector('.en').onchange=async e=>{await api('stores/'+id,{method:'PUT',body:{enabled:e.target.checked}});toast(e.target.checked?'Enabled':'Turned off')};
     tr.querySelector('.t').onclick=()=>testStore(id,tr.querySelector('.t'));
     tr.querySelector('.e').onclick=()=>editStore(s);
-    tr.querySelector('.rs')?.addEventListener('click',async()=>{await api('stores/'+id+'/reset',{method:'POST'});toast('Resetat');loadStores()});
-    tr.querySelector('.d')?.addEventListener('click',async()=>{if(!confirm('Ștergi '+s.name+'?'))return;await api('stores/'+id,{method:'DELETE'});toast('Șters');loadStores()});
+    tr.querySelector('.rs')?.addEventListener('click',async()=>{await api('stores/'+id+'/reset',{method:'POST'});toast('Reset');loadStores()});
+    tr.querySelector('.d')?.addEventListener('click',async()=>{if(!confirm('Delete '+s.name+'?'))return;await api('stores/'+id,{method:'DELETE'});toast('Deleted');loadStores()});
   });
 }
 async function testStore(id,btn){
   btn.disabled=true;btn.textContent='…';
   try{const r=await api('stores/'+id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});
     const s=STORES.find(x=>x.id===id);
-    $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} produse</span>`} <span class="mut">în ${r.seconds}s</span></p>
-      ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} lei</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
-      <div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b>${r.protection?' · protecție: <b>'+esc(r.protection)+'</b>':''} · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · titlu pagină: <i>${esc(r.page_title||'—')}</i><br>
+    $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} products</span>`} <span class="mut">in ${r.seconds}s</span></p>
+      ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} RON</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
+      <div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b>${r.protection?' · protection: <b>'+esc(r.protection)+'</b>':''} · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · page title: <i>${esc(r.page_title||'—')}</i><br>
         <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>
-      ${r.hint?`<div class="alert">${esc(r.hint)}. De pe serverul tău de acasă poate merge; dacă nu, oprește magazinul — ofertele lui apar adesea și prin ShopMania.</div>`:''}
-      ${r.found?'':(r.hint?'':'<p class="mut">Nu a găsit produse. Verifică adresa de căutare (deschide linkul de mai sus) sau încearcă platforma „Generic”.</p>')}
-      <div class="actions" style="margin-top:12px"><button class="ghost" onclick="$('modal').classList.remove('open')">Închide</button></div>`;
+      ${r.hint?`<div class="alert">${esc(r.hint)}. It may work from your home server; if not, turn the store off — its offers often show up through ShopMania too.</div>`:''}
+      ${r.found?'':(r.hint?'':'<p class="mut">No products found. Check the search address (open the link above) or try the “Generic” platform.</p>')}
+      <div class="actions" style="margin-top:12px"><button class="ghost" onclick="$('modal').classList.remove('open')">Close</button></div>`;
     $('modal').classList.add('open');
   }catch(e){toast(e.message,true)} finally{btn.disabled=false;btn.textContent='Test';loadStores()}
 }
-$('offBlocked').onclick=async()=>{const r=await api('stores/disable-blocked',{method:'POST'});toast(`${r.disabled} magazine oprite`);loadStores()};
+$('offBlocked').onclick=async()=>{const r=await api('stores/disable-blocked',{method:'POST'});toast(`${r.disabled} stores turned off`);loadStores()};
 $('testAll').onclick=async()=>{
   const act=STORES.filter(s=>s.enabled);let n=0,ok=0;$('testAll').disabled=true;
-  await Promise.all(act.map(async s=>{try{const r=await api('stores/'+s.id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});if(r.found)ok++}catch{}n++;$('testInfo').textContent=`${n}/${act.length} testate · ${ok} funcționează`}));
+  await Promise.all(act.map(async s=>{try{const r=await api('stores/'+s.id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});if(r.found)ok++}catch{}n++;$('testInfo').textContent=`${n}/${act.length} tested · ${ok} working`}));
   $('testAll').disabled=false;loadStores();
 };
 function editStore(s){
-  $('mBody').innerHTML=`<h2>Editează ${esc(s.name)}</h2><div class="form">
-    <div class="field"><label>Nume</label><input type="text" id="eName" value="${esc(s.name)}"></div>
-    <div class="field"><label>Platformă</label><select id="ePlat">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
-    <div class="field full"><label>Adresa de căutare</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">Poți lipi direct un link de căutare (ex: https://altex.ro/cauta/?q=SAMSUNG). {q+} = locul cuvântului căutat.</div></div>
-    <div class="field"><label>Culoare</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
-    <div class="field"><label>Tip</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>Magazin</option><option value="sh" ${s.kind==='sh'?'selected':''}>Second hand (anunțuri)</option></select></div>
+  $('mBody').innerHTML=`<h2>Edit ${esc(s.name)}</h2><div class="form">
+    <div class="field"><label>Name</label><input type="text" id="eName" value="${esc(s.name)}"></div>
+    <div class="field"><label>Platform</label><select id="ePlat">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+    <div class="field full"><label>Search address</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">You can paste a search link directly (e.g. https://altex.ro/cauta/?q=SAMSUNG). {q+} = where the searched word goes.</div></div>
+    <div class="field"><label>Color</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
+    <div class="field"><label>Type</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>Store</option><option value="sh" ${s.kind==='sh'?'selected':''}>Second hand (classified ads)</option></select></div>
     <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
-    <div class="field full"><label>Note</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
-    <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Salvează</button><button class="ghost" onclick="$('modal').classList.remove('open')">Anulează</button></div>`;
+    <div class="field full"><label>Notes</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
+    <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Save</button><button class="ghost" onclick="$('modal').classList.remove('open')">Cancel</button></div>`;
   $('modal').classList.add('open');
   $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value,kind:$('eKind').value}});
-    $('modal').classList.remove('open');toast('Salvat');loadStores()}catch(e){toast(e.message,true)}};
+    $('modal').classList.remove('open');toast('Saved');loadStores()}catch(e){toast(e.message,true)}};
 }
 
-// ---------- adaugare din linkuri ----------
+// ---------- adding from links ----------
 $('detect').onclick=async()=>{
   if(!$('urls').value.trim())return;
-  $('detect').disabled=true;$('detInfo').textContent='Analizez și testez…';$('detRes').innerHTML='';
+  $('detect').disabled=true;$('detInfo').textContent='Analysing and testing…';$('detRes').innerHTML='';
   try{const d=await api('stores/detect',{method:'POST',body:{urls:$('urls').value,test_query:$('detQ').value||'samsung',kind:$('detSh').checked?'sh':'shop'}});
     $('detRes').innerHTML=d.results.map(r=>`<div class="r"><b>${esc(r.name||r.url)}</b> <span class="mut">${esc(PLAT[r.platform]||r.platform||'')}</span>
-      ${r.saved?(r.found?`<span class="tag ok">adăugat · ${r.found} produse la test</span>`:'<span class="tag warn">adăugat dar oprit · 0 produse la test</span>'):''}
+      ${r.saved?(r.found?`<span class="tag ok">added · ${r.found} products in the test</span>`:'<span class="tag warn">added but turned off · 0 products in the test</span>'):''}
       ${r.error?`<span class="tag bad">${esc(r.error)}</span>`:''}
       <div class="mut">${esc(r.search_url||'')}${r.notes?' · '+esc(r.notes):''}</div>
-      ${(r.sample||[]).map(x=>`<div class="mut">• ${esc(x.title)} — <b>${fmt(x.price)} lei</b></div>`).join('')}</div>`).join('');
-    $('detInfo').textContent='Gata. Verifică magazinele în pagina Magazine.';$('urls').value='';
+      ${(r.sample||[]).map(x=>`<div class="mut">• ${esc(x.title)} — <b>${fmt(x.price)} RON</b></div>`).join('')}</div>`).join('');
+    $('detInfo').textContent='Done. Check the stores on the Stores page.';$('urls').value='';
   }catch(e){toast(e.message,true);$('detInfo').textContent=''}finally{$('detect').disabled=false}
 };
 $('mAdd').onclick=async()=>{try{await api('stores',{method:'POST',body:{name:$('mName').value,platform:$('mPlat').value,search_url:$('mUrl').value,color:$('mColor').value,comparator:$('mComp').checked,kind:$('mKind').value}});
-  toast('Adăugat');$('mName').value=$('mUrl').value='';}catch(e){toast(e.message,true)}};
+  toast('Added');$('mName').value=$('mUrl').value='';}catch(e){toast(e.message,true)}};
 
-// ---------- setari ----------
+// ---------- settings ----------
 const SET_META={
-  store_timeout:['Timp maxim per magazin (secunde)','Cât așteptăm răspunsul unui magazin.'],
-  search_deadline:['Timp maxim pentru o căutare (secunde)','După atât, afișăm ce avem; magazinele lente sunt marcate.'],
-  cache_ttl:['Cache rezultate (secunde)','Cât timp refolosim rezultatele unui magazin fără să-l mai întrebăm. Mai mare = mai puține cereri.'],
-  stale_ttl:['Rezultate de rezervă (secunde)','Dacă un magazin nu răspunde, folosim ultimele rezultate bune, dacă nu sunt mai vechi de atât.'],
-  per_host_concurrency:['Cereri simultane per magazin','1–2 e politicos; mai mult crește riscul de blocare.'],
-  per_host_interval:['Pauză între cereri la același magazin (secunde)','Distanțează cererile ca să nu fim limitați.'],
-  retries:['Reîncercări la erori temporare','Doar la timeout / erori 5xx, niciodată la blocare.'],
-  cooldown_minutes:['Pauză după blocare (minute)','Un magazin care răspunde 403/429 nu mai e întrebat atâta timp (sau cât cere el prin Retry-After).'],
-  failures_before_cooldown:['Erori la rând până la pauză','Pentru timeout-uri și erori repetate.'],
-  default_limit:['Rezultate afișate implicit',''],default_per_store:['Maxim produse per magazin (implicit)','0 = fără limită.'],
-  suspect_ratio:['Prag preț suspect','0.5 = ofertele sub 50% din prețul median primesc „Verifică prețul”.'],
-  include_accessories:['Include accesorii implicit',''],include_refurbished:['Include resigilate / second-hand implicit',''],
-  hide_out_of_stock:['Ascunde produsele fără stoc implicit',''],suggest_from_web:['Autocompletare și din ShopMania','Sugestii mai bune pentru produse noi.'],autocorrect:['Corectează greșelile de tastare','„samsng galaxy” se caută ca „samsung galaxy”, după produsele deja văzute. Pe pagina de căutare apare link pentru textul exact.'],relaxed_retry:['Reîncearcă fără culoare/capacitate','Dacă un magazin nu găsește nimic la textul complet, caută din nou varianta scurtă (rezultatele sunt filtrate tot exact).'],
-  extra_accessory_words:['Cuvinte de accesorii în plus','Separate prin virgulă. Titlurile care încep cu ele sunt tratate ca accesorii.'],
-  api_rate_per_minute:['Căutări pe minut per IP','Protejează serverul de folosire abuzivă. 0 = fără limită.'],
-  notify_url:['Notificări (URL)','ntfy: https://ntfy.sh/subiectul-tau (aplicația ntfy pe telefon) · Discord: linkul de webhook. Primești mesaj când un produs urmărit atinge ținta sau scade.'],
-  notify_drop_percent:['Anunță scăderi de preț de minim (%)',''],
-  keep_history_days:['Păstrează istoricul (zile)','Prețurile și căutările mai vechi se șterg automat.'],
-  watch_interval_hours:['Reverificare produse urmărite (ore)','La câte ore se recaută automat produsele urmărite. 0 = oprit.'],
-  blocked_words:['Cuvinte blocate','Separate prin virgulă. Titlurile care le conțin nu apar niciodată.'],
-  comparator_fallback:['Magazine blocate: prețuri de pe ShopMania','Dacă un magazin e blocat sau pe pauză, ofertele lui apar din ShopMania, marcate „prin ShopMania”.'],
-  comparator_fallback_pages:['Pagini ShopMania deschise pentru asta (per căutare)','Mai multe = găsește mai multe magazine, dar face mai multe cereri. 0 = doar ce se vede deja în rezultate.'],
-  popular_cache_ttl:['Cache pentru căutările populare (secunde)','Căutările făcute de 3+ ori în ultimele 24h se refolosesc atâta timp. Mai puține cereri la magazine.'],
-  store_max_per_hour:['Cereri maxime pe oră la același magazin','Peste limită folosim rezultatele deja salvate. 0 = fără limită.'],
-  watch_hours:['Ore pentru reverificarea produselor urmărite','Interval în ora României, ex: 1-7 (noaptea). Gol = oricând.'],
+  store_timeout:['Max time per store (seconds)','How long we wait for a store to answer.'],
+  search_deadline:['Max time for a search (seconds)','After this long we show what we have; slow stores are marked.'],
+  cache_ttl:['Results cache (seconds)','How long we reuse a store\'s results without asking it again. Higher = fewer requests.'],
+  stale_ttl:['Fallback results (seconds)','If a store does not answer, we use its last good results, as long as they are no older than this.'],
+  per_host_concurrency:['Simultaneous requests per store','1–2 is polite; more raises the risk of being blocked.'],
+  per_host_interval:['Pause between requests to the same store (seconds)','Spaces the requests out so we are not limited.'],
+  retries:['Retries on temporary errors','Only on timeouts / 5xx errors, never on a block.'],
+  cooldown_minutes:['Pause after a block (minutes)','A store that answers 403/429 is not asked again for this long (or as long as it requests through Retry-After).'],
+  failures_before_cooldown:['Errors in a row before a pause','For timeouts and repeated errors.'],
+  default_limit:['Results shown by default',''],default_per_store:['Max products per store (default)','0 = no limit.'],
+  suspect_ratio:['Suspect price threshold','0.5 = offers under 50% of the median price get “Check the price”.'],
+  include_accessories:['Include accessories by default',''],include_refurbished:['Include refurbished / second-hand by default',''],
+  hide_out_of_stock:['Hide out-of-stock products by default',''],suggest_from_web:['Autocomplete also from ShopMania','Better suggestions for new products.'],autocorrect:['Fix typos','“samsng galaxy” is searched as “samsung galaxy”, based on the products already seen. The search page shows a link for the exact text.'],relaxed_retry:['Retry without color/capacity','If a store finds nothing for the full text, search again with the short version (the results are still filtered exactly).'],
+  extra_accessory_words:['Extra accessory words','Comma-separated. Titles starting with them are treated as accessories.'],
+  api_rate_per_minute:['Searches per minute per IP','Protects the server from abuse. 0 = no limit.'],
+  notify_url:['Notifications (URL)','ntfy: https://ntfy.sh/your-topic (the ntfy app on your phone) · Discord: the webhook link. You get a message when a watched product reaches its target or drops.'],
+  notify_drop_percent:['Notify of price drops of at least (%)',''],
+  keep_history_days:['Keep history (days)','Older prices and searches are deleted automatically.'],
+  watch_interval_hours:['Re-check watched products (hours)','How often watched products are searched again automatically. 0 = off.'],
+  blocked_words:['Blocked words','Comma-separated. Titles containing them never appear.'],
+  comparator_fallback:['Blocked stores: prices from ShopMania','If a store is blocked or paused, its offers come from ShopMania, marked “via ShopMania”.'],
+  comparator_fallback_pages:['ShopMania pages opened for this (per search)','More = finds more stores, but makes more requests. 0 = only what already shows in the results.'],
+  popular_cache_ttl:['Cache for popular searches (seconds)','Searches made 3+ times in the last 24h are reused for this long. Fewer requests to the stores.'],
+  store_max_per_hour:['Max requests per hour to the same store','Over the limit we use the results already saved. 0 = no limit.'],
+  watch_hours:['Hours for re-checking watched products','Range in Romanian time, e.g. 1-7 (at night). Empty = any time.'],
 };
 async function loadSettings(){
   const s=await api('settings');
@@ -333,14 +333,14 @@ async function loadSettings(){
     return `<div class="field ${full?'full':''}"><label>${label}</label><input type="${full?'text':'number'}" step="any" data-k="${k}" value="${esc(v)}">${help?`<div class="help">${help}</div>`:''}</div>`}).join('');
 }
 $('saveSet').onclick=async()=>{const v={};$('setForm').querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.type==='checkbox'?i.checked:i.value);
-  try{await api('settings',{method:'PUT',body:v});toast('Setări salvate (valorile în afara limitelor au fost ajustate)');loadSettings()}catch(e){toast(e.message,true)}};
-$('clearCache').onclick=async()=>{await api('cache/clear',{method:'POST'});toast('Cache golit')};
-$('testNotify').onclick=async()=>{try{await api('notify-test',{method:'POST'});toast('Notificare trimisă')}catch(e){toast(e.message,true)}};
+  try{await api('settings',{method:'PUT',body:v});toast('Settings saved (values outside the limits were adjusted)');loadSettings()}catch(e){toast(e.message,true)}};
+$('clearCache').onclick=async()=>{await api('cache/clear',{method:'POST'});toast('Cache cleared')};
+$('testNotify').onclick=async()=>{try{await api('notify-test',{method:'POST'});toast('Notification sent')}catch(e){toast(e.message,true)}};
 
-// ---------- securitate ----------
-$('savePw').onclick=async()=>{if($('pw1').value!==$('pw2').value)return toast('Parolele nu coincid',true);
-  try{await api('password',{method:'POST',body:{password:$('pw1').value}});toast('Parola a fost schimbată');setTimeout(()=>location.reload(),1200)}catch(e){toast(e.message,true)}};
-$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('import',{method:'POST',body:await f.text()});toast(`Importat · ${r.added} magazine noi · ${r.watches||0} produse urmărite${r.skipped?` · ${r.skipped} magazine invalide sărite`:""}`);loadStores?.();loadSettings?.()}catch(err){toast(err.message,true)}};
+// ---------- security ----------
+$('savePw').onclick=async()=>{if($('pw1').value!==$('pw2').value)return toast('The passwords do not match',true);
+  try{await api('password',{method:'POST',body:{password:$('pw1').value}});toast('The password was changed');setTimeout(()=>location.reload(),1200)}catch(e){toast(e.message,true)}};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('import',{method:'POST',body:await f.text()});toast(`Imported · ${r.added} new stores · ${r.watches||0} watched products${r.skipped?` · ${r.skipped} invalid stores skipped`:""}`);loadStores?.();loadSettings?.()}catch(err){toast(err.message,true)}};
 
 show((location.hash||'#overview').slice(1));
 </script>

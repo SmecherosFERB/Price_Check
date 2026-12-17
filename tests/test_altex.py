@@ -1,4 +1,4 @@
-"""Pagina de cautare altex.ro/cauta/?q= (Next.js): produsele din datele paginii sau din HTML."""
+"""The altex.ro/cauta/?q= search page (Next.js): products from the page data or from the HTML."""
 import json
 import sys
 from pathlib import Path
@@ -23,7 +23,7 @@ def test_next_data_page():
     assert [i["price"] for i in items] == [3999.99, 1799]
     assert items[0]["url"] == "https://altex.ro/telefon-samsung-galaxy-s24-256gb/cpd/SM-S921B/"
     assert items[0]["old_price"] == 4599.99 and items[0]["image"].startswith("https://lcdn.altex.ro/")
-    assert items[0]["stock"] == "In stoc" and items[1]["stock"] == "Stoc epuizat"
+    assert items[0]["stock"] == "In stock" and items[1]["stock"] == "Out of stock"
 
 
 def test_react_server_components_page():

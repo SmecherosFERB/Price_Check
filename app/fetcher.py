@@ -1,11 +1,11 @@
-"""Cereri catre magazine, politicoase ca sa nu fim limitati sau blocati.
+"""Polite requests to the stores, so we do not get limited or blocked.
 
-- maxim N cereri simultane catre acelasi site si o pauza minima intre ele
-- reincercare doar la erori temporare (timeout, 5xx), cu asteptare crescatoare
-- la 403/429 magazinul intra pe pauza (respectam Retry-After) in loc sa insistam
-- rezultatele se tin in cache; daca un magazin nu raspunde, folosim ultimele rezultate bune
-- cautarile populare stau mai mult in cache; la reverificare intrebam "s-a schimbat?" (ETag / 304)
-- maxim N cereri pe ora catre acelasi site; peste limita folosim ce avem deja
+- at most N simultaneous requests to the same site and a minimum pause between them
+- retry only on temporary errors (timeout, 5xx), with growing waits
+- on 403/429 the store is paused (Retry-After is honoured) instead of insisting
+- results are cached; if a store does not answer, we fall back on the last good results
+- popular searches stay in the cache longer; on re-check we ask "did it change?" (ETag / 304)
+- at most N requests per hour to the same site; over the limit we use what we already have
 """
 import asyncio
 import re
@@ -33,10 +33,10 @@ _host_last: dict[str, float] = {}
 _host_limit: dict[str, int] = {}
 _host_lock: dict[str, asyncio.Lock] = {}
 _cache: OrderedDict = OrderedDict()   # (store_id, query) -> (ts, items, validators)
-_host_hits: dict[str, deque] = {}     # site -> momentele cererilor din ultima ora
-_popular: dict[str, tuple] = {}       # cautare -> (cand am verificat, de cate ori s-a cautat in 24h)
-_inflight: dict = {}                  # aceeasi cautare in curs -> o singura cerere catre magazin
-EVENTS: deque = deque(maxlen=300)     # jurnal pentru admin: blocari, pauze, erori
+_host_hits: dict[str, deque] = {}     # site -> times of the requests in the last hour
+_popular: dict[str, tuple] = {}       # search -> (when we checked, how many times it was searched in 24h)
+_inflight: dict = {}                  # same search in progress -> a single request to the store
+EVENTS: deque = deque(maxlen=300)     # log for the admin: blocks, pauses, errors
 
 
 def log_event(store: dict, kind: str, text: str):
@@ -70,7 +70,7 @@ def clear_cache():
 
 
 def hourly_left(host: str, settings: dict) -> int | None:
-    """Cate cereri mai avem voie sa facem la site-ul asta in ora curenta (None = fara limita)."""
+    """How many more requests we may make to this site in the current hour (None = no limit)."""
     limit = int(settings.get("store_max_per_hour") or 0)
     if limit <= 0:
         return None
@@ -81,7 +81,7 @@ def hourly_left(host: str, settings: dict) -> int | None:
 
 
 def is_popular(q: str) -> bool:
-    """Cautata de cel putin 3 ori in ultimele 24h (verificam in baza cel mult o data pe minut)."""
+    """Searched at least 3 times in the last 24h (we check the database at most once a minute)."""
     qn = norm(q)
     hit = _popular.get(qn)
     if not hit or time.time() - hit[0] > 60:
@@ -102,9 +102,9 @@ def cache_ttl_for(q: str, settings: dict) -> float:
 
 
 async def _polite_slot(host: str, settings: dict):
-    """Asteapta randul la acelasi site: limita de cereri simultane + pauza minima intre cereri."""
+    """Wait for our turn at the same site: simultaneous-request limit + minimum pause between requests."""
     limit = max(1, int(settings["per_host_concurrency"]))
-    if _host_limit.get(host) != limit:  # setarea s-a schimbat din admin
+    if _host_limit.get(host) != limit:  # the setting was changed from the admin
         _host_sem[host], _host_limit[host] = asyncio.Semaphore(limit), limit
     sem = _host_sem[host]
     await sem.acquire()
@@ -134,26 +134,26 @@ def _retry_after(resp: httpx.Response, default: float) -> float:
 def explain(status: int | None = None, exc: Exception | None = None, prot: str | None = None) -> str:
     if exc is not None:
         if isinstance(exc, httpx.TimeoutException):
-            return "nu a răspuns la timp"
+            return "timed out"
         if isinstance(exc, httpx.ConnectError):
-            return "nu se poate conecta"
+            return "cannot connect"
         if isinstance(exc, httpx.ProxyError):
-            return "proxy-ul serverului a refuzat conexiunea"
+            return "the server proxy refused the connection"
         if isinstance(exc, (httpx.RemoteProtocolError, httpx.ReadError)):
-            return "conexiune întreruptă de magazin"
+            return "connection dropped by the store"
         if isinstance(exc, httpx.TooManyRedirects):
-            return "prea multe redirecționări"
+            return "too many redirects"
         if isinstance(exc, ValueError):
-            return "răspuns necunoscut"
+            return "unrecognized response"
         return type(exc).__name__
     if status in BLOCK_CODES:
-        return f"blocat anti-bot ({status}, {prot})" if prot else f"blocat anti-bot ({status})"
+        return f"blocked by anti-bot ({status}, {prot})" if prot else f"blocked by anti-bot ({status})"
     if status == 404:
-        return "adresa de căutare nu există (404)"
+        return "search address not found (404)"
     return f"HTTP {status}"
 
 
-# Ce protectie anti-bot are magazinul. Doar ca sa stii de ce e blocat; nu incercam sa o ocolim.
+# Which anti-bot protection the store uses. Only so you know why it is blocked; we never try to get around it.
 PROTECTIONS = (
     ("Cloudflare", ("cf-ray", "cf-mitigated"), ("just a moment", "cf-chl", "challenge-platform", "cf-browser-verification")),
     ("AWS WAF", ("x-amzn-waf-action", "x-amzn-waf"), ("awswaf", "aws-waf-token", "captcha.awswaf")),
@@ -165,7 +165,7 @@ PROTECTIONS = (
 
 
 def protection(status: int | None, headers=None, body: str = "") -> str | None:
-    """Numele protectiei anti-bot care a raspuns (Cloudflare, AWS WAF, DataDome...), daca o recunoastem."""
+    """Name of the anti-bot protection that answered (Cloudflare, AWS WAF, DataDome...), if we recognise it."""
     if status not in BLOCK_CODES and status not in (202, 503) and "captcha" not in body[:20000].lower():
         return None
     names = {k.lower() for k in (headers or {})}
@@ -180,22 +180,22 @@ def protection(status: int | None, headers=None, body: str = "") -> str | None:
 
 
 def diagnose(status: int, body: str, headers=None) -> str | None:
-    """Ce fel de pagina am primit: captcha, protectie anti-bot, pagina goala..."""
+    """What kind of page we got: captcha, anti-bot protection, empty page..."""
     low = body[:20000].lower()
     prot = protection(status, headers, body)
     if prot == "Cloudflare" or "just a moment" in low or "cf-chl" in low:
-        return "Cloudflare cere verificare de browser (anti-bot). Magazinul nu vrea cereri automate de la acest server"
+        return "Cloudflare asks for a browser check (anti-bot). The store does not accept automated requests from this server"
     if prot == "captcha" or (prot is None and "captcha" in low):
-        return "Magazinul cere captcha (trafic considerat automat)"
+        return "The store asks for a captcha (traffic considered automated)"
     if prot:
-        return f"Protecție anti-bot {prot}. Magazinul nu vrea cereri automate de la acest server"
+        return f"{prot} anti-bot protection. The store does not accept automated requests from this server"
     if status == 200 and len(body) < 2000:
-        return "Pagina primită e aproape goală (probabil se încarcă din JavaScript)"
+        return "The page received is almost empty (probably loaded with JavaScript)"
     return None
 
 
 async def probe(store: dict, q: str, settings: dict) -> dict:
-    """Pentru butonul Test din admin: o cerere directa, cu tot ce trebuie pentru diagnostic."""
+    """For the admin Test button: a direct request, with everything needed for diagnosis."""
     url = build_url(store["search_url"], q)
     headers = JSON_HEADERS if is_json(store["platform"]) else HTML_HEADERS
     host = urlparse(url).netloc
@@ -226,9 +226,9 @@ async def probe(store: dict, q: str, settings: dict) -> dict:
 
 
 async def fetch(store: dict, q: str, settings: dict, use_cache: bool = True, respect_cooldown: bool = True) -> dict:
-    """Intoarce {items, error, seconds, source: live|cache|stale|skipped}.
+    """Returns {items, error, seconds, source: live|cache|stale|skipped}.
 
-    Doua cautari identice in acelasi timp impart aceeasi cerere catre magazin."""
+    Two identical searches running at the same time share the same request to the store."""
     key = (store["id"], q.lower().strip(), use_cache, respect_cooldown)
     if key in _inflight:
         return dict(await asyncio.shield(_inflight[key]))
@@ -255,18 +255,18 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
         stale = cache_get(key, settings["stale_ttl"])
         until = time.strftime("%H:%M", time.localtime(store["cooldown_until"]))
         return {"items": stale[1] if stale else [], "seconds": 0.0, "source": "stale" if stale else "skipped",
-                "error": f"în pauză până la {until} ({store.get('last_error') or 'erori repetate'})",
+                "error": f"paused until {until} ({store.get('last_error') or 'repeated errors'})",
                 "age": time.time() - stale[0] if stale else None}
 
     url = build_url(store["search_url"], q)
     host = urlparse(url).netloc
-    if hourly_left(host, settings) == 0:  # limita pe ora atinsa: nu mai intrebam magazinul, folosim ce avem
+    if hourly_left(host, settings) == 0:  # hourly limit reached: we stop asking the store and use what we have
         stale = cache_get(key, settings["stale_ttl"])
         return {"items": stale[1] if stale else [], "seconds": 0.0, "source": "stale" if stale else "skipped",
-                "error": f"limita de {int(settings['store_max_per_hour'])} cereri pe oră atinsă",
+                "error": f"hourly limit of {int(settings['store_max_per_hour'])} requests reached",
                 "age": time.time() - stale[0] if stale else None}
     headers = JSON_HEADERS if is_json(store["platform"]) else HTML_HEADERS
-    old = _cache.get(key)  # rezultate mai vechi: intrebam magazinul daca s-a schimbat ceva de atunci
+    old = _cache.get(key)  # older results: we ask the store whether anything changed since
     validators = old[2] if old and len(old) > 2 and time.time() - old[0] < settings["stale_ttl"] else {}
     if validators.get("etag"):
         headers = {**headers, "If-None-Match": validators["etag"]}
@@ -282,28 +282,28 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
             r = await client().get(url, headers=headers, timeout=float(settings["store_timeout"]))
         except httpx.TimeoutException as e:
             error, timed_out = explain(exc=e), True
-        except Exception as e:  # noqa: BLE001 - conexiune picata, proxy etc.
+        except Exception as e:  # noqa: BLE001 - dropped connection, proxy etc.
             error = explain(exc=e)
         finally:
             sem.release()
         if timed_out:
-            break  # dupa un timeout nu mai reincercam: am pierde tot timpul cautarii
+            break  # after a timeout we do not retry: we would lose the whole search time
         if r is not None:
-            if r.status_code == 304 and old:  # nu s-a schimbat nimic: refolosim rezultatele, fara descarcare
+            if r.status_code == 304 and old:  # nothing changed: reuse the results, no download
                 cache_put(key, old[1], validators)
                 db.record_store_result(store["id"], True, time.time() - t0, found=len(old[1]))
                 return {"items": old[1], "error": None, "seconds": time.time() - t0, "source": "cache", "age": 0}
             if r.status_code in (200, 206):
                 new_validators = {k: v for k, v in (("etag", r.headers.get("etag")),
                                                     ("last_modified", r.headers.get("last-modified"))) if v}
-                try:  # parsarea pe un fir separat, ca sa nu blocheze celelalte magazine
+                try:  # parse on a separate thread, so the other stores are not blocked
                     items = await asyncio.to_thread(parse_store, store["platform"], r.text, str(r.url))
                     error = None
                 except Exception as e:  # noqa: BLE001
                     error = explain(exc=e if isinstance(e, ValueError) else ValueError(str(e)))
                 break
             error = explain(r.status_code, prot=protection(r.status_code, r.headers, r.text))
-            if r.status_code in BLOCK_CODES:  # nu insistam: punem magazinul pe pauza
+            if r.status_code in BLOCK_CODES:  # we do not insist: the store is paused
                 cooldown_until = time.time() + _retry_after(r, settings["cooldown_minutes"] * 60)
                 break
             if r.status_code not in TEMPORARY_CODES:
@@ -327,9 +327,9 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
     after = db.store(store["id"]) or {}
     if (after.get("cooldown_until") or 0) > time.time():
         until = time.strftime("%H:%M", time.localtime(after["cooldown_until"]))
-        log_event(store, "pause", f"{error} → pauză până la {until}")
+        log_event(store, "pause", f"{error} → paused until {until}")
     else:
-        log_event(store, "error", f"{error} (căutare: {q})")
+        log_event(store, "error", f"{error} (search: {q})")
     stale = cache_get(key, settings["stale_ttl"])
     if stale:
         return {"items": stale[1], "error": error, "seconds": seconds, "source": "stale", "age": time.time() - stale[0]}
@@ -337,8 +337,8 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
 
 
 async def fetch_page(url: str, settings: dict, parser, timeout: float | None = None):
-    """O pagina oarecare (ex: ofertele unui produs ShopMania), cu aceleasi reguli: cache, randul la site,
-    limita pe ora. Intoarce ce scoate parserul sau None daca pagina nu s-a putut citi."""
+    """Any page (e.g. the offers of a ShopMania product), with the same rules: cache, turn at the site,
+    hourly limit. Returns what the parser produces, or None if the page could not be read."""
     key = ("page", url)
     hit = cache_get(key, settings["cache_ttl"])
     if hit:
