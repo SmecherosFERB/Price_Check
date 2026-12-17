@@ -131,7 +131,7 @@ def _retry_after(resp: httpx.Response, default: float) -> float:
             return default
 
 
-def explain(status: int | None = None, exc: Exception | None = None) -> str:
+def explain(status: int | None = None, exc: Exception | None = None, prot: str | None = None) -> str:
     if exc is not None:
         if isinstance(exc, httpx.TimeoutException):
             return "nu a răspuns la timp"
@@ -147,19 +147,48 @@ def explain(status: int | None = None, exc: Exception | None = None) -> str:
             return "răspuns necunoscut"
         return type(exc).__name__
     if status in BLOCK_CODES:
-        return f"blocat anti-bot ({status})"
+        return f"blocat anti-bot ({status}, {prot})" if prot else f"blocat anti-bot ({status})"
     if status == 404:
         return "adresa de căutare nu există (404)"
     return f"HTTP {status}"
 
 
-def diagnose(status: int, body: str) -> str | None:
-    """Ce fel de pagina am primit: captcha, protectie Cloudflare, pagina goala..."""
+# Ce protectie anti-bot are magazinul. Doar ca sa stii de ce e blocat; nu incercam sa o ocolim.
+PROTECTIONS = (
+    ("Cloudflare", ("cf-ray", "cf-mitigated"), ("just a moment", "cf-chl", "challenge-platform", "cf-browser-verification")),
+    ("AWS WAF", ("x-amzn-waf-action", "x-amzn-waf"), ("awswaf", "aws-waf-token", "captcha.awswaf")),
+    ("DataDome", ("x-datadome", "x-dd-b"), ("captcha-delivery.com", "datadome")),
+    ("Akamai", ("akamai-grn", "x-akamai-session-info"), ("_abck", "akamai", "reference&#32;&#35;")),
+    ("Imperva", ("x-iinfo",), ("incapsula", "_incapsula_resource", "imperva")),
+    ("PerimeterX", ("x-px",), ("perimeterx", "px-captcha", "_pxhd")),
+)
+
+
+def protection(status: int | None, headers=None, body: str = "") -> str | None:
+    """Numele protectiei anti-bot care a raspuns (Cloudflare, AWS WAF, DataDome...), daca o recunoastem."""
+    if status not in BLOCK_CODES and status not in (202, 503) and "captcha" not in body[:20000].lower():
+        return None
+    names = {k.lower() for k in (headers or {})}
+    server = str((headers or {}).get("server", "")).lower()
     low = body[:20000].lower()
-    if "just a moment" in low or "cf-chl" in low or "challenge-platform" in low:
-        return "Cloudflare cere verificare de browser (anti-bot)"
-    if "captcha" in low or "awswaf" in low:
+    for name, hdrs, marks in PROTECTIONS:
+        if any(h in names for h in hdrs) or name.split()[0].lower() in server or any(m in low for m in marks):
+            return name
+    if "captcha" in low:
+        return "captcha"
+    return None
+
+
+def diagnose(status: int, body: str, headers=None) -> str | None:
+    """Ce fel de pagina am primit: captcha, protectie anti-bot, pagina goala..."""
+    low = body[:20000].lower()
+    prot = protection(status, headers, body)
+    if prot == "Cloudflare" or "just a moment" in low or "cf-chl" in low:
+        return "Cloudflare cere verificare de browser (anti-bot). Magazinul nu vrea cereri automate de la acest server"
+    if prot == "captcha" or (prot is None and "captcha" in low):
         return "Magazinul cere captcha (trafic considerat automat)"
+    if prot:
+        return f"Protecție anti-bot {prot}. Magazinul nu vrea cereri automate de la acest server"
     if status == 200 and len(body) < 2000:
         return "Pagina primită e aproape goală (probabil se încarcă din JavaScript)"
     return None
@@ -180,11 +209,12 @@ async def probe(store: dict, q: str, settings: dict) -> dict:
         sem.release()
     body = r.text
     out = {"url": url, "final_url": str(r.url), "status": r.status_code, "bytes": len(body),
-           "seconds": time.time() - t0, "items": [], "error": None, "hint": diagnose(r.status_code, body)}
+           "seconds": time.time() - t0, "items": [], "error": None,
+           "hint": diagnose(r.status_code, body, r.headers), "protection": protection(r.status_code, r.headers, body)}
     title = re.search(r"<title[^>]*>(.*?)</title>", body[:50000], re.I | re.S)
     out["page_title"] = re.sub(r"\s+", " ", title.group(1)).strip()[:120] if title else None
     if r.status_code not in (200, 206):
-        out["error"] = explain(r.status_code)
+        out["error"] = explain(r.status_code, prot=out["protection"])
     else:
         try:
             out["items"] = parse_store(store["platform"], body, str(r.url))
@@ -272,7 +302,7 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
                 except Exception as e:  # noqa: BLE001
                     error = explain(exc=e if isinstance(e, ValueError) else ValueError(str(e)))
                 break
-            error = explain(r.status_code)
+            error = explain(r.status_code, prot=protection(r.status_code, r.headers, r.text))
             if r.status_code in BLOCK_CODES:  # nu insistam: punem magazinul pe pauza
                 cooldown_until = time.time() + _retry_after(r, settings["cooldown_minutes"] * 60)
                 break

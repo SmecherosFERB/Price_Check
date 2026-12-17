@@ -252,7 +252,7 @@ async function testStore(id,btn){
     const s=STORES.find(x=>x.id===id);
     $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} produse</span>`} <span class="mut">în ${r.seconds}s</span></p>
       ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} lei</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
-      <div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b> · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · titlu pagină: <i>${esc(r.page_title||'—')}</i><br>
+      <div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b>${r.protection?' · protecție: <b>'+esc(r.protection)+'</b>':''} · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · titlu pagină: <i>${esc(r.page_title||'—')}</i><br>
         <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>
       ${r.hint?`<div class="alert">${esc(r.hint)}. De pe serverul tău de acasă poate merge; dacă nu, oprește magazinul — ofertele lui apar adesea și prin ShopMania.</div>`:''}
       ${r.found?'':(r.hint?'':'<p class="mut">Nu a găsit produse. Verifică adresa de căutare (deschide linkul de mai sus) sau încearcă platforma „Generic”.</p>')}

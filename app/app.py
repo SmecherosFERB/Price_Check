@@ -811,7 +811,7 @@ async def admin_test_store(store_id: str, body: dict = Body(default={})):
         db.reset_store(store_id)
     return {"found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2),
             "status": res.get("status"), "url": res["url"], "final_url": res.get("final_url"),
-            "page_title": res.get("page_title"), "bytes": res.get("bytes"), "hint": res.get("hint"),
+            "page_title": res.get("page_title"), "bytes": res.get("bytes"), "hint": res.get("hint"), "protection": res.get("protection"),
             "sample": [{k: i.get(k) for k in ("title", "price", "old_price", "stock", "url")} for i in res["items"][:5]]}
 
 
