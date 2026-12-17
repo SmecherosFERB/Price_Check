@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import os
+import random
 import re
 from contextlib import asynccontextmanager
 import statistics
@@ -102,6 +103,72 @@ async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -
     return res
 
 
+def merchant_key(name: str) -> str:
+    """"eMAG.ro", "www.emag.ro", "eMAG" -> "emag"; "PC Garage" / "pcgarage.ro" -> "pcgarage"."""
+    s = (name or "").lower().strip()
+    s = re.sub(r"^https?://", "", s)
+    s = re.sub(r"^www\.", "", s).split("/")[0]
+    s = re.sub(r"\.(ro|com|eu|net|shop)\b", "", s)
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+async def comparator_fallback(q: str, results: dict, chosen: list[dict], settings: dict, deadline: float):
+    """Magazinele care nu au raspuns (blocate, pe pauza, lente) primesc preturile lor de pe ShopMania.
+
+    1) produsele ShopMania vandute de un singur magazin il numesc direct;
+    2) pentru primele produse potrivite cu mai multe oferte deschidem pagina de oferte (cel mult N pagini).
+    Ofertele gasite sunt marcate "prin ShopMania"; linkul duce la pagina ShopMania a produsului."""
+    if not settings.get("comparator_fallback", True):
+        return
+    by_id = {s["id"]: s for s in chosen}
+    missing = {sid: by_id[sid] for sid, r in results.items()
+               if sid in by_id and not r.get("items") and r.get("error")
+               and not by_id[sid].get("comparator") and by_id[sid].get("kind") != "sh"}
+    sm_ids = [sid for sid in results if by_id.get(sid, {}).get("platform") == "shopmania"]
+    if not missing or not sm_ids:
+        return
+    want = {}
+    for st in missing.values():
+        want[merchant_key(st["name"])] = st
+        want[merchant_key(st.get("homepage") or st["search_url"])] = st
+    want.pop("", None)
+    extra_acc, blocked = word_set(settings["extra_accessory_words"]), word_set(settings["blocked_words"])
+    ok = lambda title: reject_reason(title, q, False, extra_acc, blocked) is None  # noqa: E731
+    found: dict[str, list] = {}
+
+    def add(st, item):
+        found.setdefault(st["id"], []).append({**item, "store": st["name"], "store_id": st["id"],
+                                               "color": st["color"], "via": "ShopMania", "seller": None,
+                                               "price_from": False})
+
+    matching = [it for sid in sm_ids for it in results[sid].get("items") or [] if ok(it["title"])]
+    for it in matching:  # 1) oferta unui singur magazin: ShopMania spune care
+        st = want.get(merchant_key(it.get("seller") or "")) if not it.get("price_from") else None
+        if st:
+            add(st, {k: it.get(k) for k in ("title", "price", "url", "image", "stock")})
+    pages = sorted((it for it in matching if it.get("price_from") and re.search(r"shopmania\.ro/.+/p-", it["url"])),
+                   key=lambda it: -relevance(it["title"], q))[:int(settings.get("comparator_fallback_pages") or 0)]
+    left = deadline - time.time()
+    if pages and left > 1.5:  # 2) paginile de oferte, doar daca mai avem timp
+        lists = await asyncio.gather(*(fetcher.fetch_page(it["url"], settings, parse_shopmania_offers,
+                                                          timeout=min(float(settings["store_timeout"]), left))
+                                       for it in pages))
+        for it, offers in zip(pages, lists):
+            for o in offers or []:
+                st = want.get(merchant_key(o.get("store") or ""))
+                if st and ok(o["title"]):
+                    add(st, {"title": o["title"], "price": o["price"], "url": it["url"], "image": it.get("image"),
+                             "stock": o.get("stock")})
+    for sid, items in found.items():
+        seen, uniq = set(), []
+        for i in sorted(items, key=lambda i: i["price"]):
+            k = (norm(i["title"]), i["price"])
+            if k not in seen:
+                seen.add(k)
+                uniq.append(i)
+        results[sid] = {**results[sid], "items": uniq, "source": "comparator", "via": "ShopMania"}
+
+
 async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None = None,
                      sh_ids: set | None = None) -> dict:
     """Cautare completa (fara streaming), folosita de produsele urmarite."""
@@ -110,7 +177,9 @@ async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None =
     opts = {**opts, "sh_ids": {s["id"] for s in chosen if s.get("kind") == "sh"}}
     names = {s["id"]: s["name"] for s in chosen}
     res = await asyncio.gather(*(fetch_store(s, q, settings) for s in chosen))
-    data = aggregate(q, {s["id"]: r for s, r in zip(chosen, res)}, opts, settings, names)
+    results = {s["id"]: r for s, r in zip(chosen, res)}
+    await comparator_fallback(q, results, chosen, settings, time.time() + float(settings["store_timeout"]))
+    data = aggregate(q, results, opts, settings, names)
     data.pop("_all_titles", None)
     return data
 
@@ -155,6 +224,16 @@ async def refresh_watch(w: dict, settings: dict):
                      f"{w['q']}: {price:.2f} lei la {best['store']} ({why}).", best["url"])
 
 
+def local_hour() -> int:
+    """Ora din Romania (serverul din Docker e de obicei pe UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+        from datetime import datetime
+        return datetime.now(ZoneInfo(os.getenv("TZ") or "Europe/Bucharest")).hour
+    except Exception:  # noqa: BLE001 - fara baza de fusuri orare: ora serverului
+        return time.localtime().tm_hour
+
+
 async def watch_loop():
     """In fundal: reverifica produsele urmarite, cate unul, cu pauze (politicos cu magazinele)."""
     await asyncio.sleep(30)
@@ -163,11 +242,11 @@ async def watch_loop():
             settings = db.settings()
             hours = float(settings["watch_interval_hours"])
             db.cleanup(int(settings["keep_history_days"]))
-            if hours > 0:
+            if hours > 0 and db.hour_allowed(settings.get("watch_hours", ""), local_hour()):
                 for w in db.watches():
                     if time.time() - (w["last_run"] or 0) >= hours * 3600:
                         await refresh_watch(w, settings)
-                        await asyncio.sleep(20)
+                        await asyncio.sleep(random.uniform(20, 60))  # distantate, nu in rafala
         except Exception:  # noqa: BLE001 - bucla nu trebuie sa se opreasca
             pass
         await asyncio.sleep(300)
@@ -239,7 +318,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         status.append({"id": sid, "store": store_names.get(sid, sid), "found": len(res["items"]),
                        "matched": matched, "error": res.get("error"), "seconds": round(res.get("seconds") or 0, 1),
                        "source": res.get("source"), "age": round(res["age"]) if res.get("age") else None,
-                       "relaxed": res.get("relaxed")})
+                       "relaxed": res.get("relaxed"), "via": res.get("via")})
 
     # pretul suspect se calculeaza inainte de duplicate, ca la acelasi titlu sa ramana oferta credibila
     # (anunturile second hand sunt firesc mai ieftine: nu intra in mediana si nu sunt marcate suspecte)
@@ -333,7 +412,7 @@ def finish(q: str, data: dict, opts: dict):
             h = hist.get(o["url"])
             if h and h["days"] >= 2:
                 o["history"] = h
-        db.record_prices([o for o in data["offers"] if not o.get("price_from")])
+        db.record_prices([o for o in data["offers"] if not o.get("price_from") and not o.get("via")])
         names = [model_name(t) for t in [o["title"] for o in data["offers"] if not o.get("sh")] + titles[:300]
                  if not is_accessory(t, q)]
         db.remember_names([(norm(n), n) for n in names if len(norm(n)) >= 4])
@@ -412,8 +491,14 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                 break
         return results
 
+    async def collect_all(on_update=None):
+        results = await collect(on_update)
+        # magazinele blocate primesc preturile de pe ShopMania (cu o mica marja peste timpul cautarii)
+        await comparator_fallback(q, results, chosen, settings, max(deadline, time.time() + 4))
+        return results
+
     if not stream:
-        results = await collect()
+        results = await collect_all()
         return {**finish(q, aggregate(q, results, opts, settings, names), opts), "corrected_from": corrected_from}
 
     queue: asyncio.Queue = asyncio.Queue()
@@ -426,7 +511,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                          "corrected_from": corrected_from})
 
     async def producer():
-        results = await collect(on_update)
+        results = await collect_all(on_update)
         data = finish(q, aggregate(q, results, opts, settings, names), opts)
         await queue.put({"type": "final", "remaining": 0, "total_stores": len(chosen), **data,
                          "corrected_from": corrected_from})
@@ -549,14 +634,11 @@ async def api_offers(url: str, q: str = ""):
     host = urlparse(url).netloc
     if urlparse(url).scheme != "https" or not (host == "www.shopmania.ro" or host == "shopmania.ro"):
         raise HTTPException(400, "Doar pagini de produs ShopMania")
-    try:
-        r = await fetcher.client().get(url, headers=fetcher.HTML_HEADERS, timeout=12)
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, fetcher.explain(exc=e))
-    if r.status_code != 200:
-        raise HTTPException(502, fetcher.explain(r.status_code))
-    offers = parse_shopmania_offers(r.text, url)
     settings = db.settings()
+    offers = await fetcher.fetch_page(url, settings, parse_shopmania_offers)
+    if offers is None:
+        raise HTTPException(502, "ShopMania nu a răspuns. Încearcă din nou puțin mai târziu.")
+    offers = [dict(o) for o in offers]
     for o in offers:
         o["match"] = not q or reject_reason(o["title"], q, False, word_set(settings["extra_accessory_words"])) is None
         o["out_of_stock"] = is_out_of_stock(o.get("stock"))

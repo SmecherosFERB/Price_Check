@@ -126,7 +126,8 @@ button,input,select{font:inherit;color:inherit}
 .b{font-size:11.5px;font-weight:550;padding:0 6px;border-radius:5px;line-height:18px}
 .b.best{background:var(--good-bg);color:var(--good)}
 .b.sh{background:var(--sh-bg);color:var(--sh)}
-.b.oos{background:var(--panel2);color:var(--mut)}.b.ref{background:var(--acc-bg);color:var(--acc)}
+.b.oos{background:var(--panel2);color:var(--mut)}.b.via{background:var(--panel2);color:var(--mut)}
+.pill .via{color:var(--faint)}.pill.comparator::before{background:var(--warn)}.b.ref{background:var(--acc-bg);color:var(--acc)}
 .b.sus{background:var(--warn-bg);color:var(--warn)}.b.low{background:var(--good-bg);color:var(--good)}
 .price{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .price b{font-size:19px;font-weight:600;letter-spacing:-.5px}.price small{color:var(--mut);margin-left:3px;font-size:12px}
@@ -393,10 +394,10 @@ function render(){
     <div class="stat"><span>Magazine cu oferte</span><b>${s.stores_with_offers} / ${d.stores.length}</b></div></div>`;
   const short=e=>/pauză/.test(e)?'pauză':/blocat/.test(e)?'blocat':/timp|lent/.test(e)?'timeout':/404/.test(e)?'adresă greșită':'eroare';
   const shownBy={};(d.offers||[]).forEach(o=>shownBy[o.store_id]=(shownBy[o.store_id]||0)+1);
-  const pill=st=>{const bad=st.error&&st.source!=='stale';const sh=shownBy[st.id]||0;
-    const tip=`${st.found} produse găsite, ${st.matched} potrivite${st.matched>sh?`, ${sh} afișate (limita per magazin)`:''} · ${st.seconds}s${st.source==='cache'?' · din cache':''}${st.source==='stale'?' · rezultate mai vechi':''}${st.relaxed?' · căutat ca „'+st.relaxed+'”':''}${st.error?' · '+st.error:''}`;
-    return `<span class="pill ${bad?'err':st.source==='stale'?'stale':'ok'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):(st.matched>sh?`${sh}/${st.matched}`:st.matched)}</b>${st.source==='stale'?' (vechi)':''}</span>`};
-  const okS=d.stores.filter(st=>!st.error||st.source==='stale').sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&st.source!=='stale');
+  const pill=st=>{const bad=st.error&&st.source!=='stale'&&st.source!=='comparator';const sh=shownBy[st.id]||0;
+    const tip=`${st.found} produse găsite, ${st.matched} potrivite${st.matched>sh?`, ${sh} afișate (limita per magazin)`:''} · ${st.seconds}s${st.source==='cache'?' · din cache':''}${st.source==='stale'?' · rezultate mai vechi':''}${st.via?` · magazinul nu a răspuns; prețuri luate de pe ${st.via}`:''}${st.relaxed?' · căutat ca „'+st.relaxed+'”':''}${st.error?' · '+st.error:''}`;
+    return `<span class="pill ${bad?'err':st.source==='stale'?'stale':st.source==='comparator'?'comparator':'ok'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):(st.matched>sh?`${sh}/${st.matched}`:st.matched)}</b>${st.source==='stale'?' (vechi)':''}${st.via?` <span class="via">prin ${esc(st.via)}</span>`:''}</span>`};
+  const okS=d.stores.filter(st=>!st.error||st.source==='stale'||st.source==='comparator').sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&st.source!=='stale'&&st.source!=='comparator');
   h+='<div class="pills">'+okS.map(pill).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} în așteptare…</span>`:'')+
     (badS.length?`<span class="pill err more" id="moreErr">${badS.length} indisponibile</span><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(pill).join('')}</div>`:'')+'</div>';
   if(d.corrected_from)h+=`<div class="dym">Am căutat „<b>${esc(d.query)}</b>” (ai scris „${esc(d.corrected_from)}”). <a data-exact="${esc(d.corrected_from)}">Caută exact „${esc(d.corrected_from)}”</a></div>`;
@@ -430,6 +431,7 @@ function render(){
           ${isBest?'<span class="b best">Cel mai bun preț</span>':''}
           ${o.out_of_stock?'<span class="b oos">Fără stoc</span>':''}${o.colors>1?`<span title="Aceeași ofertă există și în alte culori, la același preț">+${o.colors-1} culori</span>`:''}
           ${o.sh?`<span class="b sh" title="Anunț second hand${o.sh_state?' · stare: '+esc(o.sh_state):''}">Second hand${o.sh_state?', '+esc(o.sh_state.toLowerCase()):''}</span>`:o.refurbished?'<span class="b ref">Resigilat</span>':''}
+          ${o.via?`<span class="b via" title="Magazinul nu a răspuns acum; prețul e cel afișat pe ${esc(o.via)}. Linkul duce la ${esc(o.via)}.">prin ${esc(o.via)}</span>`:''}
           ${o.location?`<span>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="Prețul din anunț e în euro; l-am convertit aproximativ în lei">(${esc(o.orig_price)})</span>`:''}
           ${o.suspect?'<span class="b sus" title="Prețul e mult sub celelalte oferte. Poate fi accesoriu, alt model sau o greșeală.">Verifică prețul</span>':''}
           ${lowNow?'<span class="b low">minim 30 zile</span>':''}${drop>=3?`<span class="b low" title="Față de cel mai mare preț văzut în ultimele 30 de zile (${fmt(o.history.max)} lei)">↓ ${drop}%</span>`:''}

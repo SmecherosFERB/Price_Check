@@ -4,6 +4,8 @@
 - reincercare doar la erori temporare (timeout, 5xx), cu asteptare crescatoare
 - la 403/429 magazinul intra pe pauza (respectam Retry-After) in loc sa insistam
 - rezultatele se tin in cache; daca un magazin nu raspunde, folosim ultimele rezultate bune
+- cautarile populare stau mai mult in cache; la reverificare intrebam "s-a schimbat?" (ETag / 304)
+- maxim N cereri pe ora catre acelasi site; peste limita folosim ce avem deja
 """
 import asyncio
 import re
@@ -15,6 +17,7 @@ from urllib.parse import urlparse
 import httpx
 
 import db
+from matching import norm
 from stores import UA, build_url, is_json, parse_store
 
 HTML_HEADERS = {"User-Agent": UA, "Accept-Language": "ro-RO,ro;q=0.9,en;q=0.8",
@@ -29,7 +32,9 @@ _host_sem: dict[str, asyncio.Semaphore] = {}
 _host_last: dict[str, float] = {}
 _host_limit: dict[str, int] = {}
 _host_lock: dict[str, asyncio.Lock] = {}
-_cache: OrderedDict = OrderedDict()   # (store_id, query) -> (ts, items)
+_cache: OrderedDict = OrderedDict()   # (store_id, query) -> (ts, items, validators)
+_host_hits: dict[str, deque] = {}     # site -> momentele cererilor din ultima ora
+_popular: dict[str, tuple] = {}       # cautare -> (cand am verificat, de cate ori s-a cautat in 24h)
 _inflight: dict = {}                  # aceeasi cautare in curs -> o singura cerere catre magazin
 EVENTS: deque = deque(maxlen=300)     # jurnal pentru admin: blocari, pauze, erori
 
@@ -53,8 +58,8 @@ def cache_get(key, max_age: float):
     return None
 
 
-def cache_put(key, items):
-    _cache[key] = (time.time(), items)
+def cache_put(key, items, validators: dict | None = None):
+    _cache[key] = (time.time(), items, validators or {})
     _cache.move_to_end(key)
     while len(_cache) > 3000:
         _cache.popitem(last=False)
@@ -62,6 +67,38 @@ def cache_put(key, items):
 
 def clear_cache():
     _cache.clear()
+
+
+def hourly_left(host: str, settings: dict) -> int | None:
+    """Cate cereri mai avem voie sa facem la site-ul asta in ora curenta (None = fara limita)."""
+    limit = int(settings.get("store_max_per_hour") or 0)
+    if limit <= 0:
+        return None
+    hits = _host_hits.setdefault(host, deque())
+    while hits and hits[0] < time.time() - 3600:
+        hits.popleft()
+    return max(0, limit - len(hits))
+
+
+def is_popular(q: str) -> bool:
+    """Cautata de cel putin 3 ori in ultimele 24h (verificam in baza cel mult o data pe minut)."""
+    qn = norm(q)
+    hit = _popular.get(qn)
+    if not hit or time.time() - hit[0] > 60:
+        try:
+            hit = (time.time(), db.recent_search_count(qn))
+        except Exception:  # noqa: BLE001
+            hit = (time.time(), 0)
+        _popular[qn] = hit
+        if len(_popular) > 2000:
+            _popular.clear()
+    return hit[1] >= 3
+
+
+def cache_ttl_for(q: str, settings: dict) -> float:
+    ttl = float(settings["cache_ttl"])
+    pop = float(settings.get("popular_cache_ttl") or 0)
+    return max(ttl, pop) if pop > ttl and is_popular(q) else ttl
 
 
 async def _polite_slot(host: str, settings: dict):
@@ -77,6 +114,7 @@ async def _polite_slot(host: str, settings: dict):
         if wait > 0:
             await asyncio.sleep(wait)
         _host_last[host] = time.time()
+        _host_hits.setdefault(host, deque()).append(time.time())
     return sem
 
 
@@ -178,7 +216,7 @@ async def fetch(store: dict, q: str, settings: dict, use_cache: bool = True, res
 async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_cooldown: bool) -> dict:
     key = (store["id"], q.lower().strip())
     if use_cache:
-        hit = cache_get(key, settings["cache_ttl"])
+        hit = cache_get(key, cache_ttl_for(q, settings))
         if hit:
             return {"items": hit[1], "error": None, "seconds": 0.0, "source": "cache", "age": time.time() - hit[0]}
 
@@ -192,10 +230,21 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
 
     url = build_url(store["search_url"], q)
     host = urlparse(url).netloc
+    if hourly_left(host, settings) == 0:  # limita pe ora atinsa: nu mai intrebam magazinul, folosim ce avem
+        stale = cache_get(key, settings["stale_ttl"])
+        return {"items": stale[1] if stale else [], "seconds": 0.0, "source": "stale" if stale else "skipped",
+                "error": f"limita de {int(settings['store_max_per_hour'])} cereri pe oră atinsă",
+                "age": time.time() - stale[0] if stale else None}
     headers = JSON_HEADERS if is_json(store["platform"]) else HTML_HEADERS
+    old = _cache.get(key)  # rezultate mai vechi: intrebam magazinul daca s-a schimbat ceva de atunci
+    validators = old[2] if old and len(old) > 2 and time.time() - old[0] < settings["stale_ttl"] else {}
+    if validators.get("etag"):
+        headers = {**headers, "If-None-Match": validators["etag"]}
+    if validators.get("last_modified"):
+        headers = {**headers, "If-Modified-Since": validators["last_modified"]}
     attempts = 1 + max(0, int(settings["retries"]))
     t0 = time.time()
-    error, cooldown_until, items = None, None, None
+    error, cooldown_until, items, new_validators = None, None, None, {}
     for attempt in range(attempts):
         sem = await _polite_slot(host, settings)
         r, timed_out = None, False
@@ -210,7 +259,13 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
         if timed_out:
             break  # dupa un timeout nu mai reincercam: am pierde tot timpul cautarii
         if r is not None:
+            if r.status_code == 304 and old:  # nu s-a schimbat nimic: refolosim rezultatele, fara descarcare
+                cache_put(key, old[1], validators)
+                db.record_store_result(store["id"], True, time.time() - t0, found=len(old[1]))
+                return {"items": old[1], "error": None, "seconds": time.time() - t0, "source": "cache", "age": 0}
             if r.status_code in (200, 206):
+                new_validators = {k: v for k, v in (("etag", r.headers.get("etag")),
+                                                    ("last_modified", r.headers.get("last-modified"))) if v}
                 try:  # parsarea pe un fir separat, ca sa nu blocheze celelalte magazine
                     items = await asyncio.to_thread(parse_store, store["platform"], r.text, str(r.url))
                     error = None
@@ -232,7 +287,7 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
             it["store"] = store["name"]
             it["store_id"] = store["id"]
             it["color"] = store["color"]
-        cache_put(key, items)
+        cache_put(key, items, new_validators)
         db.record_store_result(store["id"], True, seconds, found=len(items))
         return {"items": items, "error": None, "seconds": seconds, "source": "live"}
 
@@ -249,3 +304,30 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
     if stale:
         return {"items": stale[1], "error": error, "seconds": seconds, "source": "stale", "age": time.time() - stale[0]}
     return {"items": [], "error": error, "seconds": seconds, "source": "live"}
+
+
+async def fetch_page(url: str, settings: dict, parser, timeout: float | None = None):
+    """O pagina oarecare (ex: ofertele unui produs ShopMania), cu aceleasi reguli: cache, randul la site,
+    limita pe ora. Intoarce ce scoate parserul sau None daca pagina nu s-a putut citi."""
+    key = ("page", url)
+    hit = cache_get(key, settings["cache_ttl"])
+    if hit:
+        return hit[1]
+    host = urlparse(url).netloc
+    if hourly_left(host, settings) == 0:
+        return None
+    sem = await _polite_slot(host, settings)
+    try:
+        r = await client().get(url, headers=HTML_HEADERS, timeout=timeout or float(settings["store_timeout"]))
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        sem.release()
+    if r.status_code != 200:
+        return None
+    try:
+        items = await asyncio.to_thread(parser, r.text, str(r.url))
+    except Exception:  # noqa: BLE001
+        return None
+    cache_put(key, items)
+    return items

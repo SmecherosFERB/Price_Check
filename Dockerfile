@@ -3,7 +3,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONUNBUFFERED=1 DATA_DIR=/data \
     FORWARDED_ALLOW_IPS="127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
 WORKDIR /app
 RUN pip install -q --no-cache-dir --root-user-action=ignore \
-      "fastapi==0.115.*" "uvicorn==0.32.*" "httpx==0.27.*" beautifulsoup4 lxml
+      "fastapi==0.115.*" "uvicorn==0.32.*" "httpx==0.27.*" beautifulsoup4 lxml tzdata
 COPY app/ /app/
 RUN mkdir -p /data
 VOLUME /data

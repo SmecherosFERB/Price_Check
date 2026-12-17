@@ -319,6 +319,11 @@ const SET_META={
   keep_history_days:['Păstrează istoricul (zile)','Prețurile și căutările mai vechi se șterg automat.'],
   watch_interval_hours:['Reverificare produse urmărite (ore)','La câte ore se recaută automat produsele urmărite. 0 = oprit.'],
   blocked_words:['Cuvinte blocate','Separate prin virgulă. Titlurile care le conțin nu apar niciodată.'],
+  comparator_fallback:['Magazine blocate: prețuri de pe ShopMania','Dacă un magazin e blocat sau pe pauză, ofertele lui apar din ShopMania, marcate „prin ShopMania”.'],
+  comparator_fallback_pages:['Pagini ShopMania deschise pentru asta (per căutare)','Mai multe = găsește mai multe magazine, dar face mai multe cereri. 0 = doar ce se vede deja în rezultate.'],
+  popular_cache_ttl:['Cache pentru căutările populare (secunde)','Căutările făcute de 3+ ori în ultimele 24h se refolosesc atâta timp. Mai puține cereri la magazine.'],
+  store_max_per_hour:['Cereri maxime pe oră la același magazin','Peste limită folosim rezultatele deja salvate. 0 = fără limită.'],
+  watch_hours:['Ore pentru reverificarea produselor urmărite','Interval în ora României, ex: 1-7 (noaptea). Gol = oricând.'],
 };
 async function loadSettings(){
   const s=await api('settings');

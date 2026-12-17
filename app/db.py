@@ -1,6 +1,7 @@
 """Baza de date SQLite: magazine, setari globale, istoric cautari, istoric preturi, nume de produse."""
 import hashlib
 import json
+import re
 import os
 import secrets
 import sqlite3
@@ -36,6 +37,11 @@ DEFAULT_SETTINGS = {
     "watch_interval_hours": 6.0,    # la cate ore reverificam produsele urmarite (0 = oprit)
     "notify_url": "",               # ntfy.sh/<topic>, webhook Discord sau orice URL care primeste POST
     "notify_drop_percent": 5.0,     # anunta si cand pretul scade cu cel putin atat (%)
+    "comparator_fallback": True,    # magazin blocat -> pretul lui de pe ShopMania (marcat "prin ShopMania")
+    "comparator_fallback_pages": 3, # cate pagini de produs ShopMania deschidem pentru asta, la o cautare
+    "popular_cache_ttl": 3600,      # cautarile facute de 3+ ori in 24h se refolosesc atatea secunde
+    "store_max_per_hour": 120,      # cereri maxime pe ora catre acelasi site (0 = fara limita)
+    "watch_hours": "",              # ore in care se reverifica produsele urmarite, ex: 1-7 (gol = oricand)
     "keep_history_days": 180,       # cat timp pastram istoricul de preturi si cautari      # cautari pe minut de la acelasi IP (protejeaza serverul); 0 = fara limita
 }
 
@@ -112,8 +118,26 @@ SETTING_LIMITS = {
     "per_host_concurrency": (1, 8), "per_host_interval": (0, 10), "retries": (0, 3), "cooldown_minutes": (1, 1440),
     "failures_before_cooldown": (1, 20), "default_limit": (1, 300), "default_per_store": (0, 100),
     "suspect_ratio": (0, 1), "api_rate_per_minute": (0, 1000), "watch_interval_hours": (0, 168),
-    "notify_drop_percent": (0, 90), "keep_history_days": (7, 3650),
+    "notify_drop_percent": (0, 90), "keep_history_days": (7, 3650), "comparator_fallback_pages": (0, 6),
+    "popular_cache_ttl": (0, 7 * 86400), "store_max_per_hour": (0, 5000),
 }
+
+
+def parse_hours(text: str) -> tuple[int, int] | None:
+    """"1-7" -> (1, 7); "22-6" trece peste miezul noptii. None daca e scris gresit."""
+    m = re.fullmatch(r"\s*(\d{1,2})\s*-\s*(\d{1,2})\s*", text or "")
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 23:
+        return None
+    return int(m.group(1)), int(m.group(2))
+
+
+def hour_allowed(text: str, hour: int) -> bool:
+    """True daca ora e in interval (capatul de final inclus: 1-7 = de la 1:00 pana la 7:59)."""
+    rng = parse_hours(text) if text else None
+    if rng is None:
+        return True
+    a, b = rng
+    return a <= hour <= b if a <= b else (hour >= a or hour <= b)
 
 
 def save_settings(values: dict) -> dict:
@@ -138,6 +162,8 @@ def save_settings(values: dict) -> dict:
             v = type(v)(min(max(v, lo), hi))
         if k == "notify_url" and v and not v.startswith(("https://", "http://")):
             raise ValueError("URL-ul de notificare trebuie să înceapă cu https://")
+        if k == "watch_hours" and v and parse_hours(v) is None:
+            raise ValueError("Orele trebuie scrise ca interval, ex: 1-7 sau 22-6 (ore între 0 și 23)")
         cur[k] = v
         pending[k] = v
     for k, v in pending.items():  # salvam doar daca toate valorile sunt valide
@@ -284,6 +310,10 @@ def reset_store(store_id: str):
 
 def log_search(qtext: str, qn: str, results: int):
     x("INSERT INTO searches(q, qn, ts, results) VALUES(?,?,?,?)", (qtext, qn, time.time(), results))
+
+
+def recent_search_count(qn: str, seconds: float = 86400) -> int:
+    return q("SELECT COUNT(*) AS n FROM searches WHERE qn=? AND ts>?", (qn, time.time() - seconds))[0]["n"]
 
 
 def popular_searches(limit: int = 20) -> list[dict]:

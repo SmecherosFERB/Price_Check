@@ -9,7 +9,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    "compatibil", "compatibila", "compatibile", "pentru", "inlocuire", "replacement",
                    "case", "cover", "strap", "charger", "cable", "stand", "holder", "mount", "cage", "grip",
                    "geanta", "rucsac", "filtru", "trepied", "telecomanda", "manson", "bumper", "lens", "protector",
-                   "acopera", "etui", "toc", "breloc", "sleeve", "pouch", "joc", "jocuri",
+                   "acopera", "etui", "toc", "breloc", "sleeve", "pouch", "joc", "jocuri", "panou", "panouri", "faceplate",
                    # anunturi din alte tari (ex: Vinted): husa / folie / incarcator
                    "obal", "pouzdro", "kryt", "tok", "hulle", "huelle", "schutzhulle", "etui", "funda", "custodia",
                    "nabijecka", "sklo"}
