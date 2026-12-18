@@ -133,6 +133,12 @@ section{display:none}section.on{display:block}
     <p class="mut">Tip: if the starting link is not recognised, search for something on the store's site and paste the link of the results page — the searched term automatically becomes {q}.</p>
   </div>
   <div class="card">
+    <h2>Suggested Romanian stores</h2>
+    <p class="mut">Well-known Romanian retailers. Many of them block automated requests depending on where the server runs, so each one is tested <b>from this server</b> and added only if it returns products. A blocked store is reported and left out.</p>
+    <div class="actions"><button class="btn" id="sugRun">Test from this server and add the ones that work</button><span class="mut" id="sugInfo"></span></div>
+    <div class="res" id="sugRes"></div>
+  </div>
+  <div class="card">
     <h2>Add manually</h2>
     <div class="form">
       <div class="field"><label>Name</label><input type="text" id="mName" placeholder="My store"></div>
@@ -194,7 +200,7 @@ $('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?
 
 document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>show(a.dataset.s));
 function show(s){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));location.hash=s;
-  ({overview:loadOverview,stores:loadStores,add:loadPlatforms,settings:loadSettings})[s]?.()}
+  ({overview:loadOverview,stores:loadStores,add:()=>{loadPlatforms();loadSuggested()},settings:loadSettings})[s]?.()}
 
 // ---------- overview ----------
 async function loadOverview(){
@@ -296,6 +302,31 @@ $('detect').onclick=async()=>{
 };
 $('mAdd').onclick=async()=>{try{await api('stores',{method:'POST',body:{name:$('mName').value,platform:$('mPlat').value,search_url:$('mUrl').value,color:$('mColor').value,comparator:$('mComp').checked,kind:$('mKind').value}});
   toast('Added');$('mName').value=$('mUrl').value='';}catch(e){toast(e.message,true)}};
+
+// ---------- suggested stores ----------
+let SUG=[];
+const sugRow=(s,html)=>`<div class="r" data-id="${esc(s.id)}"><b>${esc(s.name)}</b> ${html}</div>`;
+async function loadSuggested(){
+  SUG=await api('stores/suggested');
+  $('sugRes').innerHTML=SUG.map(s=>sugRow(s,s.exists?'<span class="tag ok">already in the list</span>':'<span class="mut">not tested yet</span>')).join('');
+  $('sugRun').disabled=!SUG.some(s=>!s.exists);
+}
+$('sugRun').onclick=async()=>{
+  const todo=SUG.filter(s=>!s.exists);let done=0,added=0;$('sugRun').disabled=true;
+  const set=(s,html)=>{const el=$('sugRes').querySelector(`[data-id="${s.id}"]`);if(el)el.innerHTML=`<b>${esc(s.name)}</b> ${html}`};
+  const queue=[...todo];
+  await Promise.all([0,1,2].map(async()=>{ // 3 at a time: different sites, so this stays polite
+    for(let s;(s=queue.shift());){
+      set(s,'<span class="mut">testing…</span>');
+      try{const r=await api('stores/suggested/'+s.id,{method:'POST'});
+        if(r.status==='added'){added++;set(s,`<span class="tag ok">added · ${r.found} products</span> <span class="mut">${esc((r.sample||[]).map(x=>x.title).join(' · ').slice(0,90))}</span>`)}
+        else if(r.status==='exists')set(s,'<span class="tag ok">already in the list</span>');
+        else set(s,`<span class="tag bad">${esc(r.error||'failed')}</span> <span class="mut">not added</span>`);
+      }catch(e){set(s,`<span class="tag bad">${esc(e.message)}</span>`)}
+      $('sugInfo').textContent=`${++done}/${todo.length} tested · ${added} added`;
+    }}));
+  $('sugInfo').textContent=`Done: ${added} of ${todo.length} added. Check them in the Stores page.`;
+};
 
 // ---------- settings ----------
 const SET_META={

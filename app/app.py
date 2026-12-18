@@ -19,7 +19,8 @@ import detect
 import fetcher
 from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
-from stores import BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, parse_shopmania, parse_shopmania_offers
+from stores import (BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, SUGGESTED_STORES, parse_shopmania,
+                    parse_shopmania_offers)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"over per-store limit": 0, "other color": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
@@ -749,6 +750,47 @@ async def admin_add_store(body: dict = Body(...)):
     if body.get("platform") not in PLATFORMS:
         body["platform"] = "generic"
     return db.add_store(body)
+
+
+def _known_hosts() -> set:
+    return {detect.base_of(s["homepage"] or s["search_url"]).replace("www.", "") for s in db.stores()}
+
+
+@app.get("/api/admin/stores/suggested", dependencies=[Depends(require_admin)])
+async def admin_suggested():
+    """The suggested Romanian stores, and which of them are already in the list."""
+    have = _known_hosts()
+    return [{"id": s["id"], "name": s["name"], "url": s["url"],
+             "exists": detect.base_of(s["url"].split("{")[0]).replace("www.", "") in have} for s in SUGGESTED_STORES]
+
+
+@app.post("/api/admin/stores/suggested/{sid}", dependencies=[Depends(require_admin)])
+async def admin_test_suggested(sid: str):
+    """Test one suggested store from THIS server and add it only if it returns products.
+
+    A store that answers with a block or a captcha is reported as such and left out; nothing is done to get around it."""
+    sug = next((s for s in SUGGESTED_STORES if s["id"] == sid), None)
+    if not sug:
+        raise HTTPException(404, "Unknown suggestion")
+    if detect.base_of(sug["url"].split("{")[0]).replace("www.", "") in _known_hosts():
+        return {"id": sid, "status": "exists"}
+    settings = db.settings()
+    try:
+        info = await detect.analyse(fetcher.client(), sug["url"], fetcher.HTML_HEADERS)
+    except Exception as e:  # noqa: BLE001
+        return {"id": sid, "status": "failed", "error": f"could not open the site ({type(e).__name__})"}
+    trial = {"id": "_test", "name": sug["name"], "color": sug["color"], **{**info, "name": sug["name"]}}
+    res = {"items": [], "error": None}
+    for term in ("samsung", "televizor"):  # a store may not sell the first one
+        res = await fetcher.fetch(trial, term, settings, use_cache=False, respect_cooldown=False)
+        if res["items"]:
+            break
+    if not res["items"]:
+        return {"id": sid, "status": "failed", "search_url": info["search_url"],
+                "error": res["error"] or "no products found (the search address may be different)"}
+    saved = db.add_store({**info, "name": sug["name"], "color": sug["color"], "verified": True, "kind": "shop"})
+    return {"id": sid, "status": "added", "found": len(res["items"]), "search_url": saved["search_url"],
+            "sample": [{k: i.get(k) for k in ("title", "price")} for i in res["items"][:2]]}
 
 
 @app.post("/api/admin/stores/detect", dependencies=[Depends(require_admin)])

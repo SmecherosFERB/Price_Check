@@ -780,6 +780,30 @@ BUILTIN_STORES = [
 ]
 
 
+# Romanian retailers worth trying. They are NOT enabled by default: many sit behind anti-bot protection that
+# depends on where the server runs. The admin "Suggested stores" button tests each one from the user's own
+# server and adds only the ones that really return products. "url" is a search address with {q+} when we know
+# it, otherwise the home page (the app then finds the search form by itself).
+SUGGESTED_STORES = [
+    {"id": "elefant", "name": "Elefant", "url": "https://www.elefant.ro/search?SearchTerm={q+}", "color": "#E4002B"},
+    {"id": "carrefour", "name": "Carrefour", "url": "https://carrefour.ro/catalogsearch/result/?q={q+}", "color": "#004E9F"},
+    {"id": "kaufland", "name": "Kaufland", "url": "https://www.kaufland.ro/s/?search_value={q+}", "color": "#E10915"},
+    {"id": "leroymerlin", "name": "Leroy Merlin", "url": "https://www.leroymerlin.ro", "color": "#78BE20"},
+    {"id": "mathaus", "name": "Mathaus", "url": "https://mathaus.ro", "color": "#E30613"},
+    {"id": "decathlon", "name": "Decathlon", "url": "https://www.decathlon.ro", "color": "#0082C3"},
+    {"id": "carturesti", "name": "Cărturești", "url": "https://carturesti.ro", "color": "#1A1A1A"},
+    {"id": "libris", "name": "Libris", "url": "https://www.libris.ro", "color": "#C8102E"},
+    {"id": "quickmobile", "name": "Quickmobile", "url": "https://www.quickmobile.ro", "color": "#FF6600"},
+    {"id": "notebook", "name": "Notebook.ro", "url": "https://www.notebook.ro", "color": "#1976D2"},
+    {"id": "avstore", "name": "AVStore", "url": "https://www.avstore.ro", "color": "#263238"},
+    {"id": "gsmnet", "name": "GSMnet", "url": "https://www.gsmnet.ro", "color": "#E65100"},
+    {"id": "hornbach", "name": "Hornbach", "url": "https://www.hornbach.ro", "color": "#F36F21"},
+    {"id": "bricodepot", "name": "Brico Depot", "url": "https://www.bricodepot.ro", "color": "#E4002B"},
+    {"id": "metro", "name": "Metro", "url": "https://www.metro.ro", "color": "#003C8A"},
+    {"id": "jysk", "name": "JYSK", "url": "https://jysk.ro", "color": "#0A3D91"},
+]
+
+
 # Sites whose search address is fixed, whatever was saved in the database (e.g. altex.ro/cauta/?q=SAMSUNG).
 FIXED_TEMPLATES = {"altex.ro": "https://altex.ro/cauta/?q={q+}"}
 
