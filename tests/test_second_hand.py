@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-from stores import BUILTIN_STORES, build_url, parse_store  # noqa: E402
+from stores import BUILTIN_STORES, PLATFORMS, build_url, parse_store  # noqa: E402
 
 OLX_STATE = {"listing": {"listing": {"ads": [
     {"title": "iPhone 13 128GB", "url": "https://www.olx.ro/d/oferta/iphone-13-ID1.html",
@@ -97,3 +97,16 @@ def test_aggregate_keeps_sh_offers_and_drops_wanted_and_broken_ads():
     assert by_url["https://olx/1"]["sh"] and not by_url["https://olx/1"]["suspect"]
     counts = data["hidden"]["counts"]
     assert counts["wanted-to-buy ad"] == 1 and counts["broken / for parts"] == 1
+
+
+def test_builtin_stores_are_well_formed():
+    """Every built-in store has a known platform, a search address with a placeholder and a unique id."""
+    ids = [s["id"] for s in BUILTIN_STORES]
+    assert len(ids) == len(set(ids))
+    for s in BUILTIN_STORES:
+        assert s["platform"] in PLATFORMS, s["id"]
+        assert "{q" in s["search_url"], s["id"]
+    by_id = {s["id"]: s for s in BUILTIN_STORES}
+    assert build_url(by_id["dedeman"]["search_url"], "aspirator robot") == \
+        "https://www.dedeman.ro/catalogsearch/result/?q=aspirator+robot"
+    assert build_url(by_id["auchan"]["search_url"], "tv 55").startswith("https://www.auchan.ro/api/catalog_system/")
