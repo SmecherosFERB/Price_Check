@@ -29,7 +29,7 @@ To update: in Dockge, press **Update** on the stack.
 - **Check the price** badge on prices that are suspiciously low compared with the other offers.
 - **Per-store limit**, no duplicates; a list of everything that was hidden and why.
 - **Autocomplete** from the products seen, popular searches and ShopMania; "Did you mean…" when the model does not exist.
-- **Second hand:** its own switch and its own site selection (OLX, Publi24, Lajumate, Vinted…), separate from the stores.
+- **Second hand:** its own switch and its own site selection (OLX, Publi24, Lajumate, Vinted, eBay…), separate from the stores.
   Each ad has a small **Description** drawer that loads the full ad text on demand (only from the configured second-hand sites).
 - **Watched products (☆):** automatic re-check every few hours and a notification on your phone (ntfy) or Discord when the price
   reaches the target, drops by at least X% or the product is available again. The notification URL goes in Admin → Settings.

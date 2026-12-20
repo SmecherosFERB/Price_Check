@@ -82,12 +82,13 @@ def template_from_form(html: str, base: str) -> str | None:
 
 
 HOST_PLATFORMS = {"altex.ro": "altex", "olx.ro": "olx", "publi24.ro": "publi24", "lajumate.ro": "lajumate",
-                  "vinted.ro": "vinted"}
+                  "vinted.ro": "vinted", "ebay.com": "ebay"}
 # classified-ads sites: added straight to the "Second hand" list, with a known search address
 SH_SITES = {"olx.ro": "https://www.olx.ro/oferte/q-{q-}/", "publi24.ro": "https://www.publi24.ro/anunturi/?q={q+}",
             "lajumate.ro": "https://lajumate.ro/cauta_{q+}.html",
             "vinted.ro": "https://www.vinted.ro/catalog?search_text={q+}",
-            "okazii.ro": "https://www.okazii.ro/cautare/{q+}.html"}
+            "okazii.ro": "https://www.okazii.ro/cautare/{q+}.html",
+            "ebay.com": "https://www.ebay.com/sch/i.html?_nkw={q+}&_ipg=60"}
 
 
 def detect_platform(html: str) -> str | None:

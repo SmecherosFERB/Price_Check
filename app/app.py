@@ -392,7 +392,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
 
 SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb)\b", re.I)
 SH_BROKEN = re.compile(r"\b(pentru|pt\.?|doar pt\.?|doar pentru)\s+piese\b|\bdefect[aă]?\b|\bspart[aă]?\b|"
-                       r"icloud\s+blocat|blocat\s+(?:in\s+)?icloud|\bnu\s+porne[sș]te\b", re.I)
+                       r"icloud\s+blocat|blocat\s+(?:in\s+)?icloud|\bnu\s+porne[sș]te\b|"
+                       r"\bfor\s+parts\b|\bparts\s+only\b|\bnot\s+working\b|\bicloud\s+locked\b", re.I)
 
 
 def sh_reject_reason(title: str, url: str | None = None) -> str | None:

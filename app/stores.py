@@ -569,13 +569,17 @@ def parse_opencart(html: str, base: str):
 
 # ---------- second hand (classified ads) ----------
 
-EUR_RON = 5.0  # approximate rate, only for ads priced in euro
+EUR_RON = 5.0  # approximate rates, only for ads priced in a foreign currency
+FX_RON = {"EUR": EUR_RON, "USD": 4.6, "GBP": 5.8}
 
 
 # Condition labels seen on Romanian ad sites -> English (anything else is shown as written)
 _STATES = {"nou": "New", "nou cu eticheta": "New with tags", "nou fara eticheta": "New without tags",
            "stare foarte buna": "Very good", "foarte buna": "Very good", "stare buna": "Good", "buna": "Good",
-           "satisfacatoare": "Fair", "utilizat": "Used", "folosit": "Used", "second hand": "Used"}
+           "satisfacatoare": "Fair", "utilizat": "Used", "folosit": "Used", "second hand": "Used",
+           "pre-owned": "Used", "used": "Used", "brand new": "New", "new": "New", "new (other)": "New (other)",
+           "open box": "Open box", "certified refurbished": "Refurbished", "seller refurbished": "Refurbished",
+           "excellent - refurbished": "Refurbished", "for parts or not working": "For parts"}
 
 
 def _state_en(state):
@@ -591,9 +595,11 @@ def _sh_item(title, url, price, currency="RON", image=None, location=None, condi
     if not title or not url or not price:
         return None
     note = None
-    if str(currency or "").upper() in ("EUR", "€"):
-        note = f"{price:g} EUR"
-        price, old = round(price * EUR_RON, 2), (round(old * EUR_RON, 2) if old else None)
+    cur = {"€": "EUR", "$": "USD", "£": "GBP"}.get(str(currency or "").strip(), str(currency or "").upper())
+    if cur in FX_RON:
+        rate = FX_RON[cur]
+        note = f"{price:g} {cur}"
+        price, old = round(price * rate, 2), (round(old * rate, 2) if old else None)
     return {"title": " ".join(str(title).split()), "url": url, "price": price,
             "old_price": old if old and old > price else None, "image": image, "stock": None,
             "condition": "second-hand", "sh_state": _state_en(condition), "location": location, "orig_price": note}
@@ -752,6 +758,45 @@ def parse_ad_description(html: str, base: str = "") -> str:
     return max(texts, key=len) if texts else ""
 
 
+def parse_ebay(html: str, base: str) -> list[dict]:
+    """ebay.com/sch/i.html?_nkw= : both the classic layout (li.s-item) and the newer one (li.s-card)."""
+    s = BeautifulSoup(html, "lxml")
+    out = []
+    for li in s.select("li.s-item, li.s-card"):
+        title_el = li.select_one(".s-item__title, .s-card__title")
+        link = li.select_one("a.s-item__link, a.s-card__link, a[href*='/itm/']")
+        price_el = li.select_one(".s-item__price, .s-card__price")
+        if not (title_el and link and price_el):
+            continue
+        for junk in title_el.select(".clipped, .s-card__new-listing, .LIGHT_HIGHLIGHT"):
+            junk.decompose()  # the hidden "New listing" prefix
+        title = " ".join(title_el.get_text(" ", strip=True).split())
+        href = link.get("href", "")
+        if not title or title.lower().startswith("shop on ebay") or "/itm/" not in href:
+            continue
+        txt = price_el.get_text(" ", strip=True)
+        m = re.search(r"(US\s*\$|\$|£|€|EUR|USD|GBP|RON|lei)\s*([\d.,\s]+\d)", txt, re.I)
+        if not m:
+            continue
+        sym = re.sub(r"\s", "", m.group(1)).upper().replace("US$", "$")
+        cond_el = li.select_one(".SECONDARY_INFO, .s-card__subtitle")
+        loc_el = li.select_one(".s-item__itemLocation, .s-item__location")
+        if loc_el:
+            loc = re.sub(r"^(from|located in)\s+", "", loc_el.get_text(" ", strip=True), flags=re.I)
+        else:
+            loc = next((re.sub(r"^located in\s+", "", t.get_text(" ", strip=True), flags=re.I)
+                        for t in li.select(".s-card__attribute-row, .su-styled-text")
+                        if re.match(r"(located in|from)\s", t.get_text(" ", strip=True), re.I)), None)
+        img = li.select_one("img")
+        image = (img.get("data-src") or img.get("src")) if img else None
+        item = _sh_item(title, urljoin(base, href).split("?")[0], parse_price(m.group(2)),
+                        "RON" if sym in ("RON", "LEI") else sym, image if image and image.startswith("http") else None,
+                        loc, cond_el.get_text(" ", strip=True) if cond_el else None)
+        if item:
+            out.append(item)
+    return out
+
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
@@ -781,6 +826,7 @@ PLATFORMS: dict[str, dict] = {
     "publi24": {"parse": parse_publi24, "label": "Publi24 (classified ads)"},
     "lajumate": {"parse": parse_lajumate, "label": "Lajumate (classified ads)"},
     "vinted": {"parse": parse_vinted, "label": "Vinted"},
+    "ebay": {"parse": parse_ebay, "label": "eBay (listings)"},
     "generic": {"parse": parse_generic, "label": "Generic (automatic detection)"},
 }
 
@@ -834,6 +880,8 @@ BUILTIN_STORES = [
      "verified": True, "search_url": "https://lajumate.ro/cauta_{q+}.html", "homepage": "https://lajumate.ro"},
     {"id": "vinted", "name": "Vinted", "platform": "vinted", "color": "#007782", "kind": "sh", "verified": True,
      "search_url": "https://www.vinted.ro/catalog?search_text={q+}", "homepage": "https://www.vinted.ro"},
+    {"id": "ebay", "name": "eBay", "platform": "ebay", "color": "#E53238", "kind": "sh",
+     "search_url": "https://www.ebay.com/sch/i.html?_nkw={q+}&_ipg=60", "homepage": "https://www.ebay.com"},
     {"id": "okazii", "name": "Okazii", "platform": "generic", "color": "#F7931E", "kind": "sh",
      "search_url": "https://www.okazii.ro/cautare/{q+}.html", "homepage": "https://www.okazii.ro"},
 ]
