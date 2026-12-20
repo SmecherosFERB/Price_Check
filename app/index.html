@@ -135,6 +135,15 @@ button,input,select{font:inherit;color:inherit}
 .price .from{font-size:11px;color:var(--mut);display:block}
 .old{color:var(--faint);font-size:12px}.old s{margin-right:5px}.old em{font-style:normal;color:var(--good);font-weight:600}
 .offs{display:block}
+.dbtn{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px 0 7px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--mut);font:inherit;font-size:11.5px;cursor:pointer}
+.dbtn:hover{color:var(--sh);border-color:var(--sh)}
+.dbtn svg{width:10px;height:10px;transition:transform .15s}
+.dbtn[aria-expanded=true]{color:var(--sh);border-color:var(--sh);background:var(--sh-bg)}
+.dbtn[aria-expanded=true] svg{transform:rotate(180deg)}
+.drawer{grid-column:1/-1;margin:0 0 0 36px}
+.dbody{padding:10px 12px;background:var(--panel2);border-radius:8px;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;color:var(--txt)}
+.dbody.wait,.dbody.none{color:var(--mut)}
+.dbody.err{color:var(--bad)}
 .hist{font-size:11.5px;color:var(--mut);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;display:inline-block;margin-top:2px}
 .go{display:block;margin-top:2px;font-size:12px;font-weight:550;color:var(--acc);text-decoration:none}
 .go:hover{text-decoration:underline;text-underline-offset:3px}
@@ -172,7 +181,7 @@ details.hidden .r a{text-decoration:none}
 .star svg{width:13px;height:13px}
 .star.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,var(--line));background:var(--acc-bg)}
 @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.stat:nth-child(3){border-left:0;padding-left:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}
-  .item{grid-template-columns:52px 1fr;gap:12px}.rank{display:none}.thumb{width:52px;height:52px}.price{grid-column:2;text-align:left}.hero h1{font-size:19px}.toolbar input.f{width:100%}.opts .div{display:none}}
+  .item{grid-template-columns:52px 1fr;gap:12px}.rank{display:none}.drawer{margin-left:0}.thumb{width:52px;height:52px}.price{grid-column:2;text-align:left}.hero h1{font-size:19px}.toolbar input.f{width:100%}.opts .div{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -228,6 +237,8 @@ details.hidden .r a{text-decoration:none}
 
 <script>
 const $=id=>document.getElementById(id);
+const AD={}, OPEN=new Set();  // ad url -> {text|err|loading}; urls whose drawer is open (survives the list being redrawn)
+
 const ico=d=>`<svg width="14" height="14" viewBox="0 0 16 16" style="flex:none;color:var(--faint)"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON={search:ico('M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10Zm6.5 1.5L10.6 10.6'),clock:ico('M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 5v3l2 1.5'),up:ico('M2.5 11 6.5 7l2.5 2.5L13.5 5M10 5h3.5v3.5')};
 const fmt=n=>n==null?'—':n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -423,7 +434,7 @@ function render(){
     const isBest=o.url===d.best_url, dp=disc(o);
     const lowNow=o.history&&o.price<=o.history.min+0.01&&o.history.max>o.price;
     const drop=o.history&&o.history.max>o.price?Math.round((1-o.price/o.history.max)*100):0;
-    return `<div class="item ${isBest?'best':''} ${o.out_of_stock?'oos':''}">
+    return `<div class="item ${isBest?'best':''} ${o.out_of_stock?'oos':''}" data-u="${esc(o.url)}">
       <div class="rank">${i+1}</div>
       <a class="thumb" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${o.image?`<img src="${esc(o.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a>
       <div><a class="t" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>
@@ -435,12 +446,12 @@ function render(){
           ${o.location?`<span>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="The price in the ad is in euro; converted approximately to RON">(${esc(o.orig_price)})</span>`:''}
           ${o.suspect?'<span class="b sus" title="The price is far below the other offers. It may be an accessory, another model or a mistake.">Check the price</span>':''}
           ${lowNow?'<span class="b low">30-day low</span>':''}${drop>=3?`<span class="b low" title="Compared with the highest price seen in the last 30 days (${fmt(o.history.max)} RON)">↓ ${drop}%</span>`:''}
-          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}</div></div>
+          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div></div>
       <div class="price">${o.price_from?'<span class="from">from</span>':''}<b>${fmt(o.price)}</b><small>RON</small>
         ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
         ${o.history?`<span class="hist" data-u="${esc(o.url)}" data-t="${esc(o.title)}">30 days: ${fmt(o.history.min)} – ${fmt(o.history.max)}</span><br>`:''}
         ${o.price_from&&/shopmania\.ro\/.+\/p-/.test(o.url)?`<span class="hist offs" data-u="${esc(o.url)}" data-t="${esc(o.title)}">See ${esc((o.seller||'').replace(' on ShopMania',''))||'the offers'}</span><br>`:''}
-        <a class="go" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">View offer</a></div></div>`}).join('')+'</div>';
+        <a class="go" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">View offer</a></div>${o.sh&&OPEN.has(o.url)?drawerHtml(o.url):''}</div>`}).join('')+'</div>';
   const hc=d.hidden?.counts||{}, hn=Object.values(hc).reduce((a,b)=>a+b,0);
   if(hn&&d.type==='final'){
     h+=`<details class="hidden"><summary>${hn} hidden results — ${Object.entries(hc).map(([k,v])=>`${v} ${esc(k)}`).join(', ')}</summary>`+
@@ -472,10 +483,37 @@ function render(){
   $('out').querySelectorAll('.dym a[data-q]').forEach(a=>a.onclick=()=>pick(a.dataset.q));
   $('out').querySelectorAll('.dym a[data-exact]').forEach(a=>a.onclick=()=>{exactNext=true;pick(a.dataset.exact)});
   $('out').querySelectorAll('.hist:not(.offs)').forEach(a=>a.onclick=()=>showHistory(a.dataset.u,a.dataset.t));
+  $('out').querySelectorAll('.dbtn').forEach(b=>b.onclick=()=>toggleAd(b.closest('.item').dataset.u));
   $('out').querySelectorAll('.offs').forEach(a=>a.onclick=()=>showOffers(a.dataset.u,a.dataset.t,d.query));
 }
 
 // ---------- the offers of a comparator product ----------
+function drawerHtml(u){
+  const a=AD[u], link=`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open the ad</a>`;
+  const body=!a||a.loading?'<div class="dbody wait">Loading the description…</div>'
+    :a.err?`<div class="dbody err">${esc(a.err)} ${link}</div>`
+    :a.text?`<div class="dbody">${esc(a.text)}</div>`:`<div class="dbody none">This ad has no description. ${link}</div>`;
+  return `<div class="drawer">${body}</div>`;
+}
+function syncDrawer(u){
+  const item=[...$('out').querySelectorAll('.item')].find(e=>e.dataset.u===u); if(!item)return;
+  item.querySelector('.drawer')?.remove();
+  item.querySelector('.dbtn')?.setAttribute('aria-expanded',OPEN.has(u));
+  if(OPEN.has(u))item.insertAdjacentHTML('beforeend',drawerHtml(u));
+}
+async function toggleAd(u){
+  if(OPEN.has(u)){OPEN.delete(u);syncDrawer(u);return}
+  OPEN.add(u);
+  if(!AD[u]||AD[u].err){
+    AD[u]={loading:true}; syncDrawer(u);
+    try{
+      const r=await fetch('/api/ad?url='+encodeURIComponent(u));
+      if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||'Could not load the description.');
+      AD[u]={text:(await r.json()).description||''};
+    }catch(e){AD[u]={err:e.message||'Could not load the description.'}}
+  }
+  syncDrawer(u);
+}
 async function showOffers(url,title,q){
   $('mt').textContent=title; $('mc').innerHTML='Loading offers…'; $('modal').classList.add('open');
   const r=await fetch('api/offers?url='+encodeURIComponent(url)+'&q='+encodeURIComponent(q));

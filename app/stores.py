@@ -693,6 +693,65 @@ def parse_vinted(html: str, base: str) -> list[dict]:
     return out
 
 
+AD_DESC_MAX = 6000
+
+
+def _html_text(fragment: str) -> str:
+    """HTML (or plain text) -> readable plain text with line breaks."""
+    if "<" in fragment:
+        s = BeautifulSoup(fragment, "lxml")
+        for br in s.find_all("br"):
+            br.replace_with("\n")
+        for blk in s.find_all(["p", "li", "div", "ol", "ul", "h1", "h2", "h3", "h4"]):
+            blk.insert_before("\n")
+            blk.insert_after("\n")
+        fragment = s.get_text()
+    lines = [" ".join(ln.split()) for ln in fragment.replace("\r", "\n").split("\n")]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return text[:AD_DESC_MAX].rstrip() + ("…" if len(text) > AD_DESC_MAX else "")
+
+
+def parse_ad_description(html: str, base: str = "") -> str:
+    """The full description of one second-hand ad page ("" when the page has none). Tries, in order:
+    OLX state JSON, Lajumate page data, schema.org JSON-LD, itemprop/known containers, the meta description."""
+    cands = []
+    m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*("(?:[^"\\]|\\.)*")', html)
+    if m:
+        try:
+            cands.append(json.loads(json.loads(m.group(1)))["ad"]["ad"]["description"])
+        except (ValueError, KeyError, TypeError):
+            pass
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    if m:
+        try:
+            cands.append(json.loads(m.group(1))["props"]["pageProps"]["adData"]["description"])
+        except (ValueError, KeyError, TypeError):
+            pass
+    s = BeautifulSoup(html, "lxml")
+    for tag in s.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(tag.string or "")
+        except ValueError:
+            continue
+        for d in (data if isinstance(data, list) else [data]):
+            if isinstance(d, dict) and d.get("@type") in ("Product", "Offer", "Vehicle") and d.get("description"):
+                cands.append(d["description"])
+    # structured data first; the longest wins because JSON-LD is often cut short
+    texts = [_html_text(c) for c in cands if isinstance(c, str) and c.strip()]
+    if texts:
+        return max(texts, key=len)
+    fallback = []
+    for sel in ('[itemprop="description"]', ".article-description"):
+        el = s.select_one(sel)
+        if el:
+            fallback.append(el.get_text("\n"))
+    meta = s.select_one('meta[property="og:description"], meta[name="description"]')
+    if meta and meta.get("content"):
+        fallback.append(meta["content"])
+    texts = [_html_text(c) for c in fallback if c.strip()]
+    return max(texts, key=len) if texts else ""
+
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 

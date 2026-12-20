@@ -19,8 +19,8 @@ import detect
 import fetcher
 from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
-from stores import (BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, SUGGESTED_STORES, parse_shopmania,
-                    parse_shopmania_offers)
+from stores import (BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
+                    parse_shopmania, parse_shopmania_offers)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"over per-store limit": 0, "other color": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
@@ -645,6 +645,28 @@ async def api_offers(url: str, q: str = ""):
         o["out_of_stock"] = is_out_of_stock(o.get("stock"))
     offers.sort(key=lambda o: (not o["match"], o["out_of_stock"], o["total"] if o["total"] is not None else o["price"]))
     return {"url": url, "offers": offers}
+
+
+@app.get("/api/ad")
+async def api_ad(request: Request, url: str):
+    """The full description of one second-hand ad, read from the ad page itself (drawer under each ad)."""
+    from urllib.parse import urlparse
+    settings = db.settings()
+    ip = request.client.host if request.client else "?"
+    if rate_limited("ad:" + ip, int(settings["api_rate_per_minute"]) * 2):
+        raise HTTPException(429, "Too many requests. Please try again a little later.")
+    allowed = {host_of(s["homepage"] or s["search_url"]) for s in db.stores(enabled_only=True) if s.get("kind") == "sh"}
+    if urlparse(url).scheme != "https" or host_of(url) not in allowed:
+        raise HTTPException(400, "Only ads from the configured second-hand sites")
+
+    def parse(html, final_url):
+        # a redirect must not lead the read to another site
+        return parse_ad_description(html, final_url) if host_of(final_url) in allowed else None
+
+    text = await fetcher.fetch_page(url, settings, parse)
+    if text is None:
+        raise HTTPException(502, "The ad page could not be read right now (the site may be blocking or slow).")
+    return {"url": url, "description": text}
 
 
 @app.get("/api/history")
