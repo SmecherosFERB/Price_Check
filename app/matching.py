@@ -29,7 +29,7 @@ USE_WORDS = {"incalzire", "incalzirea", "calorifer", "calorifere", "centrala", "
 
 # accessories that are products of their own elsewhere (a keyboard is an accessory only when a tablet is searched)
 FAMILY_ACCESSORIES = (
-    ({"ipad", "tab", "pad", "tableta", "matepad", "iphone", "galaxy", "surface", "kindle"},
+    ({"ipad", "tab", "pad", "tableta", "matepad", "iphone", "galaxy", "surface", "kindle", "kobo"},
      {"keyboard", "tastatura", "stylus", "creion", "pencil", "folio", "easyglass"}),
     ({"oneblade", "sonicare", "periuta", "ras"}, {"cap", "capete", "lama", "lame", "rezerva", "rezerve"}),
     ({"casti", "quietcomfort", "airpods", "headphones"}, {"pads", "earpads", "bureti", "pernite", "pernute"}),
@@ -113,6 +113,9 @@ def norm(text: str) -> str:
     text = re.sub(r"\bporturi (\d{1,2})\b(?! ?port)", r"\1porturi", re.sub(r"\b(\d{1,2})[ -]?(?:porturi|ports?)\b", r"\1porturi", text))
     text = re.sub(r"\bgeforce(?=[rg]tx)", "geforce ", text)
     text = re.sub(r"\b(rtx|gtx)(\d{3,4})\b", r"\1 \2", text)
+    text = re.sub(r"\bio seri(?:es|a) (?=\d)", "io ", text)  # "Oral-B iO Series 5"
+    text = re.sub(r"\bplus (?=\d{1,2} ?(?:hus|foli)\w+)", "cu ", text)  # "One plus 13 plus 2 huse"
+    text = re.sub(r"\bsmart ?skin\b", "smartskin", text)  # the sensor of Philips Lumea
     text = re.sub(r"\bpick[ -]up\b", "pickup", text)
     text = re.sub(r"\bdualzone\b", "dual zone", re.sub(r"\b(\d+) ?litri\b", r"\1l", text))
     text = re.sub(r"\bgta ?v\b", "gta 5", re.sub(r"\b(?:full ?hd|fhd)\b", "full hd", text))
@@ -299,6 +302,9 @@ def query_groups(query: str) -> list[list[str]]:
         if groups and groups[-1][-1] in {"ryzen", "geforce", "radeon", "core", "intel", "xeon"} and re.match(r"\d{4}", tok) or re.fullmatch(r"1000xm\d", tok):
             groups.append([tok])  # "ryzen 9800x3d" finds "Ryzen 7 9800X3D"
             continue
+        if re.fullmatch(r"\d{4}(?:mhz)?", tok) and any(t.startswith("ddr") for t in tokens):  # "ddr5 6000 32gb"
+            groups.append([tok.removesuffix("mhz")])
+            continue
         if VALUE_RE.fullmatch(tok):  # "ups apc 700va"
             groups.append([tok])
             continue
@@ -376,6 +382,8 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
                                               and words[k + 1] == "cm"):
                 return True
         return False
+    if re.fullmatch(r"\d{4}", target) and any(w in {target + "mhz", target + "mt"} for w in words):
+        return True
     if len(group) == 1 and re.fullmatch(r"(?:1000)?xm\d", target) and any(re.fullmatch(r"(?:w[hf])?1000" + target[-3:], w) for w in words):
         return True  # "sony xm5" finds "WH-1000XM5"
     if re.fullmatch(r"\d{3,4}w", target) and any(re.fullmatch(r"[a-z]+" + target, w) for w in words):
@@ -418,7 +426,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
 TRAILING_ACCESSORY = {"obal", "pouzdro", "kryt", "hulle", "huelle", "schutzhulle", "funda", "custodia", "sklo",
                       "case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
                       "huse", "folii", "tempered", "acopera", "acoperire", "etui", "toc", "breloc", "keychain",
-                      "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska", "holder", "nakladki", "accessories", "folio"}  # (the last ones: Hungarian)
+                      "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska", "holder", "nakladki", "accessories", "folio", "sleepcover"}  # (the last ones: Hungarian)
 CHARGING_WORDS = {"charging", "in", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
                   "with", "including", "include", "z", "s", "easy",
                   "aluminum", "aluminium", "titanium", "steel", "stainless"}  # "Silver aluminum case": the watch itself
@@ -435,7 +443,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
-                 "atasamente", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
+                 "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
 PART_PHRASES = (("s", "pen"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -466,7 +474,8 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
         return False
     if words[i] in PART_WORDS and words[i] not in qwords and not (words[i] == "flex" and "polizor" in words):
         return True
-    return any(tuple(words[i:i + len(p)]) == p and not set(p) - {"de"} <= qwords and (p[0] not in qwords or p[0] in {"statie", "disc"}) for p in PART_PHRASES)
+    psu = "sursa" if re.search(r"\b(?:rm|hx|sf|cx|ax|tx)\d{3,4}[a-z]?\b|\b\d{3,4}w\b", " ".join(qwords)) else None
+    return any(tuple(words[i:i + len(p)]) == p and p[0] != psu and not set(p) - {"de"} <= qwords and (p[0] not in qwords or p[0] in {"statie", "disc"}) for p in PART_PHRASES)
 
 
 COMPONENT_QUERY = re.compile(r"\b(rtx|gtx|radeon|geforce|ryzen|threadripper|rx \d{4}|i[3579] \d{4,5}\w*|core ultra|"
