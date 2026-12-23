@@ -151,10 +151,10 @@ def full_names(q: str) -> str:
     return q
 
 
-def clean_query(q: str) -> str:
+def clean_query(q: str, expand: bool = True) -> str:
     """Drop the words that do not describe the product ("pret iphone 16 ieftin" -> "iphone 16")
     and write shortened names in full ("ip 15 pro" -> "iphone 15 pro", "s25u" -> "s25 ultra")."""
-    words = full_names(q).split()
+    words = (full_names(q) if expand else q).split()
     kept = [w for w in words if norm(w) not in FILLER_WORDS]
     return " ".join(kept or words)
 

@@ -571,9 +571,9 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                      per_store: int | None = None, accessories: bool | None = None, refurb: bool | None = None,
                      in_stock: bool | None = None, stores: str = "", stream: bool = False, fresh: bool = False,
                      exact: bool = False, sh: bool = False, sh_stores: str = "", shops: bool = True):
-    q = clean_query(" ".join(q.split()))
+    typed = clean_query(q, expand=False)
+    q = typed if exact else clean_query(q)
     settings = db.settings()
-    typed = q
     if not exact and settings.get("autocorrect", True):
         q = correct_query(q, db.vocabulary())
     corrected_from = typed if q != typed else None

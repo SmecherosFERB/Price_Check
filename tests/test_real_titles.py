@@ -502,3 +502,8 @@ def test_shortened_names_are_completed_too(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
     r = TestClient(appmod.app).get("/api/suggest", params={"q": "ip 15 pr", "local": True}).json()
     assert r["query"] == "iphone 15 pr" and any("iPhone 15 Pro" in s for s in r["suggestions"])
+
+
+def test_a_shortened_name_can_still_be_searched_as_typed():
+    from matching import clean_query
+    assert clean_query("ip 15 pro pret", expand=False) == "ip 15 pro"
