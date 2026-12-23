@@ -103,8 +103,9 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .pill.more::before{display:none}
 .errs{display:none;flex-basis:100%;flex-wrap:wrap;gap:4px 14px}.errs.open{display:flex}
 .dym{background:var(--warn-bg);border-radius:var(--r);padding:12px 14px;margin:10px 0;font-size:13.5px}
-.dym button{display:inline-flex;align-items:center;height:26px;margin:6px 6px 0 0;padding:0 10px;border-radius:7px;background:var(--panel);border:1px solid var(--line);cursor:pointer;text-decoration:none;font-size:12.5px;font-weight:550}
+.dym button{display:inline-flex;align-items:center;min-height:26px;margin:6px 6px 0 0;padding:4px 10px;text-align:left;line-height:1.3;max-width:100%;border-radius:7px;background:var(--panel);border:1px solid var(--line);cursor:pointer;text-decoration:none;font-size:12.5px;font-weight:550}
 .dym button:hover{border-color:var(--line2)}
+.toolbar.none>:not(#watchBtn){display:none!important}
 .toolbar{display:flex;gap:6px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}
 .toolbar input{height:var(--h);padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;width:92px;outline:none;font-size:12.5px}
 .toolbar input:focus{border-color:var(--acc);background:var(--panel)}
@@ -553,7 +554,8 @@ function render(){
   part('rNote','');
   // new products and used ones are not the same offer: each gets its own best price
   const both=d.best?.shop&&d.best?.sh, side=(k,name)=>`<button type="button" class="stat hl" data-kind="${k}" aria-pressed="${state.kind===k}" title="Show only these offers"><span>${name}</span><b>${fmt(d.best[k].price)} RON</b><small>${pl(d.best[k].offers,'offer','offers')}, median ${fmt(d.best[k].median)}</small></button>`;
-  part('rStats',`<div class="stats">${both?side('shop','Best in stores')+side('sh','Best second hand'):`
+  const nothing=d.type==='final'&&!d.offers.length;
+  part('rStats',nothing?'':`<div class="stats">${both?side('shop','Best in stores')+side('sh','Best second hand'):`
     <div class="stat hl"><span>Best price</span><b>${best!=null?fmt(best)+' RON':'—'}</b></div>
     <div class="stat"><span>Median price</span><b>${s.median!=null?fmt(s.median)+' RON':'—'}</b></div>`}
     <div class="stat"><span>Matching offers</span><b>${d.total}</b></div>
@@ -571,14 +573,14 @@ function render(){
   const hasSh=d.offers.some(o=>o.sh)&&d.offers.some(o=>!o.sh); if(!hasSh&&d.type==='final')state.kind='all';
   const range=priceRange(), all=visible(d), filtered=!!(state.filter||state.pmin||state.pmax||state.kind!=='all');
   shownList=all; const list=all.slice(0,+$('lim').value+state.more), watched=WATCHES.find(w=>w.q.toLowerCase()===d.query.toLowerCase());
-  $('bar').hidden=!d.offers.length&&d.type!=='final';
+  $('bar').hidden=!d.offers.length&&d.type!=='final'; $('bar').classList.toggle('none',nothing);
   $('cnt').textContent=list.length<all.length?`${list.length} of ${all.length} offers shown`:pl(all.length,'offer shown','offers shown')+(filtered&&d.total>all.length?` (of ${d.total})`:'');
   for(const [id,k] of [['flt','filter'],['pmin','pmin'],['pmax','pmax']]){if($(id).value!==state[k])$(id).value=state[k]}
   ['pmin','pmax'].forEach(id=>{$(id).classList.toggle('bad',range.bad);$(id).setAttribute('aria-invalid',range.bad)});
   $('rerr').hidden=!range.bad; $('clr').hidden=!filtered; $('kindChip').hidden=!hasSh; $('kindSel').value=state.kind; $('sort').value=state.sort;
   $('csvBtn').hidden=d.type!=='final'||!all.length; $('watchBtn').hidden=d.type!=='final';
   $('watchBtn').classList.toggle('on',!!watched); $('watchTxt').textContent=watched?'Watching':'Watch price';
-  part('rEmpty',list.length?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:'No matching offers. Try a shorter name or see below what was hidden.'}</div>`);
+  part('rEmpty',list.length?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:!okS.length&&d.stores.length?'None of the stores answered this time. Try again in a few minutes.':d.did_you_mean?.length||d.broader?'No matching offers.':`No matching offers. Try a shorter name${Object.keys(d.hidden?.counts||{}).length?' or see below what was hidden':''}.`}</div>`);
   renderList(list,d);
   $('more').hidden=list.length>=all.length; $('more').textContent=`Show ${Math.min(+$('lim').value,all.length-list.length)} more`;
 

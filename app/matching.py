@@ -676,12 +676,32 @@ def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 
 
 def did_you_mean(query: str, titles, limit: int = 5) -> list[str]:
     """When the exact model is not found: close models from what the stores returned."""
-    names = [model_name(t) for t in titles if not is_accessory(t, query)]
+    titles = [t for t in titles if not is_accessory(t, query)]
+    fuller = _fuller_names(query, titles)
+    names = [model_name(t) for t in titles]
     first = norm(query).split()[:1]
     if first and len(first[0]) >= 3 and not has_digit(first[0]):
         # the brand / first word must appear (otherwise "iPad Pro" would be a suggestion for "oppo ... pro")
         names = [n for n in names if first[0] in norm(n).replace(" ", "") or first[0] not in BRANDS | KNOWN_WORDS]
-    return rank_suggestions(query, names, limit=limit, min_score=0.45, strict=False)
+    return (fuller + rank_suggestions(query, names, limit=limit, min_score=0.45, strict=False))[:limit]
+
+
+def _fuller_names(query: str, titles) -> list[str]:
+    """"synology ds224" when only the DS224+ is sold: the search itself, with what is missing from its name."""
+    seen: dict[str, int] = {}
+    words = norm(query).split()
+    for t in titles:
+        m = re.match(r'is "(.+) (\w+)", not', missing_group(t, query) or "")
+        if not m:
+            continue
+        group = m[1].split()
+        at = next((i for i in range(len(words)) if words[i:i + len(group)] == group), None)
+        if at is None:
+            continue
+        name = " ".join(words[:at + len(group)] + [m[2]] + words[at + len(group):])
+        if missing_group(t, name) is None:
+            seen[name] = seen.get(name, 0) + 1
+    return sorted(seen, key=lambda n: -seen[n])[:2]
 
 
 _SPEC_RE = re.compile(r"\d+(?:[.,]\d+)?\s*(gb|tb|mb|mah|hz|inch|mp|wh)$")

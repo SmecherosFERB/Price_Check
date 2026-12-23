@@ -107,3 +107,9 @@ def test_real_names_are_not_corrected(typed):
                                           ("panasnoic lumix", "panasonic lumix"), ("huwaei p60", "huawei p60"), ("televizro lg", "televizor lg")])
 def test_common_typos_are_corrected(typed, right):
     assert correct_query(typed, {}) == right
+
+
+def test_did_you_mean_completes_the_name():
+    titles = ["Synology DiskStation DS224+ NAS Intel Celeron", "NAS Synology DS224+ 2GB", "NAS Synology DS225+"]
+    assert did_you_mean("synology ds224", titles)[0] == "synology ds224 plus"
+    assert matches(titles[0], "synology ds224 plus", False)
