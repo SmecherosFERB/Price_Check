@@ -105,7 +105,9 @@ def norm(text: str) -> str:
     text = re.sub(r"\b(airpods|ipad|iphone|macbook)(pro|air|mini)\b", r"\1 \2", text)  # "AirpodsPro"
     text = re.sub(r"\b(google|samsung|apple|xiaomi|huawei|sony)(pixel|galaxy|iphone|ipad|watch|macbook|redmi|playstation)", r"\1 \2", text)
     text = re.sub(r"\b(?:apple )?i ?watch\b", "apple watch", re.sub(r"\btplink\b", "tp link", text))
-    text = re.sub(r"\bmiband\b", "mi band", text)
+    text = re.sub(r"\b(?:playstation|ps) ?(5 )?vr ?2\b", "ps vr2", text)  # "PSVR2", "PlayStation VR2"
+    text = re.sub(r"\bdualzone\b", "dual zone", re.sub(r"\b(\d+) ?litri\b", r"\1l", text))
+    text = re.sub(r"\bptr?\b", "pentru", re.sub(r"\bmiband\b", "mi band", text))
     text = re.sub(r"\b(?:mi )?(?:smart )?band (?=\d)", "band ", text)  # "Mi Band 9" = "Xiaomi Smart Band 9"
     text = re.sub(r"\bgo pro\b", "gopro", re.sub(r"\bx box\b", "xbox", text))
     text = re.sub(r"\bapple ?pencil", "apple pencil", re.sub(r"\bsteamdeck\b", "steam deck", re.sub(r"\bair fryer\b", "airfryer", text)))
@@ -359,6 +361,8 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
                 return True
             if not target.startswith(acc):
                 break
+    if len(group) == 1 and 2 <= len(target) <= 3 and target.isalpha():  # "oral b io" finds "Oral-B iO9"
+        return any(re.fullmatch(target + r"\d{1,2}", w) for w in words)
     # a word without digits may be the start of a longer word ("enco" in "encobuds")
     if not with_number and len(target) >= 4:
         return any(w.startswith(target) for w in words)
@@ -369,7 +373,7 @@ TRAILING_ACCESSORY = {"obal", "pouzdro", "kryt", "hulle", "huelle", "schutzhulle
                       "case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
                       "huse", "folii", "tempered", "acopera", "acoperire", "etui", "toc", "breloc", "keychain",
                       "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska"}  # (the last ones: Hungarian)
-CHARGING_WORDS = {"charging", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
+CHARGING_WORDS = {"charging", "in", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
                   "with", "including", "include", "z", "s", "easy",
                   "aluminum", "aluminium", "titanium", "steel", "stainless"}  # "Silver aluminum case": the watch itself
 GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gift"}
@@ -379,7 +383,7 @@ GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gif
 # "iPhone 13, cutie, accesorii" is the phone itself)
 LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
               "lot", "schimb", "ofer", "apple", "samsung"}
-PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "topcase", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
@@ -387,7 +391,7 @@ PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), 
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
-                ("pompa", "recirculare"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
+                ("selfie", "stick"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
                 ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
@@ -499,6 +503,10 @@ def is_other_product_with(title: str, query: str) -> bool:
     return bool(before & BRANDS) and not before & qwords
 
 
+def nxt_word(words: list[str], i: int) -> str:
+    return words[i + 1] if i + 1 < len(words) else ""
+
+
 def nxt_is(words: list[str], i: int, *options: str) -> bool:
     return i + 1 < len(words) and words[i + 1] in options
 
@@ -537,14 +545,14 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if any(w.startswith("dezmembr") for w in words[:4]) or {"repar", "reparam"} & set(words) or is_console_game(words, qn):
         return True
-    if "consola" in words[:3] and not {"joc", "jocuri", "husa", "suport", "stand"} & set(words[:3]) and CONSOLE_WORDS & qwords and "consola" not in words[words.index("consola") + 1:]:
+    if "consola" in words[:3] and not {"joc", "jocuri", "husa", "suport", "stand"} & set(words[:words.index("consola")]) and CONSOLE_WORDS & qwords and "consola" not in words[words.index("consola") + 1:]:
         return False  # "Nou! Consola Nintendo Switch OLED modata, jocuri Mario, card 512GB"
     # "Espressor capsule Nespresso" is the machine; the Dyson Airwrap is itself a hair brush
     itself = words[:1] and words[0] in {"espressor", "expresor", "aspirator", "imprimanta"} or "airwrap" in qwords
     for family, own in () if itself else FAMILY_ACCESSORIES:
         ends = {len(words) - 1, len(words) - 2} if "xbox" in family else set()  # "Xbox Series X/S - Wireless Controller"
         if qwords & family and not qwords & own and any(
-                w in own and (i < 4 or i in ends) and not (i and (words[i - 1] in WITH_WORDS | {"si", "plus", "o", "un"} or re.fullmatch(r"\d", words[i - 1])))
+                w in own and (i < 4 or i in ends) and not (w == "card" and i > 2 and re.match(r"\d+(gb|tb)", nxt_word(words, i))) and not (i and (words[i - 1] in WITH_WORDS | {"si", "plus", "o", "un"} or re.fullmatch(r"\d", words[i - 1])))
                 for i, w in enumerate(words)):
             return True
     if qwords & DRONE_CAMERA:
