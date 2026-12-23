@@ -24,17 +24,21 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
 # "Bormasina cu acumulator", "Aspirator fara cablu": here the word describes the product itself
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
 # "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
-USE_WORDS = {"gaming", "jocuri", "birou", "office", "copii", "copil", "scoala", "seniori", "varstnici", "barbati", "femei",
+USE_WORDS = {"barba", "zona", "corp", "par", "fata", "gaming", "jocuri", "birou", "office", "copii", "copil", "scoala", "seniori", "varstnici", "barbati", "femei",
              "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori"}
 
 # accessories that are products of their own elsewhere (a keyboard is an accessory only when a tablet is searched)
 FAMILY_ACCESSORIES = (
-    ({"ipad", "tab", "tableta", "matepad", "iphone", "galaxy", "surface", "kindle"},
+    ({"ipad", "tab", "pad", "tableta", "matepad", "iphone", "galaxy", "surface", "kindle"},
      {"keyboard", "tastatura", "stylus", "creion", "pencil", "folio", "easyglass"}),
     ({"nintendo", "switch", "ps4", "ps5", "xbox"},
      {"camera", "card", "controller", "controler", "maneta", "manete", "volan", "joystick", "gamepad", "casti", "casca"}),
-    ({"espressor", "espressoare", "expresor", "magnifica", "cafetiera"},
-     {"bloc", "erogator", "carafa", "garnitura", "garnituri", "rasnita", "tampere", "tamper", "filtru", "decalcifiant", "oring",
+    ({"roborock", "dreame", "dyson", "roomba", "deebot", "ecovacs", "tineco", "aspirator"},
+     {"filtre", "perie", "perii", "saci", "rola", "lavete", "furtun"}),
+    ({"karcher"}, {"lance", "furtun", "racord", "duza", "perie", "pistol", "filtru", "piese", "spumare", "teava"}),
+    ({"instax"}, {"album", "rama", "film", "filme", "hartie"}),
+    ({"espressor", "espressoare", "expresor", "magnifica", "cafetiera", "nespresso", "vertuo", "tassimo"},
+     {"capsule", "bloc", "erogator", "carafa", "garnitura", "garnituri", "rasnita", "tampere", "tamper", "filtru", "decalcifiant", "oring",
       "pompa", "rezervor", "termobloc", "duza"}),
     ({"imprimanta", "laserjet", "pixma", "ecotank", "multifunctionala"},
      {"toner", "cartus", "cartuse", "cerneala", "roata", "pad", "rola", "cuptor", "cilindru", "drum", "duza", "fuser"}),
@@ -44,10 +48,12 @@ CONSOLE_WORDS = {"nintendo", "switch", "ps4", "ps5", "playstation", "xbox", "son
 # what may stand before the console name when the console itself is sold
 CONSOLE_LEAD = {"amanet", "consola", "console", "pachet", "bundle", "urgent", "stare", "perfecta", "impecabila", "ca", "sigilat",
                 "sigilata", "resigilat", "modat", "portabila", "gaming"}
+DRONE_PARTS = {"lens", "lentila", "lentile", "filter", "filtr", "filtre", "filtru", "adapter", "adaptor", "handle", "maner", "uchwyt",
+               "mount", "montura", "tripod", "trepied", "grip", "strap", "elice", "elici"}
 DRONE_CAMERA = {"dji", "drona", "gopro", "insta360"}
 CASE_MATERIALS = {"titanium", "aluminium", "argintie", "neagra", "otel", "aliaj", "titan", "aluminiu", "inoxidabil", "metal", "metalica", "plastic", "ceramica", "din"}
 # "Tableta ... Husa Verde", "Smartwatch ... Curea": the title names the device first, so the rest comes with it
-DEVICE_LEAD = {"telefon", "smartphone", "smartwatch", "tableta", "ebook"}
+DEVICE_LEAD = {"aparat", "telefon", "smartphone", "smartwatch", "tableta", "ebook"}
 
 # "Cage pentru Canon EOS R50": a linking word before the searched product => it is an accessory for it
 FOR_WORDS = {"pentru", "for", "compatibil", "compatibila", "compatibile", "fits", "destinat", "destinata"}
@@ -94,6 +100,9 @@ def norm(text: str) -> str:
     text = re.sub(r"(?<=\d{4})(ti|super|xtx|xt|btu)\b", r" \1", text)  # "RTX 5070Ti", "12000BTU"
     text = re.sub(r"\b(airpods|ipad|iphone|macbook)(pro|air|mini)\b", r"\1 \2", text)  # "AirpodsPro"
     text = re.sub(r"\bgo pro\b", "gopro", re.sub(r"\bx box\b", "xbox", text))
+    text = re.sub(r"\bapple ?pencil", "apple pencil", re.sub(r"\bsteamdeck\b", "steam deck", re.sub(r"\bair fryer\b", "airfryer", text)))
+    # "Logitech PRO X 2 Superlight", "Pro X Superlight 2" = "G Pro X Superlight 2"
+    text = re.sub(r"\b(?:g )?pro x ?(2 )?superlight\b", lambda m: "g pro x superlight " + (m[1] or ""), text)
     text = re.sub(r"\bgopro (\d{1,2}) hero\b", r"gopro hero \1", text)
     text = re.sub(r"(1000xm\d)[a-z]{1,2}\b", r"\1", text)  # "WH-1000XM5B", "WH-1000XM5SA": the color
     text = re.sub(r"\bf\s*/?\s*(\d+)[.,](\d)\b", r" \1 \2 ", text)  # "f/1.8", "F1.8" = "1.8"
@@ -183,7 +192,7 @@ COLOR_GROUPS = [{"negru", "black", "neagra", "negri", "negre", "midnight", "onyx
                 {"turcoaz", "teal", "turquoise"}, {"ultramarin", "ultramarine"}, {"menta", "mint"},
                 {"coral"}, {"cyan"}, {"bronz", "bronze"}, {"lime"}, {"sage"}, {"lavanda"}]
 COLOR_OF = {w: g for g in COLOR_GROUPS for w in g}
-SYNONYM_GROUPS = [{"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
+SYNONYM_GROUPS = [{"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
                   {"aspirator", "aspiratoare", "aspirare", "vacuum"},
                   {"ceas", "smartwatch"}, {"boxa", "difuzor", "speaker"}, {"aparat", "camera"}]
@@ -327,7 +336,7 @@ GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gif
 # "iPhone 13, cutie, accesorii" is the phone itself)
 LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
               "lot", "schimb", "ofer", "apple", "samsung"}
-PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
@@ -410,6 +419,10 @@ def is_other_product_with(title: str, query: str) -> bool:
     return bool(before & BRANDS) and not before & qwords
 
 
+def nxt_is(words: list[str], i: int, *options: str) -> bool:
+    return i + 1 < len(words) and words[i + 1] in options
+
+
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
     words = norm(title).split()
     qn = norm(query).split()
@@ -424,7 +437,9 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if any(w.startswith("dezmembr") for w in words[:4]) or is_console_game(words, qn):
         return True
-    for family, own in FAMILY_ACCESSORIES:
+    # "Espressor capsule Nespresso" is the machine; the Dyson Airwrap is itself a hair brush
+    itself = words[:1] and words[0] in {"espressor", "expresor", "aspirator", "imprimanta"} or "airwrap" in qwords
+    for family, own in () if itself else FAMILY_ACCESSORIES:
         ends = {len(words) - 1, len(words) - 2} if "xbox" in family else set()  # "Xbox Series X/S - Wireless Controller"
         if qwords & family and not qwords & own and any(
                 w in own and (i < 4 or i in ends) and not (i and (words[i - 1] in WITH_WORDS | {"si", "plus", "o", "un"} or re.fullmatch(r"\d", words[i - 1])))
@@ -432,6 +447,9 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
             return True
     if qwords & DRONE_CAMERA:
         if words[1:3] == ["care", "refresh"] and "care" not in qwords:
+            return True
+        alone = words[:words.index("cu")] if "cu" in words else words  # "Osmo Pocket 3 Wide-Angle Lens", "... Battery Handle"
+        if not qwords & DRONE_PARTS and DRONE_PARTS & set(alone[:9]) and "combo" not in alone:
             return True
         if any(w in {"battery", "acumulator"} and w not in qwords and words[i - 1] not in WITH_WORDS
                for i, w in enumerate(words) if i >= len(words) - 2):
@@ -466,7 +484,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     for i, w in enumerate(words):
         if w == "cu" and i > 2 and words[i + 1:i + 2] and words[i + 1] in ACCESSORY_WORDS:
             break  # "... 512GB cu folie, husa si incarcator": from here on, what comes with it
-        if w in {"impecabil", "impecabila", "garantie"} and i > 2:
+        if i > 2 and (w in {"impecabil", "impecabila", "garantie"} or (w == "ca" and nxt_is(words, i, "nou", "noua"))):
             break  # "Redmi Note 14 Pro impecabil 7 huse": a used device being described
         nxt = words[i + 1] if i + 1 < len(words) else ""
         if (w in TRAILING_ACCESSORY and w not in qwords and i > 0 and words[i - 1] not in CHARGING_WORDS
