@@ -244,3 +244,22 @@ def test_import_refuses_a_file_of_another_kind(monkeypatch):
     monkeypatch.setattr(appmod, "MAX_WATCHES", len(db.watches()))
     assert client.post("/api/admin/import", json={"watches": [{"q": "one too many"}]}).json()["watches"] == 0
     db.delete_watch(w["id"])
+
+
+@pytest.mark.parametrize("opts", [{"stores": 5}, {"stores": [1, None]}, {"per_store": "abc"}, {"per_store": [2]}, {"sh_stores": {"a": 1}},
+                                  {"sh": "x", "shops": 0}, {"accessories": {}, "refurb": []}])
+def test_a_watch_with_odd_options_still_works(opts, monkeypatch):
+    async def fetch(s, q, settings, use_cache=True):
+        return {"items": [], "error": None, "seconds": 0, "source": "live"}
+    monkeypatch.setattr(appmod, "fetch_store", fetch)
+    r = client.post("/api/watches", json={"q": "odd options", **opts})
+    assert r.status_code in (200, 400), r.text
+    if r.status_code == 200:
+        db.delete_watch(r.json()["id"])
+
+
+def test_errors_are_one_sentence():
+    r = client.put("/api/admin/settings", content="Infinity", headers={"content-type": "application/json"})
+    assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+    r = client.put("/api/admin/stores/f64", json={"platform": {"a": 1}})
+    assert r.status_code == 400 and "platform" in r.json()["detail"]

@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from urllib.parse import quote_plus, urlparse
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
@@ -103,6 +104,14 @@ def from_another_site(request: Request) -> bool:
         return False
     hosts = {request.headers.get("host", ""), *request.headers.get("x-forwarded-host", "").replace(" ", "").split(",")}
     return urlparse(origin).hostname not in {urlparse("//" + h).hostname for h in hosts if h}
+
+
+@app.exception_handler(RequestValidationError)
+async def wrong_request(request: Request, exc: RequestValidationError):
+    """One readable sentence for the page (the default answer is a list, and fails on numbers like Infinity)."""
+    e = (exc.errors() or [{}])[0]
+    where = ".".join(str(p) for p in e.get("loc", ())[1:])
+    return JSONResponse({"detail": f"Wrong request{f' ({where})' if where else ''}: {e.get('msg', 'not understood')}"[:300]}, status_code=422)
 
 
 @app.middleware("http")
@@ -256,8 +265,20 @@ async def notify(settings: dict, title: str, message: str, url: str | None = Non
     return False
 
 
+def watch_opts(o) -> dict:
+    """The options kept with a watched product, whatever was sent: one wrong value would break every later check."""
+    o = o if isinstance(o, dict) else {}
+    ids = {k: [i for i in o[k] if isinstance(i, str)][:200] for k in ("stores", "sh_stores") if isinstance(o.get(k), list)}
+    flags = {k: bool(o[k]) for k in ("accessories", "refurb", "sh", "shops") if o.get(k) is not None}
+    try:
+        per_store = {"per_store": int(o["per_store"])} if o.get("per_store") is not None else {}
+    except (TypeError, ValueError, OverflowError):
+        per_store = {}
+    return {**ids, **flags, **per_store}
+
+
 async def refresh_watch(w: dict, settings: dict):
-    o = w["opts"] or {}
+    o = watch_opts(w["opts"])
     opts = parse_opts(5, o.get("per_store"), o.get("accessories"), o.get("refurb"), True, settings)
     data = await run_search(w["q"], {**opts, "sh": bool(o.get("sh")), "shops": o.get("shops")}, settings, set(o.get("stores") or []),
                             set(o.get("sh_stores") or []))
@@ -752,7 +773,7 @@ async def api_add_watch(request: Request, body: dict = Body(...)):
         target = None
     if len(db.watches()) >= MAX_WATCHES:
         raise HTTPException(400, f"At most {MAX_WATCHES} products can be watched. Remove one first.")
-    opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb", "sh", "sh_stores", "shops")}
+    opts = watch_opts(body)
     wid = db.add_watch(q, opts, target)
     w = next(x for x in db.watches() if x["id"] == wid)
     await refresh_watch(w, db.settings())
@@ -899,6 +920,9 @@ async def admin_stores():
 
 def check_store_fields(body: dict, new: bool):
     """Search address: http(s) with {q}; color: #rrggbb (it ends up in the page, so we validate it)."""
+    for k in db.STORE_FIELDS:
+        if isinstance(body.get(k), (dict, list)):
+            raise HTTPException(400, f'"{k}" should be a text')
     if new or "name" in body:
         body["name"] = str(body.get("name") or "").strip()[:60]
         if not body["name"]:
@@ -976,7 +1000,7 @@ async def admin_test_suggested(sid: str):
 @app.post("/api/admin/stores/detect", dependencies=[Depends(require_admin)])
 async def admin_detect(body: dict = Body(...)):
     """Takes pasted links (one per line), detects the platform, tests and saves the stores."""
-    test_q = (body.get("test_query") or "samsung").strip()
+    test_q = str(body.get("test_query") or "samsung").strip()[:120]
     urls = [u.strip() for u in str(body.get("urls") or "").replace(",", "\n").splitlines() if u.strip()][:30]
     settings = db.settings()
     existing = _known_hosts()
@@ -1031,7 +1055,7 @@ async def admin_test_store(store_id: str, body: dict = Body(default={})):
     s = db.store(store_id)
     if not s:
         raise HTTPException(404, "Store not found")
-    q = (body.get("q") or "samsung").strip()
+    q = str(body.get("q") or "samsung").strip()[:120]
     res = await fetcher.probe(s, q, db.settings())
     if res["items"]:
         db.update_store(store_id, {"verified": True})
@@ -1106,7 +1130,7 @@ async def admin_import(body: dict = Body(...)):
     for w in body.get("watches") or []:
         if isinstance(w, dict) and str(w.get("q") or "").strip() and len(db.watches()) < MAX_WATCHES:
             target = w.get("target")
-            db.add_watch(str(w["q"]).strip()[:120], w["opts"] if isinstance(w.get("opts"), dict) else {},
+            db.add_watch(str(w["q"]).strip()[:120], watch_opts(w.get("opts")),
                          float(target) if isinstance(target, (int, float)) and 0 < target < math.inf else None)
             watches += 1
     return {"ok": True, "added": added, "skipped": skipped, "watches": watches}
