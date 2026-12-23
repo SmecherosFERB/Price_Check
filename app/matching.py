@@ -391,6 +391,8 @@ PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), 
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
+                *((part, thing) for part in ("roata", "roti", "motor", "controler", "controller", "furca", "ghidon", "cadru", "far", "lant", "sa")
+                  for thing in ("bicicleta", "trotineta", "scuter", "hoverboard")),
                 ("selfie", "stick"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
                 ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
@@ -463,6 +465,12 @@ def lists_models(title: str, query: str) -> bool:
     if searched_accessory(query):
         return False
     words = norm(title).split()
+    if "schimb" in words:
+        words = words[:words.index("schimb")]
+    for line in PRODUCT_LINES & set(norm(query).split()):  # "iPhone12 Pro Max iPhone 14 15"
+        named = set(re.findall(rf"\b{line} ?(\d{{1,2}})\b", " ".join(words)))
+        if len(named) >= 2 and not SYNONYMS["husa"] & set(words):
+            return True
     for tok in norm(query).split():
         m = re.fullmatch(r"([a-z]{1,2})(\d{1,2})", tok)
         if m and tok in words and len({w for w in words if re.fullmatch(m[1] + r"\d{1,2}", w)}) >= 3:
@@ -533,6 +541,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if words[:1] and words[0] in ACCESSORY_NAMES and any(w == words[0] and i and qn[i - 1] == "cu" for i, w in enumerate(qn)):
         return True
     if "3mk" in words and "3mk" not in qwords and "cu" not in words:  # "Samsung Galaxy S23 Ultra - 3mk ARC+": a screen protector
+        return True
+    if "selfie" in words and "stick" in words and "selfie" not in qwords and "cu" not in words[:words.index("selfie")]:
         return True
     if {"raspberry", "arduino"} & qwords and not {"placa", "sursa"} & qwords and (
             "expansiune" in words or "power supply" in " ".join(words) or words[:1] == ["sursa"]):
@@ -699,7 +709,7 @@ def missing_group(title: str, query: str) -> str | None:
             # and the rest of the search (the model) matches
             # ("Jaluzele Van Gogh V15" is not a "dyson v15": such a short number says nothing without the brand)
             others = ["".join(g) for g in groups if g is not group]
-            short = len(others) == 1 and len(others[0]) <= 3 and not PRODUCT_LINES & set(words)
+            short = bool(others) and all(len(o) <= 3 for o in others) and not (PRODUCT_LINES | {"eos", "alpha"}) & set(words)
             if len(group) == 1 and group[0] in BRANDS and not title_brands and says_brand and not short:
                 continue
             if group == ["watch"] and has_model and {"smartwatch", "ceas"} & set(words):  # "Smartwatch Huawei GT4"

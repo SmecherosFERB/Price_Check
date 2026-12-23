@@ -262,6 +262,13 @@ def test_wrong_dedeman_history_is_removed_once():
     ("nintendo switch lite", "Consola jocuri NINTENDO Nintendo Switch Lite Pink , sigilata", True),
     ("nintendo switch lite", "Nintendo Switch Lite Modat card 256gb", True),
     ("ps vr2", "Charging Station Dock pt. Controller PlayStation VR2 Sense Nou Sigilat", False),
+    ("bicicleta electrica", "Roata bicicleta electrica", False),
+    ("bicicleta electrica", "Motor bicicleta electrica Bosch si Baterii", False),
+    ("bicicleta electrica", "Bicicleta electrica Corratec cu motor si baterie bosch", True),
+    ("fujifilm x-t5", "Bec filament sau LED T3 T4 T5 W2 x 4.6d cu dioda", False),
+    ("canon r50", "EOS R50 body", True),
+    ("insta360 x4", "Insta360 Selfie Stick extensibil pentru X3, X4, ONE RS/X2/R/X", False),
+    ("samsung galaxy s25 ultra", "Samsung Galaxy S25 Ultra camera selfie 12MP", True),
     ("steam deck oled", "SteamDeck Oled 512GB NOU", True),
     ("steam deck oled", "Steam Deck OLED 1TB – ca nou, baterie 100%, husă + încărcător", True),
     ("steam deck oled", "Steam Deck OLED husa transport", False),
@@ -363,6 +370,9 @@ def test_typos_are_fixed():
     ("iphone 13", "Vand iPhone 11, 12, 13, 14 Pro", True),
     ("iphone 13", "iPhone 13 128GB baterie 88, 2 huse", False),
     ("samsung s25", "Samsung S23 / S24 / S25 Garantie", True),
+    ("iphone 14", "iphone12 Pro Max Iphone 14 15", True),
+    ("iphone 14", "iPhone 14 128GB negru, iPhone 14 impecabil", False),
+    ("iphone 14", "iPhone 14 schimb cu iPhone 15 plus diferenta", False),
     ("samsung s25", "Samsung S25 schimb cu S24", False),
     ("huse iphone 15", "Huse iPhone 13 14 15 16", False)])
 def test_ads_for_several_models(query, title, several):
