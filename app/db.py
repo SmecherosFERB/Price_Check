@@ -7,7 +7,10 @@ import secrets
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
+from datetime import datetime
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else os.path.join(os.path.dirname(__file__), "data"))
 DB_PATH = os.path.join(DATA_DIR, "pretradar.db")
@@ -70,6 +73,29 @@ def x(sql: str, args=()) -> int:
     with _lock:
         cur = conn().execute(sql, args)
         return cur.lastrowid or cur.rowcount
+
+
+@contextmanager
+def transaction():
+    """Several writes together; on an error everything is undone, so the connection stays usable."""
+    with _lock:
+        c = conn()
+        c.execute("BEGIN")
+        try:
+            yield c
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        c.execute("COMMIT")
+
+
+def local_time(ts: float | None = None, fmt: str = "%Y-%m-%d") -> str:
+    """Time as shown to the user: Romanian time, because a Docker container usually runs on UTC."""
+    ts = time.time() if ts is None else ts
+    try:
+        return datetime.fromtimestamp(ts, ZoneInfo(os.getenv("TZ") or "Europe/Bucharest")).strftime(fmt)
+    except (ZoneInfoNotFoundError, ValueError):
+        return time.strftime(fmt, time.localtime(ts))
 
 
 def _migrate(c: sqlite3.Connection):
@@ -179,7 +205,7 @@ def _hash(pw: str, salt: str) -> str:
 def check_admin_password(pw: str) -> bool:
     row = q("SELECT value FROM settings WHERE key='admin_password'")
     if not row:
-        return secrets.compare_digest(pw, os.getenv("ADMIN_PASSWORD", "admin"))
+        return secrets.compare_digest(pw.encode(), os.getenv("ADMIN_PASSWORD", "admin").encode())
     salt, digest = json.loads(row[0]["value"])
     return secrets.compare_digest(_hash(pw, salt), digest)
 
@@ -335,21 +361,17 @@ def recent_searches(limit: int = 30) -> list[dict]:
 
 
 def record_prices(offers: list[dict]):
-    day = time.strftime("%Y-%m-%d")
-    with _lock:
-        c = conn()
-        c.execute("BEGIN")
-        for o in offers:
-            c.execute("INSERT INTO prices(url, day, store, title, price) VALUES(?,?,?,?,?) "
+    day = local_time()
+    with transaction() as c:
+        c.executemany("INSERT INTO prices(url, day, store, title, price) VALUES(?,?,?,?,?) "
                       "ON CONFLICT(url, day) DO UPDATE SET price=MIN(price, excluded.price)",
-                      (o["url"], day, o["store"], o["title"], o["price"]))
-        c.execute("COMMIT")
+                      [(o["url"], day, o["store"], o["title"], o["price"]) for o in offers])
 
 
 def price_history(urls: list[str], days: int = 30) -> dict[str, dict]:
     if not urls:
         return {}
-    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+    since = local_time(time.time() - days * 86400)
     out = {}
     for i in range(0, len(urls), 400):
         chunk = urls[i:i + 400]
@@ -361,19 +383,16 @@ def price_history(urls: list[str], days: int = 30) -> dict[str, dict]:
 
 
 def history_points(url: str, days: int = 90) -> list[dict]:
-    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+    since = local_time(time.time() - days * 86400)
     return [dict(r) for r in q("SELECT day, price FROM prices WHERE url=? AND day>=? ORDER BY day", (url, since))]
 
 
 def remember_names(pairs: list[tuple[str, str]]):
     now = time.time()
-    with _lock:
-        c = conn()
-        c.execute("BEGIN")
-        for key, name in pairs:
-            c.execute("INSERT INTO names(key, name, hits, last_seen) VALUES(?,?,1,?) "
-                      "ON CONFLICT(key) DO UPDATE SET hits=hits+1, last_seen=excluded.last_seen", (key, name, now))
-        c.execute("COMMIT")
+    with transaction() as c:
+        c.executemany("INSERT INTO names(key, name, hits, last_seen) VALUES(?,?,1,?) "
+                      "ON CONFLICT(key) DO UPDATE SET hits=hits+1, last_seen=excluded.last_seen",
+                      [(key, name, now) for key, name in pairs])
 
 
 _vocab_cache: tuple[float, dict[str, int]] = (0.0, {})
@@ -444,7 +463,7 @@ def update_watch(watch_id: int, best: dict | None, offers: int):
 
 def cleanup(days: int):
     cutoff = time.time() - days * 86400
-    day = time.strftime("%Y-%m-%d", time.localtime(cutoff))
+    day = local_time(cutoff)
     x("DELETE FROM prices WHERE day < ?", (day,))
     x("DELETE FROM searches WHERE ts < ?", (cutoff,))
     x("DELETE FROM watch_points WHERE ts < ?", (cutoff,))

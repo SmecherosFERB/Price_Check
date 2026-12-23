@@ -926,6 +926,11 @@ def build_url(template: str, q: str) -> str:
     return template.replace("{q+}", quote_plus(q)).replace("{q-}", quote(dashed)).replace("{q}", quote(q))
 
 
+def _is_web_link(url) -> bool:
+    """Only http(s) links reach the page: a listing could carry "javascript:..." as its address."""
+    return isinstance(url, str) and url.lower().startswith(("https://", "http://"))
+
+
 def is_json(platform: str) -> bool:
     return PLATFORMS.get(platform, {}).get("json", False)
 
@@ -936,4 +941,11 @@ def parse_store(platform: str, body: str, url: str) -> list[dict]:
     items = cfg["parse"](body, url)
     if not items and not cfg.get("json") and cfg["parse"] is not parse_generic:
         items = parse_generic(body, url)
-    return [i for i in items if i.get("title") and i.get("price") and i.get("url")]
+    out = []
+    for i in items:
+        if not (i.get("title") and i.get("price") and _is_web_link(i.get("url"))):
+            continue
+        if i.get("image") and not _is_web_link(i["image"]):
+            i["image"] = None
+        out.append(i)
+    return out

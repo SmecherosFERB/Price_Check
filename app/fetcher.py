@@ -253,7 +253,7 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
     now = time.time()
     if respect_cooldown and (store.get("cooldown_until") or 0) > now:
         stale = cache_get(key, settings["stale_ttl"])
-        until = time.strftime("%H:%M", time.localtime(store["cooldown_until"]))
+        until = db.local_time(store["cooldown_until"], "%H:%M")
         return {"items": stale[1] if stale else [], "seconds": 0.0, "source": "stale" if stale else "skipped",
                 "error": f"paused until {until} ({store.get('last_error') or 'repeated errors'})",
                 "age": time.time() - stale[0] if stale else None}
@@ -326,7 +326,7 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
                            cooldown_seconds=settings["cooldown_minutes"] * 60)
     after = db.store(store["id"]) or {}
     if (after.get("cooldown_until") or 0) > time.time():
-        until = time.strftime("%H:%M", time.localtime(after["cooldown_until"]))
+        until = db.local_time(after["cooldown_until"], "%H:%M")
         log_event(store, "pause", f"{error} → paused until {until}")
     else:
         log_event(store, "error", f"{error} (search: {q})")

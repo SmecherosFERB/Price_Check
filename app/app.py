@@ -227,12 +227,7 @@ async def refresh_watch(w: dict, settings: dict):
 
 def local_hour() -> int:
     """Current hour in Romania (a Docker server is usually on UTC)."""
-    try:
-        from zoneinfo import ZoneInfo
-        from datetime import datetime
-        return datetime.now(ZoneInfo(os.getenv("TZ") or "Europe/Bucharest")).hour
-    except Exception:  # noqa: BLE001 - no timezone database: use the server hour
-        return time.localtime().tm_hour
+    return int(db.local_time(fmt="%H"))
 
 
 async def watch_loop():
@@ -468,7 +463,11 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     names = {s["id"]: s["name"] for s in chosen}
 
     async def run_one(s):
-        return s["id"], await fetch_store(s, q, settings, use_cache=not fresh)
+        try:
+            return s["id"], await fetch_store(s, q, settings, use_cache=not fresh)
+        except Exception as e:  # noqa: BLE001 - one broken store must not stop the whole search
+            fetcher.log_event(s, "error", f"internal error: {type(e).__name__}: {e}")
+            return s["id"], {"items": [], "error": f"internal error ({type(e).__name__})", "seconds": 0, "source": "live"}
 
     tasks = [asyncio.create_task(run_one(s)) for s in chosen]
     deadline = time.time() + float(settings["search_deadline"])
@@ -513,11 +512,16 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                          "corrected_from": corrected_from})
 
     async def producer():
-        results = await collect_all(on_update)
-        data = finish(q, aggregate(q, results, opts, settings, names), opts)
-        await queue.put({"type": "final", "remaining": 0, "total_stores": len(chosen), **data,
-                         "corrected_from": corrected_from})
-        await queue.put(None)
+        try:
+            results = await collect_all(on_update)
+            data = finish(q, aggregate(q, results, opts, settings, names), opts)
+            await queue.put({"type": "final", "remaining": 0, "total_stores": len(chosen), **data,
+                             "corrected_from": corrected_from})
+        except Exception as e:  # noqa: BLE001 - tell the page, otherwise it would wait forever
+            fetcher.log_event({"name": "Search"}, "error", f"{q}: {type(e).__name__}: {e}")
+            await queue.put({"type": "error", "message": "The search stopped because of an internal error. Please try again."})
+        finally:
+            await queue.put(None)
 
     async def gen():
         task = asyncio.create_task(producer())
@@ -530,8 +534,9 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                     break
                 yield json.dumps(item, ensure_ascii=False) + "\n"
         finally:
-            if not task.done():
-                task.cancel()
+            for t in (task, *tasks):  # the page was closed: stop asking the stores
+                if not t.done():
+                    t.cancel()
 
     return StreamingResponse(gen(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -753,17 +758,19 @@ async def admin_stores():
 
 def check_store_fields(body: dict, new: bool):
     """Search address: http(s) with {q}; color: #rrggbb (it ends up in the page, so we validate it)."""
-    if new and not (body.get("name") or "").strip():
-        raise HTTPException(400, "The store must have a name")
+    if new or "name" in body:
+        body["name"] = str(body.get("name") or "").strip()[:60]
+        if not body["name"]:
+            raise HTTPException(400, "The store must have a name")
     if new or "search_url" in body:
-        url = detect.normalize_search_url(body.get("search_url") or "") or ""
+        url = detect.normalize_search_url(str(body.get("search_url") or "")) or ""
         if not url.startswith(("https://", "http://")) or "{q" not in url:
             raise HTTPException(400, "Paste the address of a search, e.g. https://store.ro/search?q=samsung "
                                      "(or write {q} in place of the search word)")
         body["search_url"] = url
     if "kind" in body:
         body["kind"] = "sh" if body["kind"] == "sh" else "shop"
-    if body.get("color") and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", body["color"]):
+    if body.get("color") and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", str(body["color"])):
         raise HTTPException(400, "The color must look like #1A73E8")
 
 
@@ -775,8 +782,17 @@ async def admin_add_store(body: dict = Body(...)):
     return db.add_store(body)
 
 
+def site_key(url: str) -> str:
+    return detect.base_of(url).replace("www.", "").lower()
+
+
 def _known_hosts() -> set:
-    return {detect.base_of(s["homepage"] or s["search_url"]).replace("www.", "") for s in db.stores()}
+    return {site_key(s["homepage"] or s["search_url"]) for s in db.stores()}
+
+
+def trial_store(info: dict, color: str = "#607D8B") -> dict:
+    """A store not saved yet. Its own id, so stores tested at the same time never share a request or the cache."""
+    return {"color": color, **info, "id": "_test:" + site_key(info["homepage"])}
 
 
 @app.get("/api/admin/stores/suggested", dependencies=[Depends(require_admin)])
@@ -784,7 +800,7 @@ async def admin_suggested():
     """The suggested Romanian stores, and which of them are already in the list."""
     have = _known_hosts()
     return [{"id": s["id"], "name": s["name"], "url": s["url"],
-             "exists": detect.base_of(s["url"].split("{")[0]).replace("www.", "") in have} for s in SUGGESTED_STORES]
+             "exists": site_key(s["url"].split("{")[0]) in have} for s in SUGGESTED_STORES]
 
 
 @app.post("/api/admin/stores/suggested/{sid}", dependencies=[Depends(require_admin)])
@@ -795,14 +811,14 @@ async def admin_test_suggested(sid: str):
     sug = next((s for s in SUGGESTED_STORES if s["id"] == sid), None)
     if not sug:
         raise HTTPException(404, "Unknown suggestion")
-    if detect.base_of(sug["url"].split("{")[0]).replace("www.", "") in _known_hosts():
+    if site_key(sug["url"].split("{")[0]) in _known_hosts():
         return {"id": sid, "status": "exists"}
     settings = db.settings()
     try:
         info = await detect.analyse(fetcher.client(), sug["url"], fetcher.HTML_HEADERS)
     except Exception as e:  # noqa: BLE001
         return {"id": sid, "status": "failed", "error": f"could not open the site ({type(e).__name__})"}
-    trial = {"id": "_test", "name": sug["name"], "color": sug["color"], **{**info, "name": sug["name"]}}
+    trial = trial_store({**info, "name": sug["name"]}, sug["color"])
     res = {"items": [], "error": None}
     for term in ("samsung", "televizor"):  # a store may not sell the first one
         res = await fetcher.fetch(trial, term, settings, use_cache=False, respect_cooldown=False)
@@ -822,16 +838,17 @@ async def admin_detect(body: dict = Body(...)):
     test_q = (body.get("test_query") or "samsung").strip()
     urls = [u.strip() for u in str(body.get("urls") or "").replace(",", "\n").splitlines() if u.strip()][:30]
     settings = db.settings()
-    existing = {detect.base_of(s["homepage"] or s["search_url"]).replace("www.", "") for s in db.stores()}
+    existing = _known_hosts()
 
     async def one(url):
         try:
             info = await detect.analyse(fetcher.client(), url, fetcher.HTML_HEADERS)
         except Exception as e:  # noqa: BLE001
             return {"url": url, "error": f"could not analyse the link ({type(e).__name__})"}
-        if info["homepage"].replace("www.", "") in existing:
+        if site_key(info["homepage"]) in existing:
             return {"url": url, **info, "error": "the store is already in the list"}
-        trial = {"id": "_test", "name": info["name"], "color": "#607D8B", **info}
+        existing.add(site_key(info["homepage"]))  # the same site pasted twice is added once
+        trial = trial_store(info)
         res = await fetcher.fetch(trial, test_q, settings, use_cache=False, respect_cooldown=False)
         saved = None
         if body.get("save", True):
@@ -895,7 +912,8 @@ async def admin_clear_cache():
 
 @app.get("/api/admin/export", dependencies=[Depends(require_admin)])
 async def admin_export():
-    keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin")
+    keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin",
+            "kind", "verified")
     data = {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
             "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()]}
     name = time.strftime("pretradar-backup-%Y-%m-%d.json")
@@ -914,6 +932,8 @@ async def admin_import(body: dict = Body(...)):
     have = {s["id"] for s in db.stores()}
     for s in body.get("stores") or []:
         try:
+            if not isinstance(s, dict):
+                raise HTTPException(400, "Not a store")
             check_store_fields(s, new=s.get("id") not in have)
         except HTTPException:
             skipped += 1
