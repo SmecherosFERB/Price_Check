@@ -21,6 +21,9 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    "anvelopa", "anvelope", "amortizor", "portbagaj", "elice", "elici", "accesoriu", "accesorii", "licenta"}
 # "Bormasina cu acumulator", "Aspirator fara cablu": here the word describes the product itself
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
+# "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
+USE_WORDS = {"gaming", "jocuri", "birou", "office", "copii", "copil", "scoala", "seniori", "varstnici", "barbati", "femei",
+             "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori"}
 
 # accessories that are products of their own elsewhere (a keyboard is an accessory only when a tablet is searched)
 FAMILY_ACCESSORIES = (
@@ -413,7 +416,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
                                           for i, w in enumerate(words[:at])):
             return True
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and not (i and words[i - 1] in WITH_WORDS)
-           and not (w == "set" and "lego" in qwords) for i, w in enumerate(words[:3])):
+           and not (w == "set" and "lego" in qwords) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS)
+           for i, w in enumerate(words[:3])):
         return True
     if words[0] in DEVICE_LEAD:
         return False
@@ -426,7 +430,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     # "X pentru <searched product>": the linking word appears before the first searched word
     if qn and not (qwords & FOR_WORDS):
         first = next((i for i, w in enumerate(words) if w == qn[0] or w.startswith(qn[0])), None)
-        if first is not None and any(w in FOR_WORDS for w in words[:first]):
+        if first is not None and any(w in FOR_WORDS and words[i + 1] not in USE_WORDS for i, w in enumerate(words[:first])):
             return True
     return False
 

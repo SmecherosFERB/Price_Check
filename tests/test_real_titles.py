@@ -128,6 +128,8 @@ def test_wrong_dedeman_history_is_removed_once():
     ("ryzen 7 7800x3d", "Schimb/Vand AMD Ryzen 7 7800X3D + Diferenta", True),
     ("aspirator vertical dyson v15", "Perie cu peri aspri pentru aspiratoarele verticale V7, V8, V11, V15 Dyson", False),
     ("laptop gaming asus rog g16", "Laptop pentru gaming ASUS ROG G16 G614", True),
+    ("samsung galaxy tab a9", "Tableta pentru copii Samsung Galaxy Tab A9", True),
+    ("samsung galaxy tab a9", "Husa pentru copii Samsung Galaxy Tab A9", False),
     ("aspirator dyson v15", "Aspirator vertical Dyson V15 Detect Submarine", True),
     ("dji mini 4 pro", "Baterii DJI Mini 4 Pro", False),
     ("dji mini 4 pro", "DJI Mini 4 Pro Acumulator inteligent", False),
