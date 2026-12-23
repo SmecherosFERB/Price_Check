@@ -18,18 +18,20 @@ To update: in Dockge, press **Update** on the stack.
 - **Exact model:** "Buds 5 Pro" does not show Buds 3 Pro, "iPhone 15" does not show iPhone 15 Pro, "EOS R50" does not show R50 V.
 - **Understands titles:** 55" = 55 inch = 139 cm, "8/256GB", "2nd generation" = "Gen 2" = "2", tv = televizor, laptop = notebook, PS5 = PlayStation 5 (games and cases are hidden when you search for the console or the phone).
 - **Fixes typos:** "samsng galaxi s24" is searched as "samsung galaxy s24" (with a link for the exact text).
+- **Short names work:** "ip 15 pro", "s25u", "mbp 14 m4", "sony xm5" are searched under their full names.
 - **Finds incomplete titles too:** "iPhone 16 128GB" for "apple iphone 16", "Galaxy S24" for
   "telefon samsung galaxy s24" (the brand and words like phone/headphones/laptop may be missing when the model matches).
 - **No color duplicates:** the same offer in 5 colors at the same price shows once, with "+4 colors".
 - **Short retry:** if a store finds nothing for "samsung galaxy s24 256gb negru", it also searches "samsung galaxy s24",
   then "galaxy s24" (at most two extra requests; the results are still filtered exactly).
-- **Explains what it hides:** "is iphone 15 pro, not iphone 15", "missing 128gb", "accessory"; a "Search more broadly" link when nothing matches.
+- **Explains what it hides:** "is iphone 15 pro, not iphone 15", "missing 128gb", "accessory"; a "Search more broadly" link when nothing matches,
+  and "Looking for more?" buttons that also search second hand or show refurbished and out-of-stock products.
 - **Knows what is not the product:** spare parts, empty boxes, batteries sold alone, games for a console, laptops that only
   contain the searched graphics card, bundles where the product comes with something else, "schimb cu…" ads.
 - **Accessories hidden:** "Cage pentru Canon EOS R50" or "Husă pentru…" do not show (they can optionally be included).
 - **Refurbished / second-hand** hidden by default; **out of stock** at the end or hidden.
 - **Check the price** badge on prices that are suspiciously low compared with the other offers (second-hand ads are compared
-  with each other; general searches such as "lego technic" are treated more loosely).
+  with each other, and "sealed" ones also with the price of a new product; general searches such as "lego technic" are treated more loosely).
 - **Other currencies** are converted with the daily rates of the European Central Bank.
 - **Per-store limit**, no duplicates; a list of everything that was hidden and why.
 - **Autocomplete** from the products seen, popular searches and ShopMania; "Did you mean…" when the model does not exist.
@@ -38,7 +40,7 @@ To update: in Dockge, press **Update** on the stack.
 - **New and used side by side:** when both are searched, stores and second hand each get their own best price and median;
   press one of them to see only those offers.
 - **Watched products (☆):** automatic re-check every few hours and a notification on your phone (ntfy) or Discord when the price
-  reaches the target, drops by at least X% or the product is available again. The notification URL goes in Admin → Settings.
+  reaches the target, drops by at least X% or the product is available again. The target can be changed from the card. The notification URL goes in Admin → Settings.
 - **Works from the keyboard and on a phone:** `/` jumps to the search box, arrows pick a suggestion, Escape closes; the browser's
   Back button returns to the previous search; "Add to home screen" gives it an icon.
 - **Price history** over 30 days for each offer, with "30-day low" and "↓ X%" badges compared with the month's maximum.
@@ -65,6 +67,7 @@ To update: in Dockge, press **Update** on the stack.
 - the results are saved, so a restart or an update does not mean asking every store again;
 - identical simultaneous searches share the same request; a per-IP limit of searches per minute;
 - an hourly request limit per store, longer caching for popular searches, and `ETag` / `304` reuse;
+- a "check you are human" page counts as a block even when it lists products (their prices are not real);
 - a blocked store gets its prices from ShopMania, marked "via ShopMania".
 
 Some large stores (eMAG, Flanco, PC Garage etc.) use anti-bot protection. From a home server in Romania they
