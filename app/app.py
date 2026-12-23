@@ -3,12 +3,14 @@ import asyncio
 import gzip
 import hashlib
 import json
+import math
 import os
 import random
 import re
-from contextlib import asynccontextmanager
 import statistics
 import time
+import unicodedata
+from contextlib import asynccontextmanager
 from urllib.parse import quote_plus, urlparse
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
@@ -216,23 +218,41 @@ async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None =
     return data
 
 
+NOTIFY_RETRY = 5  # seconds before the second and last attempt
+
+
+def norm_header(text: str) -> str:
+    """HTTP headers take only plain characters on one line: "Căști" -> "Casti"."""
+    return " ".join(unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().split())
+
+
 async def notify(settings: dict, title: str, message: str, url: str | None = None):
     """Send a notification: ntfy (plain text), Discord (JSON) or any webhook (text)."""
     target = (settings.get("notify_url") or "").strip()
     if not target.startswith("http"):
         return False
-    try:
-        if "discord.com/api/webhooks" in target or "discordapp.com/api/webhooks" in target:
-            await fetcher.client().post(target, json={"content": f"**{title}**\n{message}\n{url or ''}"}, timeout=10)
-        else:
-            headers = {"Title": title.encode("ascii", "ignore").decode(), "Tags": "moneybag"}
-            if url:
-                headers["Click"] = url
-            await fetcher.client().post(target, content=message.encode(), headers=headers, timeout=10)
-        return True
-    except Exception as e:  # noqa: BLE001
-        fetcher.log_event({"name": "Notifications"}, "error", f"could not be sent: {fetcher.explain(exc=e)}")
-        return False
+    if "discord.com/api/webhooks" in target or "discordapp.com/api/webhooks" in target:
+        what = {"json": {"content": f"**{title}**\n{message}\n{url or ''}", "allowed_mentions": {"parse": []}}}
+    else:
+        headers = {"Title": norm_header(title), "Tags": "moneybag"}
+        if url:
+            headers["Click"] = norm_header(url)
+        what = {"content": message.encode(), "headers": headers}
+    problem = ""
+    for attempt in range(2):
+        try:
+            r = await fetcher.client().post(target, timeout=10, **what)
+            if r.status_code < 400:
+                return True
+            problem = f"the server answered {r.status_code}"
+            if r.status_code < 500 and r.status_code != 429:
+                break  # a wrong address stays wrong
+        except Exception as e:  # noqa: BLE001
+            problem = fetcher.explain(exc=e)
+        if not attempt:
+            await asyncio.sleep(NOTIFY_RETRY)
+    fetcher.log_event({"name": "Notifications"}, "error", f"could not be sent: {problem}")
+    return False
 
 
 async def refresh_watch(w: dict, settings: dict):
@@ -290,7 +310,11 @@ async def watch_loop():
             if hours > 0 and db.hour_allowed(settings.get("watch_hours", ""), local_hour()):
                 for w in db.watches():
                     if time.time() - (w["last_run"] or 0) >= hours * 3600:
-                        await refresh_watch(w, settings)
+                        try:
+                            await refresh_watch(w, settings)
+                        except Exception as e:  # noqa: BLE001 - one broken product must not hold back the others
+                            db.x("UPDATE watches SET last_run=? WHERE id=?", (time.time(), w["id"]))
+                            fetcher.log_event({"name": "Watched products"}, "error", f"{w['q']}: {type(e).__name__}: {e}")
                         await asyncio.sleep(random.uniform(20, 60))  # spaced out, not in a burst
         except Exception:  # noqa: BLE001 - the loop must never stop
             pass
@@ -686,14 +710,25 @@ async def api_suggest(request: Request, q: str = Query("", max_length=100), loca
     return {"query": q, "suggestions": rank_suggestions(q, pool, limit=8)}
 
 
+MAX_WATCHES = 200
+
+
+def check_watch_rate(request: Request, what: str):
+    """Each of these asks the stores, so they count like searches do."""
+    ip = request.client.host if request.client else "?"
+    if rate_limited(f"{what}:{ip}", int(db.settings()["api_rate_per_minute"])):
+        raise HTTPException(429, "Too many requests in a minute. Please try again a little later.")
+
+
 @app.get("/api/watches")
 async def api_watches():
     return db.watches()
 
 
 @app.post("/api/watches")
-async def api_add_watch(body: dict = Body(...)):
-    q = clean_query(" ".join(str(body.get("q") or "").split()))
+async def api_add_watch(request: Request, body: dict = Body(...)):
+    check_watch_rate(request, "watch")
+    q = clean_query(" ".join(str(body.get("q") or "").split()))[:120]
     if len(q) < 2:
         raise HTTPException(400, "Search is too short")
     if not body.get("exact") and db.settings().get("autocorrect", True):
@@ -701,10 +736,14 @@ async def api_add_watch(body: dict = Body(...)):
     target = body.get("target")
     try:
         target = float(str(target).replace(",", ".")) if target not in (None, "") else None
+        if target is not None and not math.isfinite(target):
+            raise ValueError
     except ValueError:
         raise HTTPException(400, "The target price must be a number (e.g. 2500)") from None
     if target is not None and target <= 0:
         target = None
+    if len(db.watches()) >= MAX_WATCHES:
+        raise HTTPException(400, f"At most {MAX_WATCHES} products can be watched. Remove one first.")
     opts = {k: body.get(k) for k in ("stores", "per_store", "accessories", "refurb", "sh", "sh_stores", "shops")}
     wid = db.add_watch(q, opts, target)
     w = next(x for x in db.watches() if x["id"] == wid)
@@ -713,7 +752,8 @@ async def api_add_watch(body: dict = Body(...)):
 
 
 @app.post("/api/watches/{watch_id}/refresh")
-async def api_refresh_watch(watch_id: int):
+async def api_refresh_watch(watch_id: int, request: Request):
+    check_watch_rate(request, "watch")
     w = next((x for x in db.watches() if x["id"] == watch_id), None)
     if not w:
         raise HTTPException(404, "Not found")
@@ -728,10 +768,11 @@ async def api_delete_watch(watch_id: int):
 
 
 @app.get("/api/offers")
-async def api_offers(url: str, q: str = ""):
+async def api_offers(request: Request, url: str, q: str = ""):
     """The individual offers of a ShopMania product ("from X RON, N offers"), with shipping."""
     if urlparse(url).scheme != "https" or host_of(url) != "shopmania.ro":
         raise HTTPException(400, "Only ShopMania product pages")
+    check_watch_rate(request, "offers")
     settings = db.settings()
     offers = await fetcher.fetch_page(url, settings, parse_shopmania_offers,
                                       allow=lambda u: host_of(u) == "shopmania.ro")

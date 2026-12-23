@@ -202,3 +202,32 @@ def test_how_useful_each_store_is():
     assert db.store("u2")["notes"] == "Only car keys" and not db.store("u2")["enabled"]
     names = " ".join(db.names_like(["zyxphone"], 10) + db.names_like(["zorklon"], 10))
     assert "Zyxphone" in names and "Zorklon" not in names
+
+
+def test_a_refused_notification_is_not_reported_as_sent(monkeypatch):
+    calls = []
+
+    class Client:
+        def __init__(self, *codes):
+            self.codes = list(codes)
+
+        async def post(self, url, **kw):
+            calls.append(kw)
+            return type("R", (), {"status_code": self.codes.pop(0)})()
+    monkeypatch.setattr(appmod, "NOTIFY_RETRY", 0)
+
+    def send(*codes):
+        calls.clear()
+        client_ = Client(*codes)
+        monkeypatch.setattr(fetcher, "client", lambda: client_)
+        return asyncio.run(appmod.notify({"notify_url": "https://ntfy.sh/x"}, "Căști\nSony", "m", "https://x.ro/ă")), len(calls)
+    assert send(404) == (False, 1)
+    assert send(503, 200) == (True, 2)
+    assert send(500, 500) == (False, 2)
+    assert send(200) == (True, 1) and calls[0]["headers"]["Title"] == "Casti Sony"
+
+
+def test_strange_targets_are_refused():
+    for bad in ("nan", "inf", "1e999", "abc"):
+        assert client.post("/api/watches", json={"q": "iphone 13", "target": bad}).status_code == 400
+    assert client.get("/api/watches").status_code == 200
