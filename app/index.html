@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <style>
-:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f1f2f5;--line:#e5e7eb;--line2:#d5d8de;--txt:#16181d;--mut:#5f6570;--faint:#737983;
-  --acc:#3451d1;--acc-d:#2a43b3;--acc-bg:#eef1fd;--good:#12915a;--good-bg:#e8f6ef;--sh:#0e7c86;--sh-bg:#e6f4f5;
-  --warn:#b7791f;--warn-bg:#fdf6e7;--bad:#d64545;--bad-bg:#fdeeee;--pop:0 12px 32px -8px rgba(22,24,29,.18),0 0 0 1px rgba(22,24,29,.06);--r:10px;--h:30px}
+:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f1f2f5;--line:#e5e7eb;--line2:#d5d8de;--txt:#16181d;--mut:#5f6570;--faint:#666c77;
+  --acc:#3451d1;--acc-d:#2a43b3;--acc-bg:#eef1fd;--good:#0c7a4a;--good-bg:#e8f6ef;--sh:#0e7c86;--sh-bg:#e6f4f5;
+  --warn:#8a5a0c;--warn-bg:#fdf6e7;--bad:#c43434;--bad-bg:#fdeeee;--pop:0 12px 32px -8px rgba(22,24,29,.18),0 0 0 1px rgba(22,24,29,.06);--r:10px;--h:30px}
 [data-theme=dark]{--bg:#121417;--panel:#181b1f;--panel2:#1f2328;--line:#272b31;--line2:#343941;--txt:#e7e9ec;--mut:#a0a6b0;--faint:#878d97;
   --acc:#7d93ff;--acc-d:#9aabff;--acc-bg:#1f2540;--good:#3ccf8e;--good-bg:#15291f;--sh:#4fc4cc;--sh-bg:#132a2c;
   --warn:#e3b45a;--warn-bg:#2a2414;--bad:#f07a7a;--bad-bg:#2c1818;--pop:0 16px 40px -8px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
@@ -78,7 +78,7 @@ button,input,select{font:inherit;color:inherit}
 .chip.tg .sites{height:100%;display:inline-flex;align-items:center;gap:4px;padding:0 9px 0 8px;border:0;border-left:1px solid var(--line);background:none;font-size:inherit;font-weight:500;color:var(--mut);cursor:pointer}
 .chip.tg .sites b{font-weight:500}
 .chip.tg .sites:hover{color:var(--txt)}
-.chip.tg:not(.on) .sites{opacity:.5}
+.chip.tg:not(.on) .sites{color:var(--faint)}
 .caret{width:8px;height:8px;opacity:.7}
 .dot{width:7px;height:7px;border-radius:50%;flex:none}
 .tag{font-size:11px;font-weight:500;padding:0 6px;border-radius:5px;background:var(--panel2);color:var(--mut);line-height:18px}
@@ -121,7 +121,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .item+.item{border-top:1px solid var(--line)}
 .item:hover{background:color-mix(in srgb,var(--panel2) 55%,var(--panel))}
 .item.best::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--good)}
-.item.oos{opacity:.5}
+.item.oos .thumb{opacity:.5}.item.oos .t,.item.oos .price b{color:var(--mut)}
 .rank{font-weight:500;color:var(--faint);text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
 .item.best .rank{color:var(--good)}
 .thumb{width:60px;height:60px;border-radius:8px;background:#fff;flex:none;display:grid;place-items:center;overflow:hidden}
@@ -195,7 +195,7 @@ details.hidden .r a{text-decoration:none}
 .star svg{width:13px;height:13px;fill:none}.star.on svg{fill:currentColor}
 .star.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,var(--line));background:var(--acc-bg)}
 @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.stat:nth-child(3){border-left:0;padding-left:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}
-  .item{grid-template-columns:52px 1fr;gap:12px}.rank{display:none}.drawer{margin-left:0}.thumb{width:52px;height:52px}.price{grid-column:2;text-align:left}.price .go{display:inline-block;margin-left:10px}.hero h1{font-size:19px}body.results .hero{display:none}body.results .wrap{padding-top:10px}.toolbar input.f{width:100%}.opts .div{display:none}
+  .item{grid-template-columns:52px 1fr;gap:12px}.rank{display:none}.drawer{margin-left:0}.thumb{width:52px;height:52px}.price{grid-column:2;text-align:left}.price .go{display:inline-block;margin-left:10px}.hero h1{font-size:19px}body.results .hero{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body.results .wrap{padding-top:10px}.toolbar input.f{width:100%}.opts .div{display:none}
   body.results .phone{display:inline-flex}body.results .opts:not(.open) .x,.toolbar:not(.open) .x{display:none}
   .opts:not(.open):has(.x input:checked) #optMore::after{content:"•";color:var(--acc)}
   .pills:not(:has(.errs.open)){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px 0 10px}.stat{padding:8px 12px 8px 0}.stat b{font-size:17px}
@@ -204,14 +204,14 @@ details.hidden .r a{text-decoration:none}
 </style>
 </head>
 <body>
-<div class="top"><div class="in">
-  <a class="logo" href="./"><i></i><span>Pret<b>Radar</b></span></a>
+<header class="top"><div class="in">
+  <a class="logo" href="./" aria-label="PretRadar, search page"><i></i><span>Pret<b>Radar</b></span></a>
   <span class="sp"></span>
   <button class="ghost" id="theme" title="Light / dark theme" aria-label="Switch theme"><svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></button>
   <a class="ghost" href="admin">Admin</a>
-</div></div>
+</div></header>
 
-<div class="wrap">
+<main class="wrap">
   <div class="hero">
     <h1>Find the lowest price</h1>
     <p>Search for a product and compare offers from online stores in Romania, in real time.</p>
@@ -264,7 +264,7 @@ details.hidden .r a{text-decoration:none}
     <button type="button" class="star morebtn" id="more" hidden></button><div id="rMore"></div><div id="rHidden"></div>
   </div>
   <p class="foot">Prices are those shown by the stores at the time of the search and do not include shipping. Check the offer on the store's site before buying.</p>
-</div>
+</main>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
   <div class="card"><button type="button" class="ghost x" id="mx" aria-label="Close" title="Close">✕</button><h3 id="mt"></h3><div id="mc"></div></div>
