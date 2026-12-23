@@ -111,6 +111,7 @@ def norm(text: str) -> str:
     text = re.sub(r"\b(?:apple )?i ?watch\b", "apple watch", re.sub(r"\btplink\b", "tp link", text))
     text = re.sub(r"\b(?:playstation|ps) ?(5 )?vr ?2\b", "ps vr2", text)  # "PSVR2", "PlayStation VR2"
     text = re.sub(r"\bporturi (\d{1,2})\b(?! ?port)", r"\1porturi", re.sub(r"\b(\d{1,2})[ -]?(?:porturi|ports?)\b", r"\1porturi", text))
+    text = re.sub(r"\b(rtx|gtx)(\d{3,4})\b", r"\1 \2", text)
     text = re.sub(r"\bpick[ -]up\b", "pickup", text)
     text = re.sub(r"\bdualzone\b", "dual zone", re.sub(r"\b(\d+) ?litri\b", r"\1l", text))
     text = re.sub(r"\bgta ?v\b", "gta 5", re.sub(r"\b(?:full ?hd|fhd)\b", "full hd", text))
@@ -137,8 +138,18 @@ FILLER_WORDS = {"pret", "preturi", "pretul", "ieftin", "ieftina", "ieftine", "ie
                 "promo", "promotie", "online", "magazin", "romania", "ro", "lei"}
 
 
+# how people shorten names; stores only know the full ones
+SHORT_NAMES = ((re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \1"),
+               (re.compile(r"\bmbp\b", re.I), "macbook pro"), (re.compile(r"\bmba\b", re.I), "macbook air"),
+               (re.compile(r"\b(s2[1-9]|note ?20)u\b", re.I), r"\1 ultra"), (re.compile(r"\bsg (s\d\d|a\d\d)\b", re.I), r"samsung galaxy \1"),
+               (re.compile(r"\bapp (\d?) ?(?=pro|max)", re.I), r"airpods \1"), (re.compile(r"\b(\d\d) ?pm\b", re.I), r"\1 pro max"))
+
+
 def clean_query(q: str) -> str:
-    """Drop the words that do not describe the product ("pret iphone 16 ieftin" -> "iphone 16")."""
+    """Drop the words that do not describe the product ("pret iphone 16 ieftin" -> "iphone 16")
+    and write shortened names in full ("ip 15 pro" -> "iphone 15 pro", "s25u" -> "s25 ultra")."""
+    for short, full in SHORT_NAMES:
+        q = short.sub(full, q)
     words = q.split()
     kept = [w for w in words if norm(w) not in FILLER_WORDS]
     return " ".join(kept) if kept else q
@@ -278,6 +289,9 @@ def query_groups(query: str) -> list[list[str]]:
         if tok.isdigit() and tokens[n + 1:n + 2] and tokens[n + 1] in VALUE_UNITS:  # "aer conditionat 12000 btu": a value, not part of the name
             groups.append([tok])
             continue
+        if groups and groups[-1][-1] in {"ryzen", "geforce", "radeon", "core", "intel", "xeon"} and re.match(r"\d{4}", tok):
+            groups.append([tok])  # "ryzen 9800x3d" finds "Ryzen 7 9800X3D"
+            continue
         if VALUE_RE.fullmatch(tok):  # "ups apc 700va"
             groups.append([tok])
             continue
@@ -355,6 +369,8 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
                                               and words[k + 1] == "cm"):
                 return True
         return False
+    if len(group) == 1 and re.fullmatch(r"xm\d", target) and any(re.fullmatch(r"(?:w[hf])?1000" + target, w) for w in words):
+        return True  # "sony xm5" finds "WH-1000XM5"
     if re.fullmatch(r"\d{3,4}w", target) and any(re.fullmatch(r"[a-z]+" + target, w) for w in words):
         return True  # "Sursa MSI MAG A850W"
     if "placa" in qwords and MOTHERBOARD_QUERY.fullmatch(target) and any(re.fullmatch(target + "[mit]?", w) for w in words):
@@ -412,14 +428,14 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
-                 "atasamente", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
+                 "atasamente", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
 PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
                 *((part, thing) for part in ("roata", "roti", "motor", "controler", "controller", "furca", "ghidon", "cadru", "far", "lant", "sa")
                   for thing in ("bicicleta", "trotineta", "scuter", "hoverboard")),
-                ("selfie", "stick"), ("joy", "con"), ("statie", "de", "incarcare"), ("statie", "incarcare"), ("unitate", "externa"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "apa"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
+                ("selfie", "stick"), ("joy", "con"), ("unitate", "disc"), ("unitate", "de", "disc"), ("unitate", "blu"), ("disc", "drive"), ("statie", "de", "incarcare"), ("statie", "incarcare"), ("unitate", "externa"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "apa"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
                 ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
@@ -747,6 +763,8 @@ def missing_group(title: str, query: str) -> str | None:
     """Explain why the title is another model: what is missing (missing "128gb") or which variant it is."""
     words = norm(title).split()
     while words and words[0] in {"vand", "vind", "ofer", "sau", "ori", "si", "schimb", "de", "vanzare"}:
+        if words[:2] == ["schimb", "cu"]:  # "Vand / schimb cu MacBook Air M4 - Lenovo IdeaPad Slim 5"
+            return "is wanted in exchange"
         words = words[1:]  # "Vand sau schimb iPhone 13"
     if "schimb" in words:  # "Ryzen 7 7700X schimb cu 7800X3D": what is wanted in exchange is not for sale
         words = words[:words.index("schimb")]
