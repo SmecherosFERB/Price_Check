@@ -494,3 +494,11 @@ def test_shortened_names_are_written_in_full():
     for short, full in (("ip 15 pro", "iphone 15 pro"), ("ip15", "iphone 15"), ("s25u 512gb", "s25 ultra 512gb"), ("mbp 14 m4", "macbook pro 14 m4"),
                         ("iphone 15 pm", "iphone 15 pro max"), ("camera ip 67", "camera ip 67"), ("camera ip 4k", "camera ip 4k"), ("proiector ip65", "proiector ip65")):
         assert clean_query(short) == full
+
+
+def test_shortened_names_are_completed_too(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    from fastapi.testclient import TestClient
+    r = TestClient(appmod.app).get("/api/suggest", params={"q": "ip 15 pr", "local": True}).json()
+    assert r["query"] == "iphone 15 pr" and any("iPhone 15 Pro" in s for s in r["suggestions"])

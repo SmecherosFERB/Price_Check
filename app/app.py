@@ -22,7 +22,7 @@ import db
 import detect
 import fetcher
 import fx
-from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, is_accessory, is_out_of_stock,
+from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock,
                       is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
@@ -711,7 +711,7 @@ _suggest_cache: dict[str, tuple[float, list]] = {}
 @app.get("/api/suggest")
 async def api_suggest(request: Request, q: str = Query("", max_length=100), local: bool = False):
     """`local` answers at once from the names seen so far; without it ShopMania is asked too."""
-    q = q.strip()
+    q = full_names(q.strip())
     settings = db.settings()
     if settings.get("autocorrect", True) and len(q.split()) > 1:
         # correct the words already typed in full; the last one may still be half-typed

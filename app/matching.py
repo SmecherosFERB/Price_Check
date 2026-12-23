@@ -145,14 +145,18 @@ SHORT_NAMES = ((re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \
                (re.compile(r"\bapp (\d?) ?(?=pro|max)", re.I), r"airpods \1"), (re.compile(r"\b(\d\d) ?pm\b", re.I), r"\1 pro max"))
 
 
+def full_names(q: str) -> str:
+    for short, full in SHORT_NAMES:
+        q = short.sub(full, q)
+    return q
+
+
 def clean_query(q: str) -> str:
     """Drop the words that do not describe the product ("pret iphone 16 ieftin" -> "iphone 16")
     and write shortened names in full ("ip 15 pro" -> "iphone 15 pro", "s25u" -> "s25 ultra")."""
-    for short, full in SHORT_NAMES:
-        q = short.sub(full, q)
-    words = q.split()
+    words = full_names(q).split()
     kept = [w for w in words if norm(w) not in FILLER_WORDS]
-    return " ".join(kept) if kept else q
+    return " ".join(kept or words)
 
 
 # ---------- prices ----------
