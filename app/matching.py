@@ -34,7 +34,7 @@ FAMILY_ACCESSORIES = (
     ({"nintendo", "switch", "ps4", "ps5", "xbox"},
      {"camera", "card", "controller", "controler", "maneta", "manete", "volan", "joystick", "gamepad", "casti", "casca"}),
     ({"roborock", "dreame", "dyson", "roomba", "deebot", "ecovacs", "tineco", "aspirator"},
-     {"filtre", "perie", "perii", "saci", "rola", "lavete", "furtun"}),
+     {"filtre", "perie", "perii", "saci", "rola", "lavete", "furtun", "cap", "capat", "teava", "tub", "wand", "duza"}),
     ({"karcher"}, {"lance", "furtun", "racord", "duza", "perie", "pistol", "filtru", "piese", "spumare", "teava"}),
     ({"instax"}, {"album", "rama", "film", "filme", "hartie"}),
     ({"espressor", "espressoare", "expresor", "magnifica", "cafetiera", "nespresso", "vertuo", "tassimo"},
@@ -102,6 +102,8 @@ def norm(text: str) -> str:
     text = re.sub(r"(?<=\d)(pro|max|plus|ultra|lite|mini)\b", r" \1", text)  # "5pro" -> "5 pro"
     text = re.sub(r"(?<=\d{4})(ti|super|xtx|xt|btu)\b", r" \1", text)  # "RTX 5070Ti", "12000BTU"
     text = re.sub(r"\b(airpods|ipad|iphone|macbook)(pro|air|mini)\b", r"\1 \2", text)  # "AirpodsPro"
+    text = re.sub(r"\b(google|samsung|apple|xiaomi|huawei|sony)(pixel|galaxy|iphone|ipad|watch|macbook|redmi|playstation)", r"\1 \2", text)
+    text = re.sub(r"\b(?:apple )?i ?watch\b", "apple watch", re.sub(r"\btplink\b", "tp link", text))
     text = re.sub(r"\bgo pro\b", "gopro", re.sub(r"\bx box\b", "xbox", text))
     text = re.sub(r"\bapple ?pencil", "apple pencil", re.sub(r"\bsteamdeck\b", "steam deck", re.sub(r"\bair fryer\b", "airfryer", text)))
     # "Logitech PRO X 2 Superlight", "Pro X Superlight 2" = "G Pro X Superlight 2"
@@ -110,7 +112,7 @@ def norm(text: str) -> str:
     text = re.sub(r"(1000xm\d)[a-z]{1,2}\b", r"\1", text)  # "WH-1000XM5B", "WH-1000XM5SA": the color
     text = re.sub(r"\bf\s*/?\s*(\d+)[.,](\d)\b", r" \1 \2 ", text)  # "f/1.8", "F1.8" = "1.8"
     text = re.sub(r"\b(\d{1,2})[. ](\d{3})\s*btu\b", r"\1\2 btu", text)  # "12.000 BTU"
-    text = re.sub(r"\b([a-z]+\d+[a-z]?)(iii|ii|iv)\b", r"\1 \2", text)  # "A7IV" = "A7 IV" (not "R50V", another camera)
+    text = re.sub(r"\b([a-z]+\d+[a-hj-z]?)(iii|ii|iv)\b", r"\1 \2", text)  # "A7IV" = "A7 IV" (not "R50V", another camera)
     # generatii: "(2nd generation)", "gen 2", "generatia a 2-a", "2. gen" -> "2"
     text = re.sub(r"\(?\b(\d{1,2})\s*(?:st|nd|rd|th|\.)?\s*gen(?:eration|eratie|eratia)?\b\)?", r" \1 ", text)
     text = re.sub(r"\(?\bgen(?:eration|eratia|eratie)?\.?\s*(?:a\s+)?(\d{1,2})(?:\s*-?\s*a)?\b\)?", r" \1 ", text)
@@ -362,7 +364,7 @@ GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gif
 # "iPhone 13, cutie, accesorii" is the phone itself)
 LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
               "lot", "schimb", "ofer", "apple", "samsung"}
-PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
@@ -509,7 +511,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if "jucarie" in words and "jucarie" not in qwords:
         return True
-    if any(w.startswith("dezmembr") for w in words[:4]) or is_console_game(words, qn):
+    if any(w.startswith("dezmembr") for w in words[:4]) or {"repar", "reparam"} & set(words) or is_console_game(words, qn):
         return True
     if "consola" in words[:3] and not {"joc", "jocuri", "husa", "suport", "stand"} & set(words[:3]) and CONSOLE_WORDS & qwords and "consola" not in words[words.index("consola") + 1:]:
         return False  # "Nou! Consola Nintendo Switch OLED modata, jocuri Mario, card 512GB"
@@ -548,7 +550,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
                                           for i, w in enumerate(words[:at])):
             return True
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and not (i and words[i - 1] in WITH_WORDS)
-           and not (w == "set" and "lego" in qwords) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram"))) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS)
+           and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 1:i + 2]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram"))) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS)
            for i, w in enumerate(words[:3])):
         return True
     # "Scaun Gaming Covor pentru scaun gaming": whatever stands before "for <the searched thing>" is made for it
@@ -557,7 +559,11 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if words[0] in DEVICE_LEAD:
         return False
     # "AirPods Pro Case", "Galaxy S24 Cover": cases/protectors named after the product (but not "charging case")
+    # "Apple Watch Series 9 GPS 45mm Case Aluminium": the body of the watch
+    watch_body = "watch" in words and CASE_MATERIALS & set(words) and re.search(r"\d\d ?mm\b", " ".join(words)) and {"gps", "cellular", "curea", "band", "strap"} & set(words)
     for i, w in enumerate(words):
+        if w == "case" and watch_body:
+            continue
         if w == "cu" and i > 2 and words[i + 1:i + 2] and (words[i + 1] in ACCESSORY_WORDS or re.fullmatch(r"\d", words[i + 1])):
             break  # "... 512GB cu folie, husa si incarcator": from here on, what comes with it
         if i > 2 and (w in {"impecabil", "impecabila", "garantie"} or (w == "ca" and nxt_is(words, i, "nou", "noua"))
@@ -654,7 +660,12 @@ def missing_group(title: str, query: str) -> str | None:
         if not group_in_title(words, group, qwords):
             # the brand may be missing from the title ("iPhone 16" for "apple iphone 16") if it is not another brand
             # and the rest of the search (the model) matches
-            if (len(group) == 1 and group[0] in BRANDS and not title_brands and says_brand):
+            # ("Jaluzele Van Gogh V15" is not a "dyson v15": such a short number says nothing without the brand)
+            others = ["".join(g) for g in groups if g is not group]
+            short = len(others) == 1 and len(others[0]) <= 3 and not PRODUCT_LINES & set(words)
+            if len(group) == 1 and group[0] in BRANDS and not title_brands and says_brand and not short:
+                continue
+            if group == ["watch"] and has_model and {"smartwatch", "ceas"} & set(words):  # "Smartwatch Huawei GT4"
                 continue
             # "Samsung S24" is a Samsung Galaxy S24
             if group == ["galaxy"] and "samsung" in title_brands and has_model:
