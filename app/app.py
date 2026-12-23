@@ -437,7 +437,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
 
 SH_FAKE = re.compile(r"\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|copie\s+(?:1\s*[:/]\s*1|fidel[aă])|"
                      r"fake|contraf[aă]cut\w*)\b", re.I)
-SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb)\b", re.I)
+SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb(?!\W+(?:sau\W+)?v[aâ]nd))\b", re.I)
+NO_DEFECTS = re.compile(r"\b(?:f[aă]r[aă]|nu\s+are|niciun|nici\s+un|zero|0)\s+(?:\w+\s+){0,2}defect\w*", re.I)
 SH_BROKEN = re.compile(r"\b(pentru|pt\.?|doar pt\.?|doar pentru)\s+piese\b|\bdefect[aă]?\b|\bspart[aă]?\b|"
                        r"icloud\s+blocat|blocat\s+(?:in\s+)?icloud|\bnu\s+porne[sș]te\b|"
                        r"\bfor\s+parts\b|\bparts\s+only\b|\bnot\s+working\b|\bicloud\s+locked\b", re.I)
@@ -447,7 +448,7 @@ def sh_reject_reason(title: str, url: str | None = None) -> str | None:
     """Ads that are not for sale ("Cumpar iPhone", i.e. wanted-to-buy) or broken products."""
     if SH_WANTED.search(title) or (url and "/achizitii/" in url):
         return "wanted-to-buy ad"
-    if SH_BROKEN.search(title):
+    if SH_BROKEN.search(NO_DEFECTS.sub(" ", title)):
         return "broken / for parts"
     if SH_FAKE.search(title):
         return "not original"

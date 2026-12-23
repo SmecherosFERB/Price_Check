@@ -15,7 +15,29 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    "acopera", "etui", "toc", "breloc", "sleeve", "pouch", "joc", "jocuri", "panou", "panouri", "faceplate",
                    # ads from other countries (e.g. Vinted): case / screen protector / charger
                    "obal", "pouzdro", "kryt", "tok", "hulle", "huelle", "schutzhulle", "etui", "funda", "custodia",
-                   "nabijecka", "sklo"}
+                   "nabijecka", "sklo",
+                   # plurals and parts sold on their own
+                   "baterii", "acumulatori", "battery", "batteries", "incarcatoare", "ventilatoare", "cauciuc", "cauciucuri",
+                   "anvelopa", "anvelope", "amortizor", "portbagaj", "elice", "elici", "accesoriu", "accesorii", "licenta"}
+# "Bormasina cu acumulator", "Aspirator fara cablu": here the word describes the product itself
+WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
+
+# accessories that are products of their own elsewhere (a keyboard is an accessory only when a tablet is searched)
+FAMILY_ACCESSORIES = (
+    ({"ipad", "tab", "tableta", "matepad", "iphone", "galaxy", "surface", "kindle"},
+     {"keyboard", "tastatura", "stylus", "creion", "pencil", "folio", "easyglass"}),
+    ({"nintendo", "switch", "ps4", "ps5", "xbox"},
+     {"camera", "card", "controller", "maneta", "volan", "joystick", "casti"}),
+)
+CONSOLE_WORDS = {"nintendo", "switch", "ps4", "ps5", "playstation", "xbox", "sony", "microsoft", "consola", "series", "one",
+                 "oled", "slim", "pro", "lite", "digital", "x", "s"}
+# what may stand before the console name when the console itself is sold
+CONSOLE_LEAD = {"consola", "console", "pachet", "bundle", "urgent", "stare", "perfecta", "impecabila", "ca", "sigilat",
+                "sigilata", "resigilat", "modat", "portabila", "gaming"}
+DRONE_CAMERA = {"dji", "drona", "gopro", "insta360"}
+CASE_MATERIALS = {"otel", "aliaj", "titan", "aluminiu", "inoxidabil", "metal", "metalica", "plastic", "ceramica", "din"}
+# "Tableta ... Husa Verde", "Smartwatch ... Curea": the title names the device first, so the rest comes with it
+DEVICE_LEAD = {"telefon", "smartphone", "smartwatch", "tableta", "ebook"}
 
 # "Cage pentru Canon EOS R50": a linking word before the searched product => it is an accessory for it
 FOR_WORDS = {"pentru", "for", "compatibil", "compatibila", "compatibile", "fits", "destinat", "destinata"}
@@ -154,6 +176,11 @@ def has_digit(tok: str) -> bool:
     return any(ch.isdigit() for ch in tok)
 
 
+def is_spec(tok: str) -> bool:
+    """"55inch", "256gb", "9kg": a specification, not a model."""
+    return bool(re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE, tok))
+
+
 # "televizor lg oled 55", "monitor dell 27": the number is the screen size, not part of the model name
 SCREEN_WORDS = {"tv", "televizor", "televizoare", "monitor", "oled", "qled", "qned", "nanocell", "miniled"}
 
@@ -172,14 +199,17 @@ def query_groups(query: str) -> list[list[str]]:
         if screen and re.fullmatch(r"\d\d", tok) and 19 <= int(tok) <= 98:
             groups.append([tok + "inch"])
             continue
+        # "ipad air 11": the size, which stores write anywhere ("iPad Air M4 Tableta 11\"")
+        if ((tok in {"11", "13"} and "ipad" in tokens) or (tok in {"13", "14", "15", "16"} and "macbook" in tokens)) and groups and groups[-1][-1] in {"air", "pro"}:
+            groups.append([tok + "inch"])
+            continue
         # "samsung 990 pro": the brand and a long model number can be apart ("Samsung 1TB 990 PRO")
         if len(tok) >= 3 and tok.isdigit() and groups and groups[-1][-1] in BRANDS:
             groups.append([tok])
             continue
         # only simple numbers ("buds 5", "iphone 16", "16e") stick to the word before;
         # model codes ("s24", "r50", "a55") stand on their own
-        is_spec = re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE, tok)  # "55inch", "256gb": a specification, not a model
-        if groups and tok[0].isdigit() and not is_spec and not has_digit(groups[-1][-1]):
+        if groups and tok[0].isdigit() and not is_spec(tok) and not has_digit(groups[-1][-1]):
             groups[-1].append(tok)
         elif groups and tok in VARIANT_WORDS and any(has_digit(t) for t in groups[-1]):
             groups[-1].append(tok)
@@ -216,6 +246,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
     if inch:  # 55" = 55 inch = 139 cm
         cm = round(int(inch.group(1)) * 2.54)
         sizes = {f"{c}cm" for c in range(cm - 1, cm + 2)}
+        sizes |= {f"{inch.group(1)}p{d}inch" for d in range(1, 10)} if inch.group(1) in {"13", "14", "15", "16"} else set()
         code = re.compile(r"[a-z]{0,5}" + inch.group(1) + r"(?:[a-z]{1,4}\d\w*)?")  # "OLED55B6ELC", "55B65LA", "55"
         for k, w in enumerate(words):
             if w == target or w in sizes or code.fullmatch(w) or (w.isdigit() and f"{w}cm" in sizes and k + 1 < len(words)
@@ -265,11 +296,11 @@ LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "
               "lot", "schimb", "ofer", "apple", "samsung"}
 PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
-              "adeziv", "spate", "decodare", "deblocare", "laveta", "lavete", "sac", "saci"}
+              "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
 PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
-                ("disc", "drive"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
+                ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
                 ("perie", "laterala"), ("perie", "principala"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
@@ -320,6 +351,26 @@ def is_whole_computer(title: str, query: str) -> bool:
     return computer < part or {"ram", "ssd"} <= set(words)
 
 
+def is_console_game(words: list[str], qn: list[str]) -> bool:
+    """"Street Fighter 6 Nintendo Switch 2" when only the console is searched: a game (or a bundle toy) for it."""
+    if not {"nintendo", "switch", "ps4", "ps5", "xbox"} & set(qn) or not all(w in CONSOLE_WORDS or w.isdigit() for w in qn):
+        return False
+    first = next((i for i, w in enumerate(words) if w in CONSOLE_WORDS - {"one", "pro", "x", "s", "lite", "digital", "slim"}), 0)
+    before = words[:first]
+    return not CONSOLE_LEAD & set(before) and len([w for w in before if w not in LEAD_WORDS and w not in COLOR_OF]) >= 2
+
+
+def is_other_product_with(title: str, query: str) -> bool:
+    """"Laptop Xiaomi Redmi Book + Mouse Logitech MX Master 3S" is a laptop that comes with the searched mouse."""
+    words, qwords = [w for w in norm(title).split() if w not in {"vand", "vind"}], set(norm(query).split())
+    if not words or words[0] not in {"laptop", "telefon", "televizor", "tableta", "consola", "monitor", "pc"} or "cu" not in words:
+        return False
+    if qwords & SYNONYMS.get(words[0], {words[0]}):
+        return False
+    before = set(words[:words.index("cu")])
+    return bool(before & BRANDS) and not before & qwords
+
+
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
     words = norm(title).split()
     qn = norm(query).split()
@@ -328,24 +379,47 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if any(w in ACCESSORY_BRANDS for w in words[:3]) and not qwords & ACCESSORY_BRANDS:
         return True
+    if re.fullmatch(r"\d+(huse|folii|baterii|cabluri)", words[0] if words else ""):  # "2Huse+5folii Xiaomi 14T Pro"
+        return True
+    if "jucarie" in words and "jucarie" not in qwords:
+        return True
+    if any(w.startswith("dezmembr") for w in words[:4]) or is_console_game(words, qn):
+        return True
+    for family, own in FAMILY_ACCESSORIES:
+        if qwords & family and not qwords & own and any(
+                w in own and not (i and words[i - 1] in WITH_WORDS) for i, w in enumerate(words[:3])):
+            return True
+    if qwords & DRONE_CAMERA:
+        if words[1:3] == ["care", "refresh"] and "care" not in qwords:
+            return True
+        if any(w in {"battery", "acumulator"} and w not in qwords and words[i - 1] not in WITH_WORDS
+               for i, w in enumerate(words) if i >= len(words) - 2):
+            return True
     if words[:2] == ["tech", "protect"] and "protect" not in qwords:
         return True
     if "stand" not in qwords and STAND_RE.search(" ".join(words)):
         return True
     # "Garmin QuickFit 22 Curea Smartwatch Fenix 7": the accessory is named before the model it fits
-    model = next(("".join(g) for g in query_groups(query) if len(g) > 1 and has_digit("".join(g))), None)
+    model = next(("".join(g) for g in query_groups(query) if has_digit("".join(g)) and not is_spec("".join(g))), None)
     if model:
         at = next((i for i in range(len(words)) if "".join(words[i:i + 3]).startswith(model)), 0)
         if any(w in ACCESSORY_NOUNS and w not in qwords and words[i - 1] not in CHARGING_WORDS
                for i, w in enumerate(words[:at]) if i):
             return True
-    if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords for w in words[:3]):
+        # "DJI RC 2 Telecomanda pentru DJI Air 3/DJI Mini 4 Pro"
+        if not qwords & FOR_WORDS and any(w in FOR_WORDS and (words[i + 1] in BRANDS or words[i + 1] in PRODUCT_LINES)
+                                          for i, w in enumerate(words[:at])):
+            return True
+    if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and not (i and words[i - 1] in WITH_WORDS)
+           and not (w == "set" and "lego" in qwords) for i, w in enumerate(words[:3])):
         return True
+    if words[0] in DEVICE_LEAD:
+        return False
     # "AirPods Pro Case", "Galaxy S24 Cover": cases/protectors named after the product (but not "charging case")
     for i, w in enumerate(words):
         nxt = words[i + 1] if i + 1 < len(words) else ""
         if (w in TRAILING_ACCESSORY and w not in qwords and i > 0 and words[i - 1] not in CHARGING_WORDS
-                and nxt not in GIFT_WORDS):
+                and nxt not in GIFT_WORDS and not (w == "carcasa" and nxt in CASE_MATERIALS)):
             return True
     # "X pentru <searched product>": the linking word appears before the first searched word
     if qn and not (qwords & FOR_WORDS):
@@ -383,6 +457,8 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
         return "other model"
     if is_whole_computer(title, query):
         return "computer that contains it"
+    if is_other_product_with(title, query):
+        return "comes with another product"
     return None
 
 
@@ -405,10 +481,12 @@ PRODUCT_LINES = {"iphone", "ipad", "macbook", "airpods", "imac", "galaxy", "pixe
 def missing_group(title: str, query: str) -> str | None:
     """Explain why the title is another model: what is missing (missing "128gb") or which variant it is."""
     words = norm(title).split()
+    if "schimb" in words[2:]:  # "Ryzen 7 7700X schimb cu 7800X3D": what is wanted in exchange is not for sale
+        words = words[:words.index("schimb", 2)]
     qwords = set(norm(query).split())
     groups = query_groups(query)
     title_brands = {w for w in words if w in BRANDS}
-    has_model = any(has_digit("".join(g)) and not re.fullmatch(r"\d+inch", g[0]) for g in groups)
+    has_model = any(has_digit("".join(g)) and not is_spec("".join(g)) for g in groups)
     says_brand = has_model or bool(PRODUCT_LINES & qwords)
     for group in groups:
         if not group_in_title(words, group, qwords):

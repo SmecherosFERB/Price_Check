@@ -89,3 +89,60 @@ def test_wrong_dedeman_history_is_removed_once():
     db.record_prices(row)  # later prices stay
     db.forget_wrong_prices()
     assert db.q("SELECT 1 FROM prices WHERE url=?", (url,))
+
+
+@pytest.mark.parametrize("query,title,ok", [
+    # another brand, when the only number in the search is a size
+    ("masina de spalat lg 9kg", "Masina de spalat rufe frontala Samus WSNDI-9141, 9 kg, 1400 rpm", False),
+    ("masina de spalat lg 9kg", "Masina de Spalat Rufe Frontala LG F2X50S9TLB 9KG 1200RPM", True),
+    # "with a battery" describes the drill
+    ("bormasina bosch", "Bormașină cu acumulator Bosch, 12V", True),
+    ("bormasina bosch", "Bormașină pe acumulator Bosch EasyDrill 18V-40", True),
+    ("bormasina bosch", "Acumulatori ( baterii ) bormasina filetanta BOSCH", False),
+    ("bormasina bosch", "Bormasina de jucarie Theo Klein Bosch, verde si negru", False),
+    # games and parts for a console
+    ("nintendo switch 2", "Street fighter 6 Nintendo switch 2", False),
+    ("nintendo switch 2", "Resident Evil Requiem – Nintendo Switch 2", False),
+    ("nintendo switch 2", "Camera Nintendo Switch 2", False),
+    ("nintendo switch 2", "Vand urgent consola Nintendo Switch 2", True),
+    ("nintendo switch 2", "Consola NINTENDO Switch 2, Joy-Con + Mario Kart World , sigilat", True),
+    ("zelda nintendo switch", "The Legend of Zelda Ocarina of Time Nintendo Switch 2", True),
+    ("ps5", "God of War Ragnarok PlayStation 5", False),
+    ("ps5", "Consola Sony PlayStation 5 Slim", True),  # the PS5 sold today
+    ("ps5 slim", "Consola Sony PlayStation 5 Slim 1TB", True),
+    # tablets: the size can be anywhere
+    ("ipad air 11", "Apple iPad Air M4 Tableta 11\" Wi-Fi 128GB Starlight", True),
+    ("ipad air 11", "Apple iPad Air M4 Tableta 13\" Wi-Fi 128GB Starlight", False),
+    ("ipad air 11", "iPad Air M4, 11\", 128GB, Wi-Fi, Violet", True),
+    ("macbook air 13", "Laptop Apple MacBook Air M3 13.6\" 8GB 256GB", True),
+    ("macbook air 13", "Laptop Apple MacBook Air M3 15.3\" 8GB 256GB", False),
+    ("macbook pro 14", "Apple MacBook Pro 14 M4 Pro 24GB 512GB", True),
+    ("macbook pro 14", "Apple MacBook Pro 16-inch M4 Pro 24GB 512GB", False),
+    ("ipad air 11", "Magic Keyboard Apple iPad Air 11-inch M3", False),
+    ("tableta samsung tab s9", "Creion Stylus Samsung Galaxy Tab S9 Bluetooth Bej", False),
+    ("tastatura logitech", "Tastatura Logitech MX Keys", True),
+    ("kindle paperwhite", "Ebook Reader amazon kindle paperwhite 12 gen 7” husa orginala inclusa 16gb", True),
+    # what comes with something else, or is wanted in exchange
+    ("mouse logitech mx master 3s", "Laptop Xiaomi REDMI Book 16 + Mouse Logitech MX Master 3S", False),
+    ("ryzen 7 7800x3d", "Ryzen 7 7700x schimb cu ryzen 7 7800x3d sau 9800x3d", False),
+    ("ryzen 7 7800x3d", "Schimb/Vand AMD Ryzen 7 7800X3D + Diferenta", True),
+    ("dji mini 4 pro", "Baterii DJI Mini 4 Pro", False),
+    ("dji mini 4 pro", "DJI Mini 4 Pro Acumulator inteligent", False),
+    ("dji mini 4 pro", "DJI RC 2 Telecomanda pentru DJI Air 3/DJI Mini 4 Pro", False),
+    ("dji mini 4 pro", "Drona DJI Mini 4 Pro Fly More Combo", True),
+    ("trotineta electrica xiaomi", "Cauciuc trotineta electrica Xiaomi 4 Ultra", False),
+    ("huawei watch gt 5", "Smartwatch Huawei Watch GT 5, 41MM, carcasă din oțel inoxidabil", True),
+    ("lego technic", "Set LEGO Technic Elicopter de salvare Airbus H175 (42145)", True),
+    ("xiaomi 14t pro", "2Huse+5folii sticla Xiaomi 14t pro", False),
+])
+def test_other_categories(query, title, ok):
+    reason = reject_reason(title, query, False)
+    assert (reason is None) is ok, reason
+
+
+def test_ads_for_sale_that_were_hidden():
+    assert sh_reject_reason("Schimb/Vand AMD Ryzen 7 7800X3D") is None
+    assert sh_reject_reason("Schimb sau vând iPhone 13") is None
+    assert sh_reject_reason("Schimb iPhone 13 cu Samsung") == "wanted-to-buy ad"
+    assert sh_reject_reason("iPhone 13 fără niciun defect") is None
+    assert sh_reject_reason("iPhone 13 defect") == "broken / for parts"
