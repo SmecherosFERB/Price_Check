@@ -76,6 +76,7 @@ async def lifespan(_app):
     db.seed_stores(BUILTIN_STORES, FIXED_TEMPLATES)
     db.forget_wrong_prices()
     fx.load()
+    fetcher.load_cache(float(db.settings()["stale_ttl"]))
     tasks = [asyncio.create_task(watch_loop()), asyncio.create_task(fx_loop())]
     yield
     for t in tasks:
@@ -1006,12 +1007,15 @@ async def admin_update_store(store_id: str, body: dict = Body(...)):
     s = db.update_store(store_id, body)
     if not s:
         raise HTTPException(404, "Store not found")
+    if {"search_url", "platform", "name", "color"} & set(body):
+        fetcher.forget_store(store_id)
     return s
 
 
 @app.delete("/api/admin/stores/{store_id}", dependencies=[Depends(require_admin)])
 async def admin_delete_store(store_id: str):
     db.delete_store(store_id)
+    fetcher.forget_store(store_id)
     return {"ok": True}
 
 

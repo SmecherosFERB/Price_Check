@@ -498,6 +498,8 @@ def missing_group(title: str, query: str) -> str | None:
     if "schimb" in words[2:]:  # "Ryzen 7 7700X schimb cu 7800X3D": what is wanted in exchange is not for sale
         words = words[:words.index("schimb", 2)]
     qwords = set(norm(query).split())
+    # "Kindle Paperwhite 2024 (12th Gen)": the year must not come between the name and its number
+    words = [w for w in words if w in qwords or not re.fullmatch(r"20[12]\d", w)]
     groups = query_groups(query)
     title_brands = {w for w in words if w in BRANDS}
     has_model = names_a_model(query)

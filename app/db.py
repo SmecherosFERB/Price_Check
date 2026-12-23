@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import zlib
 from contextlib import contextmanager
 from datetime import datetime
 from urllib.parse import urlparse
@@ -120,6 +121,8 @@ def _migrate(c: sqlite3.Connection):
         id INTEGER PRIMARY KEY, q TEXT NOT NULL, opts TEXT, target REAL, created REAL, last_run REAL,
         best REAL, best_url TEXT, best_store TEXT, best_title TEXT, prev_best REAL, lowest REAL, offers INTEGER
     );
+    CREATE TABLE IF NOT EXISTS results (store_id TEXT, q TEXT, ts REAL, data BLOB, PRIMARY KEY (store_id, q));
+    CREATE INDEX IF NOT EXISTS results_ts ON results(ts);
     CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
     """)
     cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
@@ -380,6 +383,41 @@ def record_useful(had_product: dict[str, bool]):
 
 def reset_store(store_id: str):
     x("UPDATE stores SET cooldown_until=0, fail_streak=0, pause_streak=0, last_error=NULL WHERE id=?", (store_id,))
+
+
+# ---------- saved store results (so a restart does not mean asking every store again) ----------
+
+MAX_SAVED_RESULTS = 1500
+
+
+def save_results(store_id: str, qtext: str, ts: float, items: list, validators: dict):
+    data = zlib.compress(json.dumps([items, validators], ensure_ascii=False).encode(), 3)
+    with transaction() as c:
+        c.execute("INSERT OR REPLACE INTO results(store_id, q, ts, data) VALUES(?,?,?,?)", (store_id, qtext, ts, data))
+        c.execute("DELETE FROM results WHERE ts < (SELECT ts FROM results ORDER BY ts DESC LIMIT 1 OFFSET ?)",
+                  (MAX_SAVED_RESULTS - 1,))
+
+
+def saved_results(max_age: float, parser_version: str):
+    """The saved results, oldest first. If the code that reads the stores has changed they are dropped:
+    they may hold the very mistake the new code repairs."""
+    if get_value("results_version") != parser_version:
+        clear_results()
+        set_value("results_version", parser_version)
+    x("DELETE FROM results WHERE ts<?", (time.time() - max_age,))
+    for r in q("SELECT store_id, q, ts, data FROM results ORDER BY ts"):
+        try:
+            items, validators = json.loads(zlib.decompress(r["data"]))
+        except (ValueError, zlib.error):
+            continue
+        yield (r["store_id"], r["q"]), r["ts"], items, validators
+
+
+def clear_results(store_id: str | None = None):
+    if store_id is None:
+        x("DELETE FROM results")
+    else:
+        x("DELETE FROM results WHERE store_id=?", (store_id,))
 
 
 # ---------- history ----------

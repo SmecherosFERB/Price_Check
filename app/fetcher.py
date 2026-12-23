@@ -8,6 +8,7 @@
 - at most N requests per hour to the same site; over the limit we use what we already have
 """
 import asyncio
+import hashlib
 import re
 import time
 from collections import OrderedDict, deque
@@ -18,7 +19,7 @@ import httpx
 
 import db
 from matching import norm
-from stores import UA, build_url, is_json, parse_store
+from stores import UA, __file__ as parser_file, build_url, is_json, parse_store
 
 HTML_HEADERS = {"User-Agent": UA, "Accept-Language": "ro-RO,ro;q=0.9,en;q=0.8",
                 "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
@@ -64,10 +65,31 @@ def cache_put(key, items, validators: dict | None = None):
     _cache.move_to_end(key)
     while len(_cache) > 3000:
         _cache.popitem(last=False)
+    if key[0] != "page" and not key[0].startswith("_test:"):
+        try:
+            db.save_results(*key, *_cache[key])
+        except Exception:  # noqa: BLE001 - a full disk must not stop a search
+            pass
+
+
+def load_cache(max_age: float):
+    """At start: the results saved before the restart, so the stores are not all asked again."""
+    with open(parser_file, "rb") as f:
+        version = hashlib.sha1(f.read()).hexdigest()
+    for key, ts, items, validators in db.saved_results(max_age, version):
+        _cache[key] = (ts, items, validators)
+
+
+def forget_store(store_id: str):
+    """Its address or platform was changed: the results read the old way no longer count."""
+    for key in [k for k in _cache if k[0] == store_id]:
+        del _cache[key]
+    db.clear_results(store_id)
 
 
 def clear_cache():
     _cache.clear()
+    db.clear_results()
     _page_pause.clear()
 
 

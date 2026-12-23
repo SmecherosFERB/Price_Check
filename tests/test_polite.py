@@ -110,3 +110,42 @@ def test_rates_survive_a_restart(monkeypatch):
     finally:
         stores.FX_RON.clear()
         stores.FX_RON.update(before)
+
+
+def test_results_survive_a_restart(monkeypatch):
+    db.seed_stores([{"id": "keep1", "name": "Keep1", "search_url": "https://keep1.ro/?q={q}", "platform": "shopify", "color": "#000000"}])
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200, headers={"etag": "v1"}, json={"resources": {"results": {"products": [
+            {"title": "Canon EOS R50 Body", "price": "3000.00", "url": "/products/r50", "available": True}]}}})
+    monkeypatch.setattr(fetcher, "_client", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    fetcher.clear_cache()
+    settings = {**db.settings(), "per_host_interval": 0}
+    fetcher.load_cache(86400)  # the first start only notes which code reads the stores
+    first = asyncio.run(fetcher.fetch(db.store("keep1"), "canon eos r50", settings))
+    assert first["source"] == "live" and len(calls) == 1
+
+    fetcher._cache.clear()  # a restart: the memory is gone
+    fetcher.load_cache(86400)
+    again = asyncio.run(fetcher.fetch(db.store("keep1"), "Canon EOS R50", settings))
+    assert again["source"] == "cache" and again["items"] == first["items"] and len(calls) == 1
+
+    db.set_value("results_version", "older parser")  # the code that reads stores has changed
+    fetcher._cache.clear()
+    fetcher.load_cache(86400)
+    assert not fetcher._cache
+
+    asyncio.run(fetcher.fetch(db.store("keep1"), "canon eos r50", settings))
+    fetcher.forget_store("keep1")  # its address was edited
+    assert not [k for k in fetcher._cache if k[0] == "keep1"] and not db.q("SELECT 1 FROM results WHERE store_id='keep1'")
+
+
+def test_only_the_newest_results_are_kept(monkeypatch):
+    monkeypatch.setattr(db, "MAX_SAVED_RESULTS", 3)
+    db.clear_results()
+    for n in range(6):
+        db.save_results("many", f"q{n}", 1000.0 + n, [], {})
+    assert [r["q"] for r in db.q("SELECT q FROM results ORDER BY ts")] == ["q3", "q4", "q5"]
+    db.clear_results()

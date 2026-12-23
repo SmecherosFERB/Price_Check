@@ -62,6 +62,7 @@ To update: in Dockge, press **Update** on the stack.
 - retry only on temporary errors (5xx), never after a timeout or a block;
 - on 403/429 the store is paused (we honour `Retry-After`) instead of insisting, and longer each time (15 min → 1 h → 6 h → 24 h);
 - a results cache, and if a store does not answer the last good results are used;
+- the results are saved, so a restart or an update does not mean asking every store again;
 - identical simultaneous searches share the same request; a per-IP limit of searches per minute;
 - an hourly request limit per store, longer caching for popular searches, and `ETag` / `304` reuse;
 - a blocked store gets its prices from ShopMania, marked "via ShopMania".
