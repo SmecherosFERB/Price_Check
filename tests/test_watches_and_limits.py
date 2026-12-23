@@ -165,3 +165,25 @@ def test_clear_search_history():
     db.log_search("ceva", "ceva", 3)
     client.post("/api/admin/searches/clear")
     assert db.recent_searches() == []
+
+
+def test_settings_info_and_strange_numbers():
+    info = client.get("/api/admin/settings/info").json()
+    assert set(info["limits"]) <= set(info["defaults"]) and info["defaults"]["cooldown_minutes"] == 15
+    for bad in ("nan", "inf", "abc"):
+        assert client.put("/api/admin/settings", json={"suspect_ratio": bad}).status_code == 400
+        assert client.put("/api/admin/settings", json={"retries": bad}).status_code == 400
+
+
+def test_pages_are_compressed_and_not_sent_twice():
+    r = client.get("/", headers={"accept-encoding": "gzip"})
+    assert r.headers["content-encoding"] == "gzip" and "PretRadar" in r.text
+    assert client.get("/", headers={"accept-encoding": "identity"}).headers.get("content-encoding") is None
+    assert client.get("/", headers={"if-none-match": r.headers["etag"]}).status_code == 304
+    assert client.get("/admin").headers["etag"] != r.headers["etag"]
+
+
+def test_icons_and_manifest():
+    for i in client.get("/manifest.webmanifest").json()["icons"]:
+        assert client.get("/" + i["src"]).headers["content-type"] == "image/png"
+    assert client.get("/favicon.ico").headers["content-type"].startswith("image/svg")

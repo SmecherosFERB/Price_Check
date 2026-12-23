@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>PretRadar — Admin</title>
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <style>
-:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f1f2f5;--line:#e5e7eb;--line2:#d5d8de;--txt:#16181d;--mut:#6b717c;--faint:#9aa0aa;
+:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f1f2f5;--line:#e5e7eb;--line2:#d5d8de;--txt:#16181d;--mut:#5f6570;--faint:#737983;
   --acc:#3451d1;--acc-d:#2a43b3;--acc-bg:#eef1fd;--good:#12915a;--good-bg:#e8f6ef;--warn:#b7791f;--warn-bg:#fdf6e7;--bad:#d64545;--bad-bg:#fdeeee;
   --pop:0 12px 32px -8px rgba(22,24,29,.18),0 0 0 1px rgba(22,24,29,.06);--r:12px;--h:30px}
-[data-theme=dark]{--bg:#121417;--panel:#181b1f;--panel2:#1f2328;--line:#272b31;--line2:#343941;--txt:#e7e9ec;--mut:#959ba5;--faint:#6c727c;
+[data-theme=dark]{--bg:#121417;--panel:#181b1f;--panel2:#1f2328;--line:#272b31;--line2:#343941;--txt:#e7e9ec;--mut:#a0a6b0;--faint:#878d97;
   --acc:#7d93ff;--acc-d:#9aabff;--acc-bg:#1f2540;--good:#3ccf8e;--good-bg:#15291f;--warn:#e3b45a;--warn-bg:#2a2414;--bad:#f07a7a;--bad-bg:#2c1818;
   --pop:0 16px 40px -8px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
 *{box-sizing:border-box}
@@ -60,11 +61,11 @@ tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 50%,var(--panel))}
 .tag{font-size:11.5px;font-weight:500;padding:0 6px;line-height:18px;border-radius:5px;background:var(--panel2);color:var(--mut);white-space:nowrap;display:inline-block}
 .tag.ok{background:var(--good-bg);color:var(--good)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.warn{background:var(--warn-bg);color:var(--warn)}
 .mut{color:var(--mut);font-size:12.5px}
-.sw{position:relative;width:26px;height:15px;display:inline-block;flex:none;margin-left:12px}
-.sw input{display:none}.sw span{position:absolute;inset:0;background:var(--line2);border-radius:10px;cursor:pointer;transition:.15s}
+.sw{position:relative;width:26px;height:15px;display:inline-block;vertical-align:middle;margin-bottom:0!important;flex:none;margin-left:12px}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}.sw input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}.sw span{position:absolute;inset:0;background:var(--line2);border-radius:10px;cursor:pointer;transition:.15s}
 .sw span:before{content:"";position:absolute;width:11px;height:11px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}
 .sw input:checked+span{background:var(--acc)}.sw input:checked+span:before{transform:translateX(11px)}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;align-items:start}
 .field label{display:block;font-weight:550;margin-bottom:5px;font-size:12.5px}
 .field .help{color:var(--mut);font-size:12px;margin-top:4px}
 .field.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
@@ -82,6 +83,11 @@ td .actions{flex-wrap:nowrap;gap:2px}td .ghost{height:26px;padding:0 8px;font-si
 .list li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
 .list{list-style:none;margin:0;padding:0}
 section{display:none}section.on{display:block}
+.group{margin:0 0 14px}.group h2{margin-bottom:4px}.group .sub{margin-bottom:14px;font-size:12.5px}
+.field.changed label::after,.field.changed b::after{content:"changed";margin-left:8px;font-size:11px;font-weight:500;color:var(--acc)}
+.savebar{position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:1px solid var(--line);z-index:5}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.filters input[type=text]{width:220px;height:var(--h)}.filters select{width:auto;height:var(--h)}
+.card h2 .ghost{float:right;height:24px;font-size:12px}[hidden]{display:none!important}
 @media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:20;height:auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);background:var(--bg)}aside .logo{margin:0;flex:none}aside .logo span{display:none}aside nav{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}aside nav::-webkit-scrollbar{display:none}aside nav a{white-space:nowrap;margin:0;padding:0 10px;font-size:12.5px}aside .bottom{position:static;margin:0;display:flex;gap:4px;flex:none}aside #ver{display:none!important}aside .bottom .ghost:first-child{display:none}.grid4{grid-template-columns:repeat(2,1fr)}.grid4 .stat:nth-child(odd){padding-left:0;border-left:0}.grid4 .stat:nth-child(n+3){border-top:1px solid var(--line)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -89,15 +95,15 @@ section{display:none}section.on{display:block}
 <body>
 <div class="layout">
 <aside>
-  <a class="logo" href="/"><i></i><span>Pret<b>Radar</b></span></a>
+  <a class="logo" href="./"><i></i><span>Pret<b>Radar</b></span></a>
   <nav>
-    <a data-s="overview" class="on">Overview</a>
-    <a data-s="stores">Stores</a>
-    <a data-s="add">Add stores</a>
-    <a data-s="settings">Global settings</a>
-    <a data-s="security">Security & backup</a>
+    <a data-s="overview" href="#overview" class="on">Overview</a>
+    <a data-s="stores" href="#stores">Stores</a>
+    <a data-s="add" href="#add">Add stores</a>
+    <a data-s="settings" href="#settings">Global settings</a>
+    <a data-s="security" href="#security">Security & backup</a>
   </nav>
-  <div class="bottom"><span class="mut" id="ver" style="font-size:11px;display:block;margin:0 4px 8px"></span><a class="ghost" href="/">Back to search</a><button class="ghost" id="theme" title="Light / dark theme" aria-label="Switch theme"><svg width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></button></div>
+  <div class="bottom"><span class="mut" id="ver" style="font-size:11px;display:block;margin:0 4px 8px"></span><a class="ghost" href="./">Back to search</a><button class="ghost" id="theme" title="Light / dark theme" aria-label="Switch theme"><svg width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></button></div>
 </aside>
 <main>
 
@@ -107,15 +113,19 @@ section{display:none}section.on{display:block}
   <div class="grid4" id="statsGrid"></div>
   <div class="two">
     <div class="card"><h2>Most searched</h2><ul class="list" id="popular"></ul></div>
-    <div class="card"><h2>Recent searches</h2><ul class="list" id="recent"></ul></div>
+    <div class="card"><h2>Recent searches <button class="ghost red" id="clearHist">Clear history</button></h2><ul class="list" id="recent"></ul></div>
   </div>
   <div class="card"><h2>Searches with no results <span class="mut">(last 30 days — a store may be missing or the name is spelled differently)</span></h2><ul class="list" id="zero"></ul></div>
+  <div class="card"><h2>Exchange rates <span class="mut">(for ads priced in another currency)</span></h2><div class="mut" id="fx"></div></div>
   <div class="card"><h2>Store log <span class="mut">(blocks, pauses, errors — since the last start)</span></h2><ul class="list" id="events"></ul></div>
 </section>
 
 <section id="stores">
   <h1>Stores</h1><p class="sub">Enable, edit and test the stores that are searched. A store that blocks us is paused automatically. <b>Second hand</b> sites (OLX, Publi24…) are used only when the Second hand switch is on in the search page.</p>
   <div class="actions" id="kindTabs" style="margin-bottom:10px"><button class="ghost" data-k="all">All</button><button class="ghost" data-k="shop">Stores</button><button class="ghost" data-k="sh">Second hand</button></div>
+  <div class="filters"><input type="text" id="sFind" placeholder="Find a store…" aria-label="Find a store">
+    <select id="sState" aria-label="Status"><option value="">Any status</option><option value="ok">Working</option><option value="bad">With problems</option><option value="new">Untested</option><option value="off">Turned off</option></select>
+    <select id="sSort" aria-label="Order"><option value="name">By name</option><option value="bad">Problems first</option><option value="slow">Slowest first</option><option value="found">Most products first</option></select><span class="mut" id="sCount"></span></div>
   <div class="card" style="padding:6px 10px">
     <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Test term (default: samsung)" style="max-width:280px">
       <button class="ghost" id="testAll">Test all enabled</button><button class="ghost" id="offBlocked" title="Turn off the stores that blocked us and never worked">Turn off blocked stores</button><span class="mut" id="testInfo"></span></div>
@@ -155,8 +165,8 @@ section{display:none}section.on{display:block}
 
 <section id="settings">
   <h1>Global settings</h1><p class="sub">They apply to all searches. The defaults are chosen so the stores do not limit us.</p>
-  <div class="card"><div class="form" id="setForm"></div>
-    <div class="actions" style="margin-top:16px"><button class="btn" id="saveSet">Save settings</button><button class="ghost" id="clearCache">Clear cache</button><button class="ghost" id="testNotify">🔔 Send test notification</button></div></div>
+  <div id="setForm"></div>
+  <div class="savebar"><div class="actions"><button class="btn" id="saveSet">Save settings</button><button class="ghost" id="defSet">Back to defaults</button><button class="ghost" id="clearCache">Clear cache</button><button class="ghost" id="testNotify">Send test notification</button></div></div>
 </section>
 
 <section id="security">
@@ -172,16 +182,16 @@ section{display:none}section.on{display:block}
       <p class="mut">After the change, the browser will ask for the password again. The username can be anything.</p></div>
     <div class="card"><h2>Backup</h2>
       <p class="mut">Export the settings and the store list to a JSON file, so you can move them to another server.</p>
-      <div class="actions"><a class="ghost" href="api/admin/export">⬇ Export</a>
-        <label class="ghost" style="cursor:pointer">⬆ Import<input type="file" id="imp" accept="application/json" style="display:none"></label></div></div>
+      <div class="actions"><a class="ghost" href="api/admin/export">Export</a>
+        <label class="ghost" style="cursor:pointer">Import<input type="file" id="imp" accept="application/json" style="display:none"></label></div></div>
   </div>
 </section>
 
 </main>
 </div>
 
-<div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('open')"><div class="card" id="mBody"></div></div>
-<div class="toast" id="toast"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeModal()"><div class="card" id="mBody"></div></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -198,9 +208,16 @@ const theme=t=>document.documentElement.dataset.theme=t;
 theme(localStorage.getItem('pr_theme')?JSON.parse(localStorage.getItem('pr_theme')):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 $('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';theme(t);localStorage.setItem('pr_theme',JSON.stringify(t))};
 
-document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>show(a.dataset.s));
-function show(s){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));location.hash=s;
-  ({overview:loadOverview,stores:loadStores,add:()=>{loadPlatforms();loadSuggested()},settings:loadSettings})[s]?.()}
+let modalFrom=null;
+function openModal(){modalFrom=document.activeElement;$('modal').classList.add('open');document.querySelector('.layout').inert=true;$('mBody').querySelector('input,select,button')?.focus()}
+function closeModal(){if(!$('modal').classList.contains('open'))return;$('modal').classList.remove('open');document.querySelector('.layout').inert=false;if(modalFrom?.isConnected)modalFrom.focus()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+addEventListener('unhandledrejection',e=>toast(e.reason?.message||'Something went wrong',true));  // a failed request is never silent
+const loaders={overview:()=>loadOverview(),stores:()=>loadStores(),add:()=>{loadPlatforms();loadSuggested()},settings:()=>loadSettings(),security:()=>loadOverview()};
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+function show(s){if(!loaders[s])s='overview';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));
+  document.querySelector('nav a.on').setAttribute('aria-current','page');document.querySelectorAll('nav a:not(.on)').forEach(a=>a.removeAttribute('aria-current'));
+  loaders[s]()}
 
 // ---------- overview ----------
 async function loadOverview(){
@@ -208,15 +225,19 @@ async function loadOverview(){
   $('authOff').style.display=d.auth?'none':'';$('authOn').style.display=d.auth?'':'none';
   $('ver').textContent=d.version?`version ${d.version} · started ${ago(d.started)}`:'';
   const active=st.stores.filter(s=>s.enabled), paused=st.stores.filter(s=>s.paused), ok=active.filter(s=>s.last_ok&&!s.last_error);
-  $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ You are using a default or weak password (e.g. <b>admin</b> / <b>change-me</b>). Change it in <a href="#security" onclick="show(\'security\')">Security</a> or set the ADMIN_PASSWORD variable in compose.</div>':'';
+  $('pwAlert').innerHTML=d.default_password?'<div class="alert">⚠ You are using a default or weak password (e.g. <b>admin</b> / <b>change-me</b>). Change it in <a href="#security">Security</a> or set the ADMIN_PASSWORD variable in compose.</div>':'';
   $('statsGrid').innerHTML=[['Enabled stores',active.length+' / '+st.stores.length],['Working',ok.length],['Paused',paused.length],['Searches (24h)',d.stats.searches_24h],
-    ['Searches total',d.stats.searches],['Prices saved',d.stats.prices],['Names for autocomplete',d.stats.names],['Database',d.stats.db_size_kb+' KB']]
+    ['Searches total',d.stats.searches],['Prices saved',d.stats.prices],['Names for autocomplete',d.stats.names],['Database',d.stats.db_size_kb>2048?(d.stats.db_size_kb/1024).toFixed(1)+' MB':d.stats.db_size_kb+' KB']]
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
+  $('fx').innerHTML=['EUR','USD','GBP','PLN','HUF','CZK'].filter(c=>d.fx.rates[c]).map(c=>[c,d.fx.rates[c]]).map(([c,r])=>`1 ${c} = <b>${r.toFixed(4)}</b> RON`).join(' · ')+(d.fx.date?` — European Central Bank, ${esc(d.fx.date)}`:' — approximate rates; the official list could not be read yet');
+  $('clearHist').hidden=!d.recent.length;
   $('popular').innerHTML=d.popular.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}×</span></li>`).join('')||'<li class="mut">Nothing yet.</li>';
   $('events').innerHTML=d.events.map(e=>`<li><span><span class="tag ${e.kind==='pause'?'warn':'bad'}">${({pause:'paused',warn:'security'})[e.kind]||'error'}</span> <b>${esc(e.store)}</b> <span class="mut">${esc(e.text)}</span></span><span class="mut">${ago(e.ts)}</span></li>`).join('')||'<li class="mut">No problems.</li>';
   $('zero').innerHTML=(d.zero||[]).map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.n}× · last ${ago(p.last)}</span></li>`).join('')||'<li class="mut">Every search found offers. 👍</li>';
   $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} offers · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Nothing yet.</li>';
 }
+
+$('clearHist').onclick=async()=>{if(!confirm('Delete all the searches made so far? Price history and watched products stay.'))return;await api('searches/clear',{method:'POST'});toast('Search history deleted');loadOverview()};
 
 // ---------- stores ----------
 let PLAT={}, STORES=[];
@@ -230,22 +251,28 @@ function stateTag(s){
   return '<span class="tag">untested</span>';
 }
 let KIND='all';
-async function loadStores(){
-  const d=await api('stores'); PLAT=d.platforms; STORES=d.stores;
+const stateOf=s=>!s.enabled?'off':(s.paused||s.last_error)?'bad':s.last_ok?'ok':'new';
+const STORE_SORT={name:(a,b)=>a.name.localeCompare(b.name),bad:(a,b)=>(stateOf(b)==='bad')-(stateOf(a)==='bad')||b.err_count-a.err_count,slow:(a,b)=>(b.avg_seconds||0)-(a.avg_seconds||0),found:(a,b)=>(b.last_found||0)-(a.last_found||0)};
+async function loadStores(){const d=await api('stores'); PLAT=d.platforms; STORES=d.stores; drawStores()}
+['sFind','sState','sSort'].forEach(id=>$(id).addEventListener('input',()=>drawStores()));
+function drawStores(){
+  const find=$('sFind').value.trim().toLowerCase(), st=$('sState').value;
+  const list=STORES.filter(s=>(KIND==='all'||(s.kind||'shop')===KIND)&&(!st||stateOf(s)===st)&&(!find||(s.name+' '+s.search_url).toLowerCase().includes(find))).sort(STORE_SORT[$('sSort').value]);
+  $('sCount').textContent=`${list.length} of ${STORES.length}`;
   document.querySelectorAll('#kindTabs button').forEach(b=>{const n=b.dataset.k==='all'?STORES.length:STORES.filter(s=>(s.kind||'shop')===b.dataset.k).length;
-    b.classList.toggle('on',b.dataset.k===KIND);b.textContent=b.textContent.replace(/ \(\d+\)$/,'')+` (${n})`;b.onclick=()=>{KIND=b.dataset.k;loadStores()}});
-  $('storeRows').innerHTML=STORES.filter(s=>KIND==='all'||(s.kind||'shop')===KIND).map(s=>`<tr data-id="${esc(s.id)}">
-    <td><label class="sw"><input type="checkbox" class="en" ${s.enabled?'checked':''}><span></span></label></td>
+    b.classList.toggle('on',b.dataset.k===KIND);b.textContent=b.textContent.replace(/ \(\d+\)$/,'')+` (${n})`;b.onclick=()=>{KIND=b.dataset.k;drawStores()}});
+  $('storeRows').innerHTML=list.map(s=>`<tr data-id="${esc(s.id)}">
+    <td><label class="sw"><input type="checkbox" class="en" aria-label="Search ${esc(s.name)}" ${s.enabled?'checked':''}><span></span></label></td>
     <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">added</span>'}
       <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
     <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} errors</td>
     <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Edit</button>
-      ${s.paused||s.fail_streak?'<button class="ghost rs" title="Take the store off pause" aria-label="Take off pause">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Delete" aria-label="Delete the store">✕</button>'}</div></td></tr>`).join('');
+      ${s.paused||s.fail_streak?'<button class="ghost rs" title="Take the store off pause" aria-label="Take off pause">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Delete" aria-label="Delete the store">✕</button>'}</div></td></tr>`).join('')||'<tr><td colspan="6" class="mut">No store fits these filters.</td></tr>';
   $('storeRows').querySelectorAll('tr').forEach(tr=>{
-    const id=tr.dataset.id, s=STORES.find(x=>x.id===id);
-    tr.querySelector('.en').onchange=async e=>{await api('stores/'+id,{method:'PUT',body:{enabled:e.target.checked}});toast(e.target.checked?'Enabled':'Turned off')};
+    const id=tr.dataset.id, s=STORES.find(x=>x.id===id); if(!s)return;
+    tr.querySelector('.en').onchange=async e=>{const on=e.target.checked;try{await api('stores/'+id,{method:'PUT',body:{enabled:on}});s.enabled=on;toast(s.name+(on?' is searched':' is turned off'));drawStores();$('storeRows').querySelector(`tr[data-id="${CSS.escape(id)}"] .en`)?.focus()}catch(err){e.target.checked=!on;toast(err.message,true)}};
     tr.querySelector('.t').onclick=()=>testStore(id,tr.querySelector('.t'));
     tr.querySelector('.e').onclick=()=>editStore(s);
     tr.querySelector('.rs')?.addEventListener('click',async()=>{await api('stores/'+id+'/reset',{method:'POST'});toast('Reset');loadStores()});
@@ -262,11 +289,11 @@ async function testStore(id,btn){
         <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>
       ${r.hint?`<div class="alert">${esc(r.hint)}. It may work from your home server; if not, turn the store off — its offers often show up through ShopMania too.</div>`:''}
       ${r.found?'':(r.hint?'':'<p class="mut">No products found. Check the search address (open the link above) or try the “Generic” platform.</p>')}
-      <div class="actions" style="margin-top:12px"><button class="ghost" onclick="$('modal').classList.remove('open')">Close</button></div>`;
-    $('modal').classList.add('open');
+      <div class="actions" style="margin-top:12px"><button class="ghost" onclick="closeModal()">Close</button></div>`;
+    openModal();
   }catch(e){toast(e.message,true)} finally{btn.disabled=false;btn.textContent='Test';loadStores()}
 }
-$('offBlocked').onclick=async()=>{const r=await api('stores/disable-blocked',{method:'POST'});toast(`${r.disabled} stores turned off`);loadStores()};
+$('offBlocked').onclick=async()=>{if(!confirm('Turn off every store that blocked this server and never returned a product? You can turn them back on one by one.'))return;const r=await api('stores/disable-blocked',{method:'POST'});toast(`${r.disabled} stores turned off`);loadStores()};
 $('testAll').onclick=async()=>{
   const act=STORES.filter(s=>s.enabled);let n=0,ok=0;$('testAll').disabled=true;
   await Promise.all(act.map(async s=>{try{const r=await api('stores/'+s.id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});if(r.found)ok++}catch{}n++;$('testInfo').textContent=`${n}/${act.length} tested · ${ok} working`}));
@@ -281,10 +308,10 @@ function editStore(s){
     <div class="field"><label>Type</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>Store</option><option value="sh" ${s.kind==='sh'?'selected':''}>Second hand (classified ads)</option></select></div>
     <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
     <div class="field full"><label>Notes</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
-    <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Save</button><button class="ghost" onclick="$('modal').classList.remove('open')">Cancel</button></div>`;
-  $('modal').classList.add('open');
+    <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Save</button><button class="ghost" onclick="closeModal()">Cancel</button></div>`;
+  openModal();
   $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value,kind:$('eKind').value}});
-    $('modal').classList.remove('open');toast('Saved');loadStores()}catch(e){toast(e.message,true)}};
+    closeModal();toast('Saved');loadStores()}catch(e){toast(e.message,true)}};
 }
 
 // ---------- adding from links ----------
@@ -338,6 +365,7 @@ const SET_META={
   per_host_interval:['Pause between requests to the same store (seconds)','Spaces the requests out so we are not limited.'],
   retries:['Retries on temporary errors','Only on timeouts / 5xx errors, never on a block.'],
   cooldown_minutes:['Pause after a block (minutes)','A store that answers 403/429 is not asked again for this long (or as long as it requests through Retry-After).'],
+  cooldown_max_minutes:['Longest pause (minutes)','A store that keeps blocking us is left alone longer each time (×4, ×24, ×96), up to this. 1440 = one day.'],
   failures_before_cooldown:['Errors in a row before a pause','For timeouts and repeated errors.'],
   default_limit:['Results shown by default',''],default_per_store:['Max products per store (default)','0 = no limit.'],
   suspect_ratio:['Suspect price threshold','0.5 = offers under 50% of the median price get “Check the price”.'],
@@ -356,15 +384,33 @@ const SET_META={
   store_max_per_hour:['Max requests per hour to the same store','Over the limit we use the results already saved. 0 = no limit.'],
   watch_hours:['Hours for re-checking watched products','Range in Romanian time, e.g. 1-7 (at night). Empty = any time.'],
 };
+const SET_GROUPS=[
+  ['Search results','What the search page shows when you open it. Each visitor can change these in the page.',['default_limit','default_per_store','include_refurbished','include_accessories','hide_out_of_stock','suspect_ratio','extra_accessory_words','blocked_words']],
+  ['Smart search','Help with typing and with names the stores do not know.',['autocorrect','suggest_from_web','relaxed_retry','comparator_fallback','comparator_fallback_pages']],
+  ['Politeness towards stores','Fewer and slower requests mean fewer blocks.',['per_host_concurrency','per_host_interval','store_max_per_hour','retries','cooldown_minutes','cooldown_max_minutes','failures_before_cooldown']],
+  ['Speed and cache','',['store_timeout','search_deadline','cache_ttl','popular_cache_ttl','stale_ttl']],
+  ['Watched products and notifications','',['watch_interval_hours','watch_hours','notify_drop_percent','notify_url']],
+  ['Server','',['api_rate_per_minute','keep_history_days']]];
+let SAVED={}, SET_INFO=null;
+const setVal=i=>i.type==='checkbox'?i.checked:i.type==='number'?+i.value:i.value;
+function markChanged(){let n=0;$('setForm').querySelectorAll('[data-k]').forEach(i=>{const c=setVal(i)!==SAVED[i.dataset.k];n+=c;i.closest('.field').classList.toggle('changed',c)});$('saveSet').disabled=!n;$('saveSet').textContent=n?`Save ${n} ${n===1?'change':'changes'}`:'Save settings';return n}
+$('setForm').addEventListener('input',markChanged);
+$('defSet').onclick=()=>{$('setForm').querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k,v=SET_INFO.defaults[k];if(k==='notify_url')return;if(i.type==='checkbox')i.checked=v;else i.value=v});toast(markChanged()?'Press Save to keep the defaults':'Everything is already at its default')};
+addEventListener('beforeunload',e=>{if($('settings').classList.contains('on')&&$('setForm').querySelector('.changed'))e.preventDefault()});
 async function loadSettings(){
-  const s=await api('settings');
-  $('setForm').innerHTML=Object.entries(SET_META).map(([k,[label,help]])=>{const v=s[k];
+  if($('setForm').querySelector('.changed'))return;  // coming back to the page keeps what was typed
+  SET_INFO??=await api('settings/info'); const s=SAVED=await api('settings');
+  const known=new Set(SET_GROUPS.flatMap(g=>g[2])), rest=Object.keys(SET_META).filter(k=>!known.has(k));
+  $('setForm').innerHTML=[...SET_GROUPS,...(rest.length?[['Other','',rest]]:[])].map(([title,sub,keys])=>`<div class="card group"><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:'<p></p>'}<div class="form">`+keys.map(k=>{const v=s[k],lim=SET_INFO.limits[k];let [label,help]=SET_META[k];
+    if(typeof v==='number')help=`${help} <span style="white-space:nowrap">Default: ${SET_INFO.defaults[k]}${lim?`, from ${lim[0]} to ${lim[1]}`:''}.</span>`;
     if(typeof v==='boolean')return `<div class="field row"><span><b>${label}</b>${help?`<div class="help">${help}</div>`:''}</span><label class="sw"><input type="checkbox" data-k="${k}" ${v?'checked':''}><span></span></label></div>`;
     const full=typeof v==='string';
-    return `<div class="field ${full?'full':''}"><label>${label}</label><input type="${full?'text':'number'}" step="any" data-k="${k}" value="${esc(v)}">${help?`<div class="help">${help}</div>`:''}</div>`}).join('');
+    return `<div class="field ${full?'full':''}"><label for="s_${k}">${label}</label><input id="s_${k}" type="${full?'text':'number'}" step="any" ${lim?`min="${lim[0]}" max="${lim[1]}"`:''} data-k="${k}" value="${esc(v)}">${help?`<div class="help">${help}</div>`:''}</div>`}).join('')+'</div></div>').join('');
+  markChanged();
 }
-$('saveSet').onclick=async()=>{const v={};$('setForm').querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.type==='checkbox'?i.checked:i.value);
-  try{await api('settings',{method:'PUT',body:v});toast('Settings saved (values outside the limits were adjusted)');loadSettings()}catch(e){toast(e.message,true)}};
+$('saveSet').onclick=async()=>{const v={};$('setForm').querySelectorAll('.changed [data-k]').forEach(i=>v[i.dataset.k]=i.type==='checkbox'?i.checked:i.value);
+  try{const now=await api('settings',{method:'PUT',body:v});const fixed=Object.keys(v).filter(k=>typeof v[k]==='string'&&typeof now[k]==='number'&&now[k]!==+v[k]);
+    $('setForm').innerHTML='';await loadSettings();toast(fixed.length?`Saved. Adjusted to the limits: ${fixed.map(k=>SET_META[k][0]).join(', ')}`:'Settings saved')}catch(e){toast(e.message,true)}};
 $('clearCache').onclick=async()=>{await api('cache/clear',{method:'POST'});toast('Cache cleared')};
 $('testNotify').onclick=async()=>{try{await api('notify-test',{method:'POST'});toast('Notification sent')}catch(e){toast(e.message,true)}};
 
@@ -373,8 +419,7 @@ $('savePw').onclick=async()=>{if($('pw1').value!==$('pw2').value)return toast('T
   try{await api('password',{method:'POST',body:{password:$('pw1').value}});toast('The password was changed');setTimeout(()=>location.reload(),1200)}catch(e){toast(e.message,true)}};
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('import',{method:'POST',body:await f.text()});toast(`Imported · ${r.added} new stores · ${r.watches||0} watched products${r.skipped?` · ${r.skipped} invalid stores skipped`:""}`);loadStores?.();loadSettings?.()}catch(err){toast(err.message,true)}};
 
-show((location.hash||'#overview').slice(1));
+show(location.hash.slice(1));
 </script>
-<script>document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'))});</script>
 </body>
 </html>

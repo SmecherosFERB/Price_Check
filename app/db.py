@@ -1,6 +1,7 @@
 """SQLite database: stores, global settings, search history, price history, product names."""
 import hashlib
 import json
+import math
 import re
 import os
 import secrets
@@ -202,7 +203,9 @@ def save_settings(values: dict) -> dict:
                 v = float(str(v).replace(",", "."))
             else:
                 v = str(v).strip()
-        except (TypeError, ValueError):
+            if isinstance(v, float) and not math.isfinite(v):
+                raise ValueError
+        except (TypeError, ValueError, OverflowError):
             raise ValueError(f"Invalid value for {k}: {v!r}") from None
         if k in SETTING_LIMITS and not isinstance(v, bool):
             lo, hi = SETTING_LIMITS[k]

@@ -1,5 +1,6 @@
 """PretRadar - searches for a product in Romanian online stores and shows the cheapest offers."""
 import asyncio
+import gzip
 import hashlib
 import json
 import os
@@ -775,6 +776,11 @@ async def admin_overview():
             "auth": auth_enabled(), "default_password": auth_enabled() and db.admin_password_is_default(), "events": list(fetcher.EVENTS)[:60]}
 
 
+@app.get("/api/admin/settings/info", dependencies=[Depends(require_admin)])
+async def admin_settings_info():
+    return {"defaults": db.DEFAULT_SETTINGS, "limits": db.SETTING_LIMITS}
+
+
 @app.get("/api/admin/settings", dependencies=[Depends(require_admin)])
 async def admin_settings():
     return db.settings()
@@ -1034,25 +1040,53 @@ async def admin_import(body: dict = Body(...)):
 
 # ---------- pages ----------
 
-def page(name: str) -> str:
-    with open(os.path.join(HERE, name), encoding="utf-8") as f:
-        return f.read()
+_pages: dict[str, tuple[float, bytes, bytes, str]] = {}
+
+
+def page(name: str, request: Request) -> Response:
+    """A page, compressed (it matters on a phone) and answered with "not changed" when the browser already has it."""
+    path = os.path.join(HERE, name)
+    changed = os.path.getmtime(path)
+    if name not in _pages or _pages[name][0] != changed:
+        with open(path, "rb") as f:
+            raw = f.read()
+        _pages[name] = (changed, raw, gzip.compress(raw, 6), f'"{hashlib.sha1(raw).hexdigest()[:16]}"')
+    _, raw, small, tag = _pages[name]
+    headers = {"ETag": tag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+    if tag in request.headers.get("if-none-match", ""):
+        return Response(status_code=304, headers=headers)
+    zipped = "gzip" in request.headers.get("accept-encoding", "")
+    return Response(small if zipped else raw, media_type="text/html",
+                    headers={**headers, "Content-Encoding": "gzip"} if zipped else headers)
 
 
 @app.get("/admin", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
-async def admin_page():
-    return page("admin.html")
+async def admin_page(request: Request):
+    return page("admin.html", request)
+
+
+ICONS = {"favicon.ico": ("icon.svg", "image/svg+xml"), "icon-192.png": ("icon-192.png", "image/png"),
+         "icon-512.png": ("icon-512.png", "image/png")}
 
 
 @app.get("/favicon.ico")
-async def favicon():
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" '
-           'fill="#10b981"/><path d="M9 23V9h7a5 5 0 010 10h-4" stroke="#fff" stroke-width="3" fill="none" '
-           'stroke-linecap="round"/></svg>')
-    return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
+@app.get("/icon-192.png")
+@app.get("/icon-512.png")
+async def icon(request: Request):
+    name, kind = ICONS[request.url.path.rsplit("/", 1)[-1]]
+    with open(os.path.join(HERE, name), "rb") as f:
+        return Response(f.read(), media_type=kind, headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/manifest.webmanifest")
+async def manifest():
+    """Lets a phone keep the app on its home screen."""
+    return JSONResponse({"name": "PretRadar", "short_name": "PretRadar", "start_url": "./", "display": "standalone",
+                         "background_color": "#f6f7f9", "theme_color": "#f6f7f9",
+                         "icons": [{"src": f"icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]},
+                        media_type="application/manifest+json")
 
 
 @app.get("/", response_class=HTMLResponse)
-async def index():
-    return page("index.html")
-
+async def index(request: Request):
+    return page("index.html", request)
