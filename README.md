@@ -24,23 +24,29 @@ To update: in Dockge, press **Update** on the stack.
 - **Short retry:** if a store finds nothing for "samsung galaxy s24 256gb negru", it also searches "samsung galaxy s24",
   then "galaxy s24" (at most two extra requests; the results are still filtered exactly).
 - **Explains what it hides:** "is iphone 15 pro, not iphone 15", "missing 128gb", "accessory"; a "Search more broadly" link when nothing matches.
+- **Knows what is not the product:** spare parts, empty boxes, batteries sold alone, games for a console, laptops that only
+  contain the searched graphics card, bundles where the product comes with something else, "schimb cu…" ads.
 - **Accessories hidden:** "Cage pentru Canon EOS R50" or "Husă pentru…" do not show (they can optionally be included).
 - **Refurbished / second-hand** hidden by default; **out of stock** at the end or hidden.
-- **Check the price** badge on prices that are suspiciously low compared with the other offers.
+- **Check the price** badge on prices that are suspiciously low compared with the other offers (second-hand ads are compared
+  with each other; general searches such as "lego technic" are treated more loosely).
+- **Other currencies** are converted with the daily rates of the European Central Bank.
 - **Per-store limit**, no duplicates; a list of everything that was hidden and why.
 - **Autocomplete** from the products seen, popular searches and ShopMania; "Did you mean…" when the model does not exist.
 - **Second hand:** its own switch and its own site selection (OLX, Publi24, Lajumate, Vinted, eBay…), separate from the stores.
   Each ad has a small **Description** drawer that loads the full ad text on demand (only from the configured second-hand sites).
 - **Watched products (☆):** automatic re-check every few hours and a notification on your phone (ntfy) or Discord when the price
   reaches the target, drops by at least X% or the product is available again. The notification URL goes in Admin → Settings.
+- **Works from the keyboard and on a phone:** `/` jumps to the search box, arrows pick a suggestion, Escape closes; the browser's
+  Back button returns to the previous search; "Add to home screen" gives it an icon.
 - **Price history** over 30 days for each offer, with "30-day low" and "↓ X%" badges compared with the month's maximum.
 
 ## Admin
 
-- **Stores:** enable/disable, edit, test, take off pause.
+- **Stores:** enable/disable, edit, test, take off pause; find, filter by status and sort (problems first, slowest first).
 - **Add stores from links:** paste the link of a store (or of a results page). The app recognises the platform
   (Shopify, WooCommerce, Magento, VTEX, PrestaShop, OpenCart, MerchantPro or generic), runs a test and saves it.
-- **Global settings:** timeouts, cache, simultaneous requests, pauses, thresholds, blocked words. The values are validated
+- **Global settings:** in groups, each with its default and its limits; changed values are marked before you save. The values are validated
   and kept within safe limits (a timeout of 0 or a typo cannot break the app).
 - **Overview:** most searched, recent searches, **searches with no results** (where a store is missing) and the log
   of blocks/pauses. For a blocked store the log names the anti-bot protection that answered.
@@ -52,7 +58,7 @@ To update: in Dockge, press **Update** on the stack.
 
 - at most 2 simultaneous requests per store and a minimum pause between requests;
 - retry only on temporary errors (5xx), never after a timeout or a block;
-- on 403/429 the store is paused (we honour `Retry-After`) instead of insisting;
+- on 403/429 the store is paused (we honour `Retry-After`) instead of insisting, and longer each time (15 min → 1 h → 6 h → 24 h);
 - a results cache, and if a store does not answer the last good results are used;
 - identical simultaneous searches share the same request; a per-IP limit of searches per minute;
 - an hourly request limit per store, longer caching for popular searches, and `ETag` / `304` reuse;
@@ -67,6 +73,8 @@ The app never tries to get around a store's protection.
 - the admin is open by default. If you expose the app to the internet, put `ADMIN_AUTH: "on"` and
   `ADMIN_PASSWORD: "..."` in compose: then a password is required (PBKDF2 hash), and after 10 wrong passwords from the same IP
   within 10 minutes the login is blocked temporarily;
+- requests that change something are refused when they come from another website open in your browser, and a content policy
+  keeps the pages from loading foreign scripts;
 - `nosniff`, `SAMEORIGIN` and `no-referrer` headers; admin responses are not cached;
 - `X-Forwarded-For` is trusted only from proxies on private networks (Nginx Proxy Manager, Traefik etc.).
   If your proxy is elsewhere, set `FORWARDED_ALLOW_IPS` in compose.

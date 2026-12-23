@@ -4,7 +4,7 @@
 services:
   pretradar:
     build:
-      context: https://github.com/smecherosferb/TEST.git#claude/nifty-rubin-3dldev
+      context: https://github.com/SmecherosFERB/Price_Check.git#claude/nifty-rubin-3dldev
     image: pretradar:latest
     pull_policy: build
     restart: unless-stopped

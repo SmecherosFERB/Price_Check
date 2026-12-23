@@ -187,3 +187,18 @@ def test_icons_and_manifest():
     for i in client.get("/manifest.webmanifest").json()["icons"]:
         assert client.get("/" + i["src"]).headers["content-type"] == "image/png"
     assert client.get("/favicon.ico").headers["content-type"].startswith("image/svg")
+
+
+def test_how_useful_each_store_is():
+    db.seed_stores([{"id": "u1", "name": "U1", "search_url": "https://u1.ro/?q={q}", "platform": "generic", "color": "#000000"},
+                    {"id": "u2", "name": "U2", "search_url": "https://u2.ro/?q={q}", "platform": "generic", "color": "#000000",
+                     "enabled": False, "notes": "Only car keys"}])
+    status = [{"id": "u1", "matched": 2, "error": None}, {"id": "u2", "matched": 0, "error": None}, {"id": "u3", "matched": 0, "error": "timed out"}]
+    data = {"offers": [], "stores": status, "total": 2,
+            "_all_titles": ["Zyxphone 13 Black", "Set 3 lame cheie auto Zorklon"]}
+    appmod.finish("zyxphone 13", data, {})
+    assert (db.store("u1")["asked"], db.store("u1")["useful"]) == (1, 1)
+    assert (db.store("u2")["asked"], db.store("u2")["useful"]) == (1, 0)
+    assert db.store("u2")["notes"] == "Only car keys" and not db.store("u2")["enabled"]
+    names = " ".join(db.names_like(["zyxphone"], 10) + db.names_like(["zorklon"], 10))
+    assert "Zyxphone" in names and "Zorklon" not in names

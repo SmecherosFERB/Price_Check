@@ -55,3 +55,19 @@ def test_same_offer_in_other_colours_is_merged(monkeypatch, tmp_path):
     assert len(d["offers"]) == 1 and d["offers"][0]["colors"] == 3
     d = appmod.aggregate("iphone 16 roz", {"a": {"items": items}}, opts, db.settings(), {"a": "A"})
     assert [o["title"] for o in d["offers"]] == ["iPhone 16 128GB Roz"]   # the searched color stays exact
+
+
+def test_cheap_products_are_not_suspicious_in_a_general_search(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    import db
+    opts = {"limit": 30, "per_store": 0, "accessories": False, "refurb": False, "in_stock": False}
+
+    def suspects(q, titles_prices):
+        items = [_item(t, p, "a", n) for n, (t, p) in enumerate(titles_prices)]
+        d = appmod.aggregate(q, {"a": {"items": items}}, opts, db.settings(), {"a": "A"})
+        return [o["price"] for o in d["offers"] if o["suspect"]]
+    lego = [("LEGO Technic Buldoexcavator", 38), ("LEGO Technic Porsche", 550), ("LEGO Technic Ferrari", 300), ("LEGO Technic Volvo", 2400)]
+    assert suspects("lego technic", lego) == []  # median 425, so only under 42.5 x 0.2 ...
+    pods = [("AirPods Pro", 90), ("Apple AirPods Pro", 1100), ("AirPods Pro Apple", 1150), ("Casti AirPods Pro", 1200)]
+    assert suspects("airpods pro", pods) == [90]

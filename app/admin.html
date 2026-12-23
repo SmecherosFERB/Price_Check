@@ -125,7 +125,7 @@ section{display:none}section.on{display:block}
   <div class="actions" id="kindTabs" style="margin-bottom:10px"><button class="ghost" data-k="all">All</button><button class="ghost" data-k="shop">Stores</button><button class="ghost" data-k="sh">Second hand</button></div>
   <div class="filters"><input type="text" id="sFind" placeholder="Find a store…" aria-label="Find a store">
     <select id="sState" aria-label="Status"><option value="">Any status</option><option value="ok">Working</option><option value="bad">With problems</option><option value="new">Untested</option><option value="off">Turned off</option></select>
-    <select id="sSort" aria-label="Order"><option value="name">By name</option><option value="bad">Problems first</option><option value="slow">Slowest first</option><option value="found">Most products first</option></select><span class="mut" id="sCount"></span></div>
+    <select id="sSort" aria-label="Order"><option value="name">By name</option><option value="bad">Problems first</option><option value="slow">Slowest first</option><option value="found">Most products first</option><option value="useless">Least useful first</option></select><span class="mut" id="sCount"></span></div>
   <div class="card" style="padding:6px 10px">
     <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Test term (default: samsung)" style="max-width:280px">
       <button class="ghost" id="testAll">Test all enabled</button><button class="ghost" id="offBlocked" title="Turn off the stores that blocked us and never worked">Turn off blocked stores</button><span class="mut" id="testInfo"></span></div>
@@ -252,7 +252,7 @@ function stateTag(s){
 }
 let KIND='all';
 const stateOf=s=>!s.enabled?'off':(s.paused||s.last_error)?'bad':s.last_ok?'ok':'new';
-const STORE_SORT={name:(a,b)=>a.name.localeCompare(b.name),bad:(a,b)=>(stateOf(b)==='bad')-(stateOf(a)==='bad')||b.err_count-a.err_count,slow:(a,b)=>(b.avg_seconds||0)-(a.avg_seconds||0),found:(a,b)=>(b.last_found||0)-(a.last_found||0)};
+const STORE_SORT={name:(a,b)=>a.name.localeCompare(b.name),bad:(a,b)=>(stateOf(b)==='bad')-(stateOf(a)==='bad')||b.err_count-a.err_count,slow:(a,b)=>(b.avg_seconds||0)-(a.avg_seconds||0),found:(a,b)=>(b.last_found||0)-(a.last_found||0),useless:(a,b)=>(a.asked?a.useful/a.asked:2)-(b.asked?b.useful/b.asked:2)||b.asked-a.asked};
 async function loadStores(){const d=await api('stores'); PLAT=d.platforms; STORES=d.stores; drawStores()}
 ['sFind','sState','sSort'].forEach(id=>$(id).addEventListener('input',()=>drawStores()));
 function drawStores(){
@@ -267,7 +267,7 @@ function drawStores(){
       <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
-    <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} errors</td>
+    <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} errors${s.asked?`<br><span title="Searches in which this store really had the searched product"${s.asked>=20&&!s.useful?' style="color:var(--warn)"':''}>had the product in ${s.useful} of ${s.asked}</span>`:''}</td>
     <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Edit</button>
       ${s.paused||s.fail_streak?'<button class="ghost rs" title="Take the store off pause" aria-label="Take off pause">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Delete" aria-label="Delete the store">✕</button>'}</div></td></tr>`).join('')||'<tr><td colspan="6" class="mut">No store fits these filters.</td></tr>';
   $('storeRows').querySelectorAll('tr').forEach(tr=>{

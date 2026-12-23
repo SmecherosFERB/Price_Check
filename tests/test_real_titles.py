@@ -126,6 +126,9 @@ def test_wrong_dedeman_history_is_removed_once():
     ("mouse logitech mx master 3s", "Laptop Xiaomi REDMI Book 16 + Mouse Logitech MX Master 3S", False),
     ("ryzen 7 7800x3d", "Ryzen 7 7700x schimb cu ryzen 7 7800x3d sau 9800x3d", False),
     ("ryzen 7 7800x3d", "Schimb/Vand AMD Ryzen 7 7800X3D + Diferenta", True),
+    ("aspirator vertical dyson v15", "Perie cu peri aspri pentru aspiratoarele verticale V7, V8, V11, V15 Dyson", False),
+    ("laptop gaming asus rog g16", "Laptop pentru gaming ASUS ROG G16 G614", True),
+    ("aspirator dyson v15", "Aspirator vertical Dyson V15 Detect Submarine", True),
     ("dji mini 4 pro", "Baterii DJI Mini 4 Pro", False),
     ("dji mini 4 pro", "DJI Mini 4 Pro Acumulator inteligent", False),
     ("dji mini 4 pro", "DJI RC 2 Telecomanda pentru DJI Air 3/DJI Mini 4 Pro", False),
@@ -145,4 +148,5 @@ def test_ads_for_sale_that_were_hidden():
     assert sh_reject_reason("Schimb sau vând iPhone 13") is None
     assert sh_reject_reason("Schimb iPhone 13 cu Samsung") == "wanted-to-buy ad"
     assert sh_reject_reason("iPhone 13 fără niciun defect") is None
+    assert sh_reject_reason("Monitor LG 27 4K 240Hz Display Avariat!") == "broken / for parts"
     assert sh_reject_reason("iPhone 13 defect") == "broken / for parts"

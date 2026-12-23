@@ -127,6 +127,9 @@ def _migrate(c: sqlite3.Connection):
         c.execute("ALTER TABLE stores ADD COLUMN kind TEXT DEFAULT 'shop'")
     if "pause_streak" not in cols:  # how many pauses in a row, without a good answer in between
         c.execute("ALTER TABLE stores ADD COLUMN pause_streak INTEGER DEFAULT 0")
+    if "asked" not in cols:  # in how many searches the store answered, and in how many it had the searched product
+        c.execute("ALTER TABLE stores ADD COLUMN asked INTEGER DEFAULT 0")
+        c.execute("ALTER TABLE stores ADD COLUMN useful INTEGER DEFAULT 0")
     c.execute("CREATE INDEX IF NOT EXISTS searches_ts ON searches(ts)")
     cols = {r[1] for r in c.execute("PRAGMA table_info(watches)")}
     if "notified" not in cols:  # the last price we sent an alert for, and the stores missing at the last check
@@ -287,10 +290,10 @@ def seed_stores(builtin: list[dict], fixed: dict | None = None):
         if s["id"] in existing:
             continue
         x("INSERT INTO stores(id, name, search_url, platform, color, enabled, builtin, verified, comparator, "
-          "homepage, created_at, kind) VALUES(?,?,?,?,?,?,1,?,?,?,?,?)",
+          "homepage, created_at, kind, notes) VALUES(?,?,?,?,?,?,1,?,?,?,?,?,?)",
           (s["id"], s["name"], s["search_url"], s["platform"], s["color"], int(s.get("enabled", True)),
            int(s.get("verified", False)), int(s.get("comparator", False)), s.get("homepage"), time.time(),
-           s.get("kind", "shop")))
+           s.get("kind", "shop"), s.get("notes")))
 
 
 def forget_wrong_prices():
@@ -366,6 +369,13 @@ def record_store_result(store_id: str, ok: bool, seconds: float, found: int | No
     if s and (blocked or s["fail_streak"] >= streak_limit):
         pause = max(wait, pause_seconds(cooldown_seconds, s["pause_streak"] or 0, cooldown_max))
         x("UPDATE stores SET cooldown_until=?, pause_streak=pause_streak+1 WHERE id=?", (now + pause, store_id))
+
+
+def record_useful(had_product: dict[str, bool]):
+    """After a search: which of the stores that answered really had the product."""
+    with transaction() as c:
+        c.executemany("UPDATE stores SET asked=asked+1, useful=useful+? WHERE id=?",
+                      [(int(ok), sid) for sid, ok in had_product.items()])
 
 
 def reset_store(store_id: str):

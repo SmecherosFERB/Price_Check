@@ -19,15 +19,17 @@ import db
 import detect
 import fetcher
 import fx
-from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
-                      missing_group, rank_suggestions, reject_reason, relevance, word_set)
+from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, is_accessory, is_out_of_stock,
+                      is_refurbished, missing_group, model_name, names_a_model, norm, rank_suggestions, reject_reason,
+                      relaxed_query, relevance, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"over per-store limit": 0, "other color": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
                 "duplicate": 4, "blocked word": 5, "out of stock": 1, "wanted-to-buy ad": 6,
-                "broken / for parts": 6, "not original": 6, "computer that contains it": 2}
+                "broken / for parts": 6, "not original": 6, "computer that contains it": 2,
+                "comes with another product": 2}
 
 app = FastAPI(title="PretRadar", docs_url=None, redoc_url=None)
 
@@ -364,7 +366,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                        "relaxed": res.get("relaxed"), "via": res.get("via")})
 
     # the suspect price is computed before de-duplication, so the credible offer is kept for the same title
-    # (second-hand ads are naturally cheaper: they stay out of the median and are never flagged as suspect)
+    # (second-hand ads are naturally cheaper, so they stay out of this median)
     ref = sorted({(o["url"], o["price"]) for o in offers
                   if not o["out_of_stock"] and not o.get("price_from") and not o["sh"]})
     med = statistics.median([p for _, p in ref]) if len(ref) >= 3 else None
@@ -372,6 +374,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     sh_ref = sorted({(o["url"], o["price"]) for o in offers if o["sh"]})
     sh_med = statistics.median([p for _, p in sh_ref]) if len(sh_ref) >= 4 else None
     ratio = float(settings["suspect_ratio"])
+    if not names_a_model(q):  # "lego technic": many products with many prices, so a cheap one is not suspicious
+        ratio *= 0.2
     for o in offers:
         m = sh_med if o["sh"] else med
         o["suspect"] = bool(m and o["price"] < m * ratio)
@@ -439,7 +443,7 @@ SH_FAKE = re.compile(r"\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|rep
                      r"fake|contraf[aă]cut\w*)\b", re.I)
 SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb(?!\W+(?:sau\W+)?v[aâ]nd))\b", re.I)
 NO_DEFECTS = re.compile(r"\b(?:f[aă]r[aă]|nu\s+are|niciun|nici\s+un|zero|0)\s+(?:\w+\s+){0,2}defect\w*", re.I)
-SH_BROKEN = re.compile(r"\b(pentru|pt\.?|doar pt\.?|doar pentru)\s+piese\b|\bdefect[aă]?\b|\bspart[aă]?\b|"
+SH_BROKEN = re.compile(r"\b(pentru|pt\.?|doar pt\.?|doar pentru)\s+piese\b|\bdefect[aă]?\b|\bspart[aă]?\b|\bavariat[aă]?\b|\bfisurat[aă]?\b|\bcr[aă]pat[aă]?\b|"
                        r"icloud\s+blocat|blocat\s+(?:in\s+)?icloud|\bnu\s+porne[sș]te\b|"
                        r"\bfor\s+parts\b|\bparts\s+only\b|\bnot\s+working\b|\bicloud\s+locked\b", re.I)
 
@@ -457,7 +461,9 @@ def sh_reject_reason(title: str, url: str | None = None) -> str | None:
 
 def finish(q: str, data: dict, opts: dict):
     """At the end: price history, names for autocomplete, search log."""
-    titles = data.pop("_all_titles", [])
+    words = [w for w in norm(q).split() if len(w) >= 3 and not w.isdigit()]
+    # some stores answer with anything they have: names that share no word with the search are not worth suggesting
+    titles = [t for t in data.pop("_all_titles", []) if any(w in norm(t) for w in words)]
     try:
         hist = db.price_history([o["url"] for o in data["offers"]])
         for o in data["offers"]:
@@ -469,6 +475,7 @@ def finish(q: str, data: dict, opts: dict):
                  if not is_accessory(t, q)]
         db.remember_names([(norm(n), n) for n in names if len(norm(n)) >= 4])
         db.log_search(q, norm(q), data["total"])
+        db.record_useful({s["id"]: s["matched"] > 0 for s in data["stores"] if not s["error"]})
     except Exception:  # noqa: BLE001 - history must never break the search
         pass
     return data

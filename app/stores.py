@@ -861,7 +861,8 @@ BUILTIN_STORES = [
     {"id": "photosetup", "name": "PhotoSetup", "platform": "shopify", "color": "#212121", "verified": True,
      "search_url": "https://www.photosetup.ro/search/suggest.json?q={q}&resources%5Btype%5D=product"
                    "&resources%5Blimit%5D=10", "homepage": "https://www.photosetup.ro"},
-    {"id": "techstar", "name": "Techstar", "platform": "merchantpro", "color": "#00897B", "verified": True,
+    {"id": "techstar", "name": "Techstar", "platform": "merchantpro", "color": "#00897B", "verified": True, "enabled": False,
+     "notes": "Mostly car keys and car electronics",
      "search_url": "https://www.techstar.ro/catalog?q={q+}", "homepage": "https://www.techstar.ro"},
     {"id": "auchan", "name": "Auchan", "platform": "vtex", "color": "#E30613", "verified": True,
      "search_url": "https://www.auchan.ro/api/catalog_system/pub/products/search/?ft={q}&_from=0&_to=49",

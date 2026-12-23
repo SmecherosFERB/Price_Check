@@ -407,7 +407,9 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
                for i, w in enumerate(words[:at]) if i):
             return True
         # "DJI RC 2 Telecomanda pentru DJI Air 3/DJI Mini 4 Pro"
-        if not qwords & FOR_WORDS and any(w in FOR_WORDS and (words[i + 1] in BRANDS or words[i + 1] in PRODUCT_LINES)
+        if not qwords & FOR_WORDS and any(w in FOR_WORDS and (
+                words[i + 1] in BRANDS or words[i + 1] in PRODUCT_LINES
+                or any(len(w2) >= 6 and words[i + 1][:6] == w2[:6] for w2 in qwords - {"gaming", "wireless"}))  # "aspiratoarele"
                                           for i, w in enumerate(words[:at])):
             return True
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and not (i and words[i - 1] in WITH_WORDS)
@@ -478,6 +480,13 @@ PRODUCT_LINES = {"iphone", "ipad", "macbook", "airpods", "imac", "galaxy", "pixe
                  "inspiron", "latitude", "xps", "omen", "victus", "pavilion", "elitebook", "bravia", "eos", "watch"}
 
 
+def names_a_model(query: str) -> bool:
+    """"iphone 13", "macbook air m3" are one product; "lego technic", "aspirator robot" are many, with many prices."""
+    words = set(norm(query).split())
+    return bool(PRODUCT_LINES & words and VARIANT_WORDS & words) or any(  # "airpods pro" is one product too
+        has_digit("".join(g)) and not is_spec("".join(g)) for g in query_groups(query))
+
+
 def missing_group(title: str, query: str) -> str | None:
     """Explain why the title is another model: what is missing (missing "128gb") or which variant it is."""
     words = norm(title).split()
@@ -486,7 +495,7 @@ def missing_group(title: str, query: str) -> str | None:
     qwords = set(norm(query).split())
     groups = query_groups(query)
     title_brands = {w for w in words if w in BRANDS}
-    has_model = any(has_digit("".join(g)) and not is_spec("".join(g)) for g in groups)
+    has_model = names_a_model(query)
     says_brand = has_model or bool(PRODUCT_LINES & qwords)
     for group in groups:
         if not group_in_title(words, group, qwords):
