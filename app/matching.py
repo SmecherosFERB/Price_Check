@@ -122,6 +122,7 @@ def norm(text: str) -> str:
     # "Logitech PRO X 2 Superlight", "Pro X Superlight 2" = "G Pro X Superlight 2"
     text = re.sub(r"\b(?:g )?pro x ?(2 )?superlight\b", lambda m: "g pro x superlight " + (m[1] or ""), text)
     text = re.sub(r"\bgopro (\d{1,2}) hero\b", r"gopro hero \1", text)
+    text = re.sub(r"\b(w[hf])(?=1000xm\d)", r"\1 ", text)  # "WH1000XM5" = "WH-1000XM5"
     text = re.sub(r"(1000xm\d)[a-z]{1,2}\b", r"\1", text)  # "WH-1000XM5B", "WH-1000XM5SA": the color
     text = re.sub(r"\bf\s*/?\s*(\d+)[.,](\d)\b", r" \1 \2 ", text)  # "f/1.8", "F1.8" = "1.8"
     text = re.sub(r"\b(\d{1,2})[. ](\d{3})\s*btu\b", r"\1\2 btu", text)  # "12.000 BTU"
