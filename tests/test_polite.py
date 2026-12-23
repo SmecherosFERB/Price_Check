@@ -149,3 +149,12 @@ def test_only_the_newest_results_are_kept(monkeypatch):
         db.save_results("many", f"q{n}", 1000.0 + n, [], {})
     assert [r["q"] for r in db.q("SELECT q FROM results ORDER BY ts")] == ["q3", "q4", "q5"]
     db.clear_results()
+
+
+def test_a_check_page_over_a_list_of_products_is_a_block():
+    page = "<html><head><title>{}</title></head><body><form id=captcha-form></form>" + "x" * 30000 + "</body></html>"
+    assert fetcher.check_page(200, {}, page.format("Inca putin si poti continua - CEL.ro"), items=True) == "captcha"
+    assert fetcher.check_page(200, {}, page.format("Încă puțin și poți continua - CEL.ro"), items=True)
+    # a store with real results stays, whatever words the search has
+    assert fetcher.check_page(200, {}, page.format("Rezultate captcha - Magazin"), items=True) is None
+    assert fetcher.check_page(200, {}, page.format("Telefoane - Magazin"), items=True) is None

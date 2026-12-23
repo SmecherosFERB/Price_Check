@@ -207,13 +207,20 @@ def protection(status: int | None, headers=None, body: str = "") -> str | None:
 
 
 _CHECK_TITLE = re.compile(r"<title[^>]*>[^<]*(just a moment|attention required|access denied|captcha|"
-                          r"robot check|(?:not|are you) a robot|are you human|verify you are|security check)", re.I)
+                          r"robot check|(?:not|are you) a robot|are you human|verify you are|security check|"
+                          r"[iî]nc[aă] pu[tțţ]in [sșş]i po[tțţ]i continua)", re.I)  # (the last one: CEL.ro)
 _CHECK_MARKS = ("captcha-delivery.com", "awswaf", "px-captcha", "_incapsula_resource", "cf-chl")
 
 
-def check_page(status: int, headers, body: str) -> str | None:
+def check_page(status: int, headers, body: str, items: bool = False) -> str | None:
     """A "prove you are human" page sent with a normal status (200/202/503) instead of results.
-    Without this it would look like the store simply has no such product. Returns the protection name."""
+    Without this it would look like the store simply has no such product. Returns the protection name.
+    items=True: the page has products too. CEL.ro puts its check over a list of unrelated products, whose prices
+    are not an answer to the search, so there the title decides, if it starts with the message of the check."""
+    if items:
+        title = _CHECK_TITLE.search(body[:20000])
+        starts = title and re.fullmatch(r"<title[^>]*>\s*", body[:20000][title.start():title.start(1)], re.I)
+        return protection(403, headers, body) or "browser check" if starts else None
     if (headers or {}).get("cf-mitigated") or (headers or {}).get("x-amzn-waf-action") or \
             _CHECK_TITLE.search(body[:20000]) or \
             (len(body) < 20000 and any(m in body.lower() for m in _CHECK_MARKS)):
@@ -262,8 +269,9 @@ async def probe(store: dict, q: str, settings: dict) -> dict:
             out["error"] = explain(exc=ValueError(str(e)))
     else:
         out["error"] = explain(r.status_code, prot=out["protection"])
-    asked = None if out["items"] or r.status_code in BLOCK_CODES else check_page(r.status_code, r.headers, body)
+    asked = None if r.status_code in BLOCK_CODES else check_page(r.status_code, r.headers, body, bool(out["items"]))
     if asked:
+        out["items"] = []
         out["error"], out["protection"] = explain(r.status_code, prot=asked, blocked=True), asked
         out["hint"] = out["hint"] or diagnose(403, body, r.headers)
     db.record_store_result(store["id"], out["error"] is None, out["seconds"], found=len(out["items"]),
@@ -349,7 +357,7 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
                     error = explain(exc=e if isinstance(e, ValueError) else ValueError(str(e)))
             else:
                 error = explain(r.status_code, prot=protection(r.status_code, r.headers, r.text))
-            asked = None if items or r.status_code in BLOCK_CODES else check_page(r.status_code, r.headers, r.text)
+            asked = None if r.status_code in BLOCK_CODES else check_page(r.status_code, r.headers, r.text, bool(items))
             if asked:
                 error, items = explain(r.status_code, prot=asked, blocked=True), None
             if asked or r.status_code in BLOCK_CODES:  # we do not insist: the store is paused
