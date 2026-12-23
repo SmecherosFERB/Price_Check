@@ -32,6 +32,7 @@ FAMILY_ACCESSORIES = (
     ({"ipad", "tab", "pad", "tableta", "matepad", "iphone", "galaxy", "surface", "kindle"},
      {"keyboard", "tastatura", "stylus", "creion", "pencil", "folio", "easyglass"}),
     ({"oneblade", "sonicare", "periuta", "ras"}, {"cap", "capete", "lama", "lame", "rezerva", "rezerve"}),
+    ({"casti", "quietcomfort", "airpods", "headphones"}, {"pads", "earpads", "bureti", "pernite", "pernute"}),
     ({"airtag"}, {"strap", "holder", "breloc", "loop", "keyring", "inel"}),
     ({"nintendo", "switch", "ps4", "ps5", "xbox", "playstation"},
      {"camera", "card", "controller", "controler", "maneta", "manete", "volan", "joystick", "gamepad", "casti", "casca"}),
@@ -67,7 +68,7 @@ SUFFIX_WORDS = {"ti", "super", "xt", "xtx", "gt", "gts", "mk2", "mkii", "mark"}
 
 # words that change the model when they follow a number: "Buds 5" is not "Buds 5 Pro", "iPhone 15" is not "iPhone 15 Pro"
 VARIANT_WORDS = {"pro", "max", "plus", "ultra", "lite", "mini", "neo", "se", "fe", "air", "prime",
-                 "edge", "nano", "xl", "xs", "xr", "classic", "sport", "active"}
+                 "edge", "nano", "fusion", "xl", "xs", "xr", "classic", "sport", "active"}
 
 REFURB_RE = re.compile(r"\b(resigilat\w*|reconditionat\w*|refurbished|renewed|second hand|secondhand|sh|"
                        r"folosit\w*|utilizat\w*|open box|grad[ae]? [abc]|grade [abc]|ca nou[a]?|demo|"
@@ -405,13 +406,15 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
+LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
+                 "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator"}
 PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
                 *((part, thing) for part in ("roata", "roti", "motor", "controler", "controller", "furca", "ghidon", "cadru", "far", "lant", "sa")
                   for thing in ("bicicleta", "trotineta", "scuter", "hoverboard")),
-                ("selfie", "stick"), ("joy", "con"), ("unitate", "externa"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
+                ("selfie", "stick"), ("joy", "con"), ("unitate", "externa"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "apa"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
                 ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
@@ -583,6 +586,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # only half of an air conditioner
     if CONSOLE_WORDS & qwords and not CONTROLLERS & qwords and re.search(r"\bwireless controller\b|\bdock(?:ing)? station\b", text) and "cu" not in words:
         return True  # "Xbox Series X/S - Wireless Controller - Mineral Camo"
+    if words[:1] and words[0] in LEADING_PARTS and words[0] not in qwords or re.search(r"\(\s*(?:pentru\s+)?piese\s*\)", title, re.I):
+        return True  # "Furtun Aquastop Beko Masina de spalat vase", "Masina de spalat Beko (piese)"
     if words[:1] == ["difuzor"] and "dyson" in qwords or words[:3] == ["bambu", "lab", "ams"] and "ams" not in qwords:
         return True
     if any(w.startswith("inchiri") for w in words) or ({"purificator"} & qwords and "filtru" in words and "filtru" not in qwords
@@ -746,6 +751,10 @@ def missing_group(title: str, query: str) -> str | None:
         return "is a drying rack"
     if "tableta" in qwords and not {"grafica", "desen", "scris"} & qwords and {"grafica", "desen", "scris", "creativa"} & set(words[:5]):
         return "is a drawing tablet"
+    if {"xbox", "series"} <= qwords and "xbox one" in " ".join(words) and "xbox series" not in " ".join(words):
+        return "is an older console"
+    if any(a == "stil" and b in qwords for a, b in zip(words, words[1:])):
+        return "only looks like it"
     if {"quietcomfort", "ultra"} <= qwords and "earbuds" in words and "earbuds" not in qwords:
         return "is the in-ear model"
     if "macbook" in words:  # "MacBook Air 2017, SSD M2 128GB": the slot of the disk, not the processor
