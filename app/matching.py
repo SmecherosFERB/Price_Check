@@ -25,7 +25,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
 # "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
 USE_WORDS = {"incalzire", "incalzirea", "calorifer", "calorifere", "centrala", "barba", "zona", "corp", "par", "fata", "gaming", "jocuri", "birou", "office", "copii", "copil", "scoala", "seniori", "varstnici", "barbati", "femei",
-             "bunici", "podea", "perete", "tavan", "camera", "camere", "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori", "somn", "apa", "camion", "rulota", "alergare", "inot", "calatorie", "calatorii", "muzica", "filme", "streaming"}
+             "bunici", "podea", "perete", "tavan", "camera", "camere", "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori", "somn", "golf", "ciclism", "triatlon", "apa", "camion", "rulota", "alergare", "inot", "calatorie", "calatorii", "muzica", "filme", "streaming"}
 
 # accessories that are products of their own elsewhere (a keyboard is an accessory only when a tablet is searched)
 FAMILY_ACCESSORIES = (
@@ -111,6 +111,7 @@ def norm(text: str) -> str:
     text = re.sub(r"\b(?:apple )?i ?watch\b", "apple watch", re.sub(r"\btplink\b", "tp link", text))
     text = re.sub(r"\b(?:playstation|ps) ?(5 )?vr ?2\b", "ps vr2", text)  # "PSVR2", "PlayStation VR2"
     text = re.sub(r"\bporturi (\d{1,2})\b(?! ?port)", r"\1porturi", re.sub(r"\b(\d{1,2})[ -]?(?:porturi|ports?)\b", r"\1porturi", text))
+    text = re.sub(r"\bgeforce(?=[rg]tx)", "geforce ", text)
     text = re.sub(r"\b(rtx|gtx)(\d{3,4})\b", r"\1 \2", text)
     text = re.sub(r"\bpick[ -]up\b", "pickup", text)
     text = re.sub(r"\bdualzone\b", "dual zone", re.sub(r"\b(\d+) ?litri\b", r"\1l", text))
@@ -367,7 +368,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
         sizes |= {f"{inch.group(1)}p{d}inch" for d in range(1, 10)} if inch.group(1) in {"13", "14", "15", "16"} else set()
         sizes |= {"24": {"23p8inch"}, "27": {"26p5inch"}, "32": {"31p5inch"}}.get(inch.group(1), set())  # how makers write them
         size = inch.group(1)
-        code = re.compile(rf"[a-z]{{0,5}}{size}(?:[a-z]{{1,4}}\d\w*)?|[a-z]{{1,5}}{size}[a-z]{{1,2}}|{size}[qu]")  # "OLED55B6ELC", "55B65LA", "55", "M32U"
+        code = re.compile(rf"[a-z]{{0,5}}{size}(?:[a-z]{{1,4}}\d\w*)?|[a-z]{{1,5}}{size}[a-z]{{1,2}}|{size}[qu]|[a-z]{{2}}{size}[a-z]{{3,7}}")  # "OLED55B6ELC", "55B65LA", "55", "M32U"
         for k, w in enumerate(words):
             if w == size and words[k + 1:k + 2] == ["cm"] and f"{w}cm" not in sizes:
                 continue  # "55 cm" is a 22 inch TV
@@ -435,7 +436,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
-PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
+PART_PHRASES = (("s", "pen"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
@@ -465,7 +466,7 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
         return False
     if words[i] in PART_WORDS and words[i] not in qwords and not (words[i] == "flex" and "polizor" in words):
         return True
-    return any(tuple(words[i:i + len(p)]) == p and not set(p) - {"de"} <= qwords and (p[0] not in qwords or p[0] == "statie") for p in PART_PHRASES)
+    return any(tuple(words[i:i + len(p)]) == p and not set(p) - {"de"} <= qwords and (p[0] not in qwords or p[0] in {"statie", "disc"}) for p in PART_PHRASES)
 
 
 COMPONENT_QUERY = re.compile(r"\b(rtx|gtx|radeon|geforce|ryzen|threadripper|rx \d{4}|i[3579] \d{4,5}\w*|core ultra|"
