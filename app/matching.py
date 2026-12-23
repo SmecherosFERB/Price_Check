@@ -33,6 +33,9 @@ FAMILY_ACCESSORIES = (
      {"keyboard", "tastatura", "stylus", "creion", "pencil", "folio", "easyglass"}),
     ({"nintendo", "switch", "ps4", "ps5", "xbox"},
      {"camera", "card", "controller", "controler", "maneta", "manete", "volan", "joystick", "gamepad", "casti", "casca"}),
+    ({"espressor", "espressoare", "expresor", "magnifica", "cafetiera"},
+     {"bloc", "erogator", "carafa", "garnitura", "garnituri", "rasnita", "tampere", "tamper", "filtru", "decalcifiant", "oring",
+      "pompa", "rezervor", "termobloc", "duza"}),
     ({"imprimanta", "laserjet", "pixma", "ecotank", "multifunctionala"},
      {"toner", "cartus", "cartuse", "cerneala", "roata", "pad", "rola", "cuptor", "cilindru", "drum", "duza", "fuser"}),
 )
@@ -716,18 +719,33 @@ def _common_words() -> frozenset:
 COMMON_WORDS = _common_words()
 
 
+def _typos_apart(a: str, b: str) -> int:
+    """How many typing mistakes separate two words: a letter wrong, missing, added, or two letters swapped."""
+    before, prev = [], list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        row = [i]
+        for j, y in enumerate(b, 1):
+            row.append(min(prev[j] + 1, row[-1] + 1, prev[j - 1] + (x != y)))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                row[-1] = min(row[-1], before[j - 2] + 1)
+        before, prev = prev, row
+    return prev[-1]
+
+
 def correct_query(q: str, vocab: dict[str, int]) -> str:
     """Fix typos ("samsng" -> "samsung") using the known words.
     Only fixes words of at least 4 letters (4-letter ones only by one replaced letter: "enko", not "fier" -> "fir"), without digits, that are not in the vocabulary at all."""
     words = norm(q).split()
     known = set(vocab) | KNOWN_WORDS
+    targets = {w for w, n in vocab.items() if n >= 3} | KNOWN_WORDS  # a word seen once may itself be a typo or a rarity
     out, changed = [], False
     for w in words:
         if len(w) < 4 or has_digit(w) or w in COMMON_WORDS or w in known or w in COLOR_OF or w in SYNONYMS or w in FILLER_WORDS:
             out.append(w)
             continue
-        cands = difflib.get_close_matches(w, [k for k in known if k[:1] == w[:1] and abs(len(k) - len(w)) <= (2 if len(w) > 4 else 0)],
+        cands = difflib.get_close_matches(w, [k for k in targets if k[:1] == w[:1] and abs(len(k) - len(w)) <= (2 if len(w) > 4 else 0)],
                                           n=3, cutoff=0.75 if len(w) <= 5 else 0.8)
+        cands = [k for k in cands if _typos_apart(w, k) <= (1 if len(w) < 8 else 2)]  # "portal" is not "portabil"
         if cands:
             best = max(cands, key=lambda c: (difflib.SequenceMatcher(None, w, c).ratio(), vocab.get(c, 0)))
             out.append(best)

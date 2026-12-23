@@ -3,10 +3,11 @@ from pathlib import Path
 
 import pytest
 
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 from bs4 import BeautifulSoup  # noqa: E402
 
-from matching import (did_you_mean, is_accessory, is_out_of_stock, is_refurbished, matches, model_name,  # noqa: E402
+from matching import (correct_query, did_you_mean, is_accessory, is_out_of_stock, is_refurbished, matches, model_name,  # noqa: E402
                       parse_price, price_from_element, rank_suggestions, reject_reason, word_set)
 
 
@@ -92,3 +93,17 @@ def test_colors_ro_en_and_bare_capacity():
     assert matches("Samsung Galaxy S24 256GB Onyx Black", "samsung s24 256", False)
     assert not matches("Samsung Galaxy S24 128GB", "samsung s24 256", False)
     assert not matches("Monitor 2560x1440", "monitor 256", False)
+
+
+@pytest.mark.parametrize("typed", ["playstation portal", "steelseries arctis nova 7", "oral b io", "bialetti moka", "elgato stream deck",
+                                   "huawei matebook", "onyx boox", "harman kardon", "wuthering", "qwertal soundflex"])
+def test_real_names_are_not_corrected(typed):
+    seen = {"portabil": 39, "hama": 1, "calda": 1, "arctic": 5, "soundbar": 9}
+    assert correct_query(typed, seen) == typed
+
+
+@pytest.mark.parametrize("typed, right", [("samsng s24", "samsung s24"), ("ipohne 15", "iphone 15"), ("xioami 14t", "xiaomi 14t"),
+                                          ("logitec mx", "logitech mx"), ("playsation 5", "playstation 5"), ("motorolla edge", "motorola edge"),
+                                          ("panasnoic lumix", "panasonic lumix"), ("huwaei p60", "huawei p60"), ("televizro lg", "televizor lg")])
+def test_common_typos_are_corrected(typed, right):
+    assert correct_query(typed, {}) == right
