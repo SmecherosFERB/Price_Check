@@ -85,3 +85,20 @@ def test_new_and_second_hand_have_their_own_best_price(monkeypatch, tmp_path):
     assert len(d["offers"]) == 4 and "https://a.ro/p1" in [o["url"] for o in d["offers"]]  # not pushed out by cheaper ads
     only = appmod.aggregate("iphone 13", {"a": {"items": new}}, {**opts, "sh_ids": set()}, db.settings(), {})
     assert set(only["best"]) == {"shop"}
+
+
+def test_sealed_ads_far_below_the_new_price_are_suspect(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    shop = [_item(f"Apple AirPods Pro 2 varianta {n}", p, "shop", n) for n, p in enumerate((950, 1000, 1050))]
+    ads = [_item("AirPods Pro 2 sigilate", 99, "olx", 1), _item("AirPods Pro 2 noi", 120, "olx", 2),
+           _item("AirPods Pro 2 folosite", 150, "olx", 3), _item("AirPods Pro 2 sigilate, factura", 700, "olx", 4)]
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx"}}
+    d = appmod.aggregate("airpods pro 2", {"shop": {"items": shop}, "olx": {"items": ads}}, opts, appmod.db.DEFAULT_SETTINGS, {})
+    assert {o["price"] for o in d["offers"] if o["suspect"]} == {99, 120}
+
+
+def test_copies_are_not_original_but_a_copy_of_the_invoice_is_fine():
+    import app as appmod
+    assert appmod.SH_FAKE.search("Vand Boxa portabila JBL Flip 7 copie")
+    assert not appmod.SH_FAKE.search("JBL Flip 7 cu copie factura")

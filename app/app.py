@@ -23,7 +23,7 @@ import detect
 import fetcher
 import fx
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, is_accessory, is_out_of_stock,
-                      is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, rank_suggestions, reject_reason,
+                      is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
@@ -425,6 +425,9 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     for o in offers:
         m = sh_med if o["sh"] else med
         o["suspect"] = bool(m and o["price"] < m * ratio)
+        # "AirPods Pro 2, sealed" at 99 RON when stores ask 1000: the ads around it are just as false, so stores decide
+        if o["sh"] and med and names_a_model(q) and o["price"] < med * 0.25 and SEALED.search(o["title"]) and not searched_accessory(q):
+            o["suspect"] = True
         if lists_models(o["title"], q):
             o["several"] = o["suspect"] = True
 
@@ -498,7 +501,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     }
 
 
-SH_FAKE = re.compile(r"\bc[aă][sșş]ti\b[^,]{0,20}\btip\s+(?:apple|samsung|airpods|jbl|sony|beats)\b|\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|copie\s+(?:1\s*[:/]\s*1|fidel[aă])|"
+SEALED = re.compile(r"\bsigilat\w*|\bnou[aăe]?\b|\bnoi\b", re.I)
+SH_FAKE = re.compile(r"\bc[aă][sșş]ti\b[^,]{0,20}\btip\s+(?:apple|samsung|airpods|jbl|sony|beats)\b|\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|copie\b(?!\s+(?:dup|factur|bon|garan|act|ci\b|buletin))|"
                      r"fake|contraf[aă]cut\w*)\b", re.I)
 SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb(?!\W+(?:sau\W+)?v[aâ]nd))\b", re.I)
 NO_DEFECTS = re.compile(r"\b(?:f[aă]r[aă]|nu\s+are|niciun|nici\s+un|zero|0)\s+(?:\w+\s+){0,2}defect\w*", re.I)
