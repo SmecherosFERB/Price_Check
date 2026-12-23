@@ -420,12 +420,23 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         counts[h["reason"]] = counts.get(h["reason"], 0) + 1
     hidden.sort(key=lambda h: (REASON_ORDER.get(h["reason"], 9), h["price"]))
     prices = [o["price"] for o in capped if not o["out_of_stock"]]
+    # new products and second-hand ads side by side: the best and the usual price of each
+    split = {}
+    for kind, is_sh in (("shop", False), ("sh", True)):
+        mine = [o for o in capped if o["sh"] == is_sh and not o["out_of_stock"]]
+        top = next((o for o in mine if not o["suspect"]), None)
+        if top:
+            split[kind] = {"url": top["url"], "price": top["price"], "median": statistics.median([o["price"] for o in mine]), "offers": len(mine)}
     shown = capped[:opts["limit"]]
-    if best and best not in shown:  # many suspiciously cheap offers must not push the best one out of the list
-        shown[-1] = best
+    tops = {v["url"] for v in split.values()}
+    missing = [o for o in capped[opts["limit"]:] if o["url"] in tops]
+    if missing:  # many cheap offers must not push the best ones out of the list
+        others = [o for o in shown if o["url"] not in tops]
+        drop = {id(o) for o in others[max(0, len(others) - len(missing)):]}
+        shown = [o for o in shown if id(o) not in drop] + missing
     return {
         "query": q, "total": len(capped), "offers": shown, "stores": status,
-        "best_url": best["url"] if best else None,
+        "best_url": best["url"] if best else None, "best": split,
         "summary": {"min": min(prices) if prices else None, "max": max(prices) if prices else None,
                     "median": statistics.median(prices) if prices else None, "offers": len(capped),
                     "stores_with_offers": len({o["store_id"] for o in capped})},

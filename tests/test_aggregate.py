@@ -71,3 +71,17 @@ def test_cheap_products_are_not_suspicious_in_a_general_search(monkeypatch, tmp_
     assert suspects("lego technic", lego) == []  # median 425, so only under 42.5 x 0.2 ...
     pods = [("AirPods Pro", 90), ("Apple AirPods Pro", 1100), ("AirPods Pro Apple", 1150), ("Casti AirPods Pro", 1200)]
     assert suspects("airpods pro", pods) == [90]
+
+
+def test_new_and_second_hand_have_their_own_best_price(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    import db
+    ads = [_item(f"iPhone 13 ad {n}", 900 + n, "olx", n) for n in range(6)]
+    new = [_item("Apple iPhone 13 128GB", 2500, "a", 1), _item("Apple iPhone 13 256GB", 2900, "a", 2)]
+    opts = {"limit": 4, "per_store": 0, "accessories": False, "refurb": False, "in_stock": False, "sh_ids": {"olx"}}
+    d = appmod.aggregate("iphone 13", {"olx": {"items": ads}, "a": {"items": new}}, opts, db.settings(), {})
+    assert d["best"]["sh"]["price"] == 900 and d["best"]["shop"] == {"url": "https://a.ro/p1", "price": 2500, "median": 2700, "offers": 2}
+    assert len(d["offers"]) == 4 and "https://a.ro/p1" in [o["url"] for o in d["offers"]]  # not pushed out by cheaper ads
+    only = appmod.aggregate("iphone 13", {"a": {"items": new}}, {**opts, "sh_ids": set()}, db.settings(), {})
+    assert set(only["best"]) == {"shop"}
