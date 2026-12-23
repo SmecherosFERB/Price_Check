@@ -289,7 +289,7 @@ def test_a_wrong_target_is_refused_and_changes_nothing():
 
 
 def test_ads_that_do_not_work_or_are_alternatives():
-    for t in ("Sony A74 A7IV freezing on video", "iPhone 13 nu functioneaza", "Laptop HP nu se aprinde"):
+    for t in ("Sony A74 A7IV freezing on video", "iPhone 13 nu functioneaza", "Laptop HP nu se aprinde", "Iphone 17 pro 256 gb cu Bypass", "Acer Nitro 5 pt office dezmembrări"):
         assert appmod.sh_reject_reason(t) == "broken / for parts"
     assert appmod.sh_reject_reason("Alternativa Airtag") == "not original"
     assert appmod.sh_reject_reason("iPhone 13 functioneaza perfect, fara probleme") is None

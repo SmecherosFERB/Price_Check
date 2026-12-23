@@ -68,7 +68,7 @@ SUFFIX_WORDS = {"ti", "super", "xt", "xtx", "gt", "gts", "mk2", "mkii", "mark"}
 
 # words that change the model when they follow a number: "Buds 5" is not "Buds 5 Pro", "iPhone 15" is not "iPhone 15 Pro"
 VARIANT_WORDS = {"pro", "max", "plus", "ultra", "lite", "mini", "neo", "se", "fe", "air", "prime",
-                 "edge", "nano", "fusion", "xl", "xs", "xr", "classic", "sport", "active"}
+                 "edge", "nano", "fusion", "play", "xl", "xs", "xr", "classic", "sport", "active"}
 
 REFURB_RE = re.compile(r"\b(resigilat\w*|reconditionat\w*|refurbished|renewed|second hand|secondhand|sh|"
                        r"folosit\w*|utilizat\w*|open box|grad[ae]? [abc]|grade [abc]|ca nou[a]?|demo|"
@@ -375,6 +375,8 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
                 nxt = words[j + 1] if j + 1 < len(words) else None
                 if nxt == "m" and words[j + 2:j + 3] == ["2"]:
                     return True  # "990 PRO M.2": the slot, not a variant
+                if nxt == "active" and "jabra" in qwords and target.endswith("8"):
+                    return True  # the Elite 8 exists only as "Elite 8 Active"
                 if with_number and nxt and nxt not in qwords and is_variant_word(nxt):
                     break  # it is another model (e.g. we search "buds 5", the title is "buds 5 pro")
                 return True
@@ -407,14 +409,15 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
-                 "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator"}
+                 "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
+                 "atasamente", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
 PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
                 *((part, thing) for part in ("roata", "roti", "motor", "controler", "controller", "furca", "ghidon", "cadru", "far", "lant", "sa")
                   for thing in ("bicicleta", "trotineta", "scuter", "hoverboard")),
-                ("selfie", "stick"), ("joy", "con"), ("unitate", "externa"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "apa"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
+                ("selfie", "stick"), ("joy", "con"), ("statie", "de", "incarcare"), ("statie", "incarcare"), ("unitate", "externa"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "apa"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
                 ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
@@ -438,7 +441,7 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
         return False
     if words[i] in PART_WORDS and words[i] not in qwords:
         return True
-    return any(tuple(words[i:i + len(p)]) == p and p[0] not in qwords for p in PART_PHRASES)
+    return any(tuple(words[i:i + len(p)]) == p and not set(p) - {"de"} <= qwords and (p[0] not in qwords or p[0] == "statie") for p in PART_PHRASES)
 
 
 COMPONENT_QUERY = re.compile(r"\b(rtx|gtx|radeon|geforce|ryzen|threadripper|rx \d{4}|i[3579] \d{4,5}\w*|core ultra|"
@@ -516,8 +519,10 @@ CONSOLE_SIGNS = {"slim", "controller", "controllere", "maneta", "manete", "conso
 def is_other_product_with(title: str, query: str) -> bool:
     """"Laptop Xiaomi Redmi Book + Mouse Logitech MX Master 3S" is a laptop that comes with the searched mouse."""
     words, qwords = [w for w in norm(title).split() if w not in {"vand", "vind"}], set(norm(query).split())
-    if "cu" in words and re.search(r"\d+mm\b|\d+ mm\b", norm(query)):  # "Canon EOS R50 + Canon RF 50mm": a camera with the lens
+    if "cu" in words and re.search(r"\d+ ?mm\b|\b\d{2} \d{2,3}\b", norm(query)):  # "Canon EOS R50 + Canon RF 50mm": a camera with the lens
         before = set(words[:words.index("cu")])
+        if any(re.fullmatch(r"d\d{2,4}|z\d{1,2}|xt\d", w) for w in before) and "nikon" in before and "nikon" not in qwords and "obiectiv" not in before:
+            return True  # "Nikon D610 + obiectiv Tamron 28-75mm"
         if before & {"eos", "aparat", "lumix", "alpha"} and "obiectiv" not in before and not qwords & {"eos", "aparat", "lumix", "alpha"}:
             return True
     if qwords & GAMES and not qwords & CONSOLE_SIGNS and CONSOLE_SIGNS & set(words) and not {"joc", "jocul"} & set(words[:3]):
@@ -692,11 +697,13 @@ def is_out_of_stock(stock: str | None) -> bool:
     return bool(stock) and bool(OUT_OF_STOCK_RE.search(norm(stock)))
 
 
-@lru_cache(maxsize=20000)
 @lru_cache(8192)
 def reject_reason(title: str, query: str, allow_accessories: bool, extra_accessories: frozenset = frozenset(),
                   blocked: frozenset = frozenset()) -> str | None:
     """Why a title does not match (None = it matches)."""
+    head, sep, _ = title.partition(" optional ")
+    if sep and len(head.split()) >= 3:
+        title = head  # "Nikon Z6 II, optional obiectiv Z 50 1.4"
     nt = norm(title)
     if blocked and any(b in f" {nt} " for b in (f" {w} " for w in blocked)):
         return "blocked word"
@@ -753,6 +760,8 @@ def missing_group(title: str, query: str) -> str | None:
         return "is a drawing tablet"
     if {"xbox", "series"} <= qwords and "xbox one" in " ".join(words) and "xbox series" not in " ".join(words):
         return "is an older console"
+    if "momentum" in qwords and not {"earbuds", "true"} & qwords and ("earbuds" in words or "true wireless" in " ".join(words)):
+        return "is the in-ear model"
     if any(a == "stil" and b in qwords for a, b in zip(words, words[1:])):
         return "only looks like it"
     if {"quietcomfort", "ultra"} <= qwords and "earbuds" in words and "earbuds" not in qwords:
