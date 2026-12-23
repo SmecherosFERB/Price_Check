@@ -59,6 +59,7 @@ DEVICE_LEAD = {"aparat", "telefon", "smartphone", "smartwatch", "tableta", "eboo
 FOR_WORDS = {"pentru", "for", "compatibil", "compatibila", "compatibile", "fits", "destinat", "destinata"}
 
 # after the model number: a letter ("R50 V", "Pixel 8 a"), roman numerals ("A7 III"), GPU suffixes ("4060 Ti")
+ROMAN_DIGITS = {"2": "ii", "3": "iii", "4": "iv"}
 ROMAN = {"ii", "iii", "iv", "v", "vi", "vii"}
 SUFFIX_WORDS = {"ti", "super", "xt", "xtx", "gt", "gts", "mk2", "mkii", "mark"}
 
@@ -104,6 +105,8 @@ def norm(text: str) -> str:
     text = re.sub(r"\b(airpods|ipad|iphone|macbook)(pro|air|mini)\b", r"\1 \2", text)  # "AirpodsPro"
     text = re.sub(r"\b(google|samsung|apple|xiaomi|huawei|sony)(pixel|galaxy|iphone|ipad|watch|macbook|redmi|playstation)", r"\1 \2", text)
     text = re.sub(r"\b(?:apple )?i ?watch\b", "apple watch", re.sub(r"\btplink\b", "tp link", text))
+    text = re.sub(r"\bmiband\b", "mi band", text)
+    text = re.sub(r"\b(?:mi )?(?:smart )?band (?=\d)", "band ", text)  # "Mi Band 9" = "Xiaomi Smart Band 9"
     text = re.sub(r"\bgo pro\b", "gopro", re.sub(r"\bx box\b", "xbox", text))
     text = re.sub(r"\bapple ?pencil", "apple pencil", re.sub(r"\bsteamdeck\b", "steam deck", re.sub(r"\bair fryer\b", "airfryer", text)))
     # "Logitech PRO X 2 Superlight", "Pro X Superlight 2" = "G Pro X Superlight 2"
@@ -236,6 +239,7 @@ SCREEN_WORDS = {"tv", "televizor", "televizoare", "monitor", "oled", "qled", "qn
 
 
 VALUE_UNITS = {"btu", "mah", "rpm", "dpi", "lumeni", "ansi", "pa", "va", "litri", "wati"}
+VALUE_RE = re.compile(r"\d+(?:btu|mah|rpm|dpi|va)")
 YEAR_RE = re.compile(r"20[12]\d")
 
 
@@ -253,7 +257,7 @@ def query_groups(query: str) -> list[list[str]]:
         if screen and re.fullmatch(r"\d\d", tok) and 19 <= int(tok) <= 98:
             groups.append([tok + "inch"])
             continue
-        if tok == "cu" and n and n + 1 < len(tokens):  # "cuptor cu microunde" = "Cuptor microunde"
+        if tok in {"cu", "de"} and n and n + 1 < len(tokens):  # "cuptor cu microunde" = "Cuptor microunde", "Fier calcat"
             continue
         if YEAR_RE.fullmatch(tok):  # "samsung tv 2024": the year can be anywhere in the title
             groups.append([tok])
@@ -265,13 +269,19 @@ def query_groups(query: str) -> list[list[str]]:
         if tok.isdigit() and tokens[n + 1:n + 2] and tokens[n + 1] in VALUE_UNITS:  # "aer conditionat 12000 btu": a value, not part of the name
             groups.append([tok])
             continue
+        if VALUE_RE.fullmatch(tok):  # "ups apc 700va"
+            groups.append([tok])
+            continue
         # "samsung 990 pro": the brand and a long model number can be apart ("Samsung 1TB 990 PRO")
-        if len(tok) >= 3 and tok.isdigit() and groups and groups[-1][-1] in BRANDS:
+        # and Canon's bodies are written "Canon 5D" or "Canon EOS 5D"
+        if groups and (len(tok) >= 3 and tok.isdigit() and groups[-1][-1] in BRANDS or groups[-1] == ["canon"] and has_digit(tok)):
             groups.append([tok])
             continue
         # only simple numbers ("buds 5", "iphone 16", "16e") stick to the word before;
         # model codes ("s24", "r50", "a55") stand on their own
         if groups and tok[0].isdigit() and not is_spec(tok) and not has_digit(groups[-1][-1]):
+            groups[-1].append(tok)
+        elif groups and tok in ROMAN_DIGITS.values() and not has_digit(groups[-1][-1]):  # "cloud iii"
             groups[-1].append(tok)
         elif groups and tok in VARIANT_WORDS and any(has_digit(t) for t in groups[-1]):
             groups[-1].append(tok)
@@ -287,6 +297,11 @@ def is_variant_word(w: str) -> bool:
 def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool:
     if _group_in_title(words, group, qwords):
         return True
+    # "HyperX Cloud 3" = "Cloud III"
+    if len(group) == 2 and (group[1] in ROMAN_DIGITS or group[1] in ROMAN_DIGITS.values()) and not has_digit(group[0]):
+        other = ROMAN_DIGITS.get(group[1]) or next(d for d, r in ROMAN_DIGITS.items() if r == group[1])
+        if any(words[i:i + 2] == [group[0], other] and not is_variant_word(words[i + 2] if i + 2 < len(words) else "") for i in range(len(words))):
+            return True
     if group[0] == "series" and len(group) == 2 and "watch" in qwords:  # "Apple Watch 10", "Apple Watch 10 Series"
         return _group_in_title(words, ["watch", group[1]], qwords)
     # "AirPods Pro 2" and "AirPods 2 Pro" are the same product
@@ -364,7 +379,7 @@ GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gif
 # "iPhone 13, cutie, accesorii" is the phone itself)
 LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
               "lot", "schimb", "ofer", "apple", "samsung"}
-PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
@@ -372,7 +387,7 @@ PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), 
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
-                ("perie", "laterala"), ("perie", "principala"),
+                ("pompa", "recirculare"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
                 ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
@@ -488,8 +503,12 @@ def nxt_is(words: list[str], i: int, *options: str) -> bool:
     return i + 1 < len(words) and words[i + 1] in options
 
 
+# words that only look like an accessory: an epilator "Skin i-expert", a machine "Cover Stitch", a "Bratara fitness", a "Kit Raspberry Pi"
+NOT_ACCESSORY = re.compile(r"\bskin (?=pro\b|i ?expert|expert)|\bcover (?=stitch)|\bbratara (?=fitness|smart|inteligenta)|\bkit (?=raspberry|arduino)")
+
+
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
-    words = norm(title).split()
+    words = NOT_ACCESSORY.sub("", norm(title)).split()
     qn = norm(query).split()
     qwords = set(qn)
     if is_part(words, qwords):
@@ -504,6 +523,11 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         qwords |= own
     # "Acumulator bormasina Bosch" when "bormasina cu acumulator" is searched
     if words[:1] and words[0] in ACCESSORY_NAMES and any(w == words[0] and i and qn[i - 1] == "cu" for i, w in enumerate(qn)):
+        return True
+    if "3mk" in words and "3mk" not in qwords and "cu" not in words:  # "Samsung Galaxy S23 Ultra - 3mk ARC+": a screen protector
+        return True
+    if {"raspberry", "arduino"} & qwords and not {"placa", "sursa"} & qwords and (
+            "expansiune" in words or "power supply" in " ".join(words) or words[:1] == ["sursa"]):
         return True
     if any(w in ACCESSORY_BRANDS for w in words[:3]) and not qwords & ACCESSORY_BRANDS:
         return True
@@ -566,7 +590,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
             continue
         if w == "cu" and i > 2 and words[i + 1:i + 2] and (words[i + 1] in ACCESSORY_WORDS or re.fullmatch(r"\d", words[i + 1])):
             break  # "... 512GB cu folie, husa si incarcator": from here on, what comes with it
-        if i > 2 and (w in {"impecabil", "impecabila", "garantie"} or (w == "ca" and nxt_is(words, i, "nou", "noua"))
+        if i > 2 and (w in {"impecabil", "impecabila", "garantie", "cadou"} or (w == "ca" and nxt_is(words, i, "nou", "noua"))
                       or (w in {"baterie", "bateria"} and words[i + 1:] and words[i + 1][:2].isdigit())):  # "baterie 88%, husa"
             break  # "Redmi Note 14 Pro impecabil 7 huse": a used device being described
         nxt = words[i + 1] if i + 1 < len(words) else ""
@@ -647,6 +671,11 @@ def missing_group(title: str, query: str) -> str | None:
     qwords = set(norm(query).split())
     if qwords & {"laptop", "notebook"} and "laptop" not in words and "notebook" not in words and {"sistem", "desktop", "tower"} & set(words):
         return 'missing "laptop"'
+    if "aer" in qwords and not {"multisplit", "multi"} & qwords and ("multisplit" in words or "unitati" in words):
+        return "is a set with several indoor units"
+    if {"uscator", "rufe"} <= qwords and not {"pliabil", "suport"} & qwords and "electric" not in words and (
+            {"pliabil", "umbrela", "extensibil", "telescopic"} & set(words) or "tip suport" in " ".join(words)):
+        return "is a drying rack"
     if "macbook" in words:  # "MacBook Air 2017, SSD M2 128GB": the slot of the disk, not the processor
         words = [w for i, w in enumerate(words) if not (w == "m2" and i and (words[i - 1] == "ssd" or re.fullmatch(r"\d*(gb|tb)", words[i - 1]))
                                                         and "m2" not in words[:i])]
