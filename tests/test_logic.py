@@ -115,7 +115,7 @@ def test_did_you_mean_completes_the_name():
     assert matches(titles[0], "synology ds224 plus", False)
 
 
-@pytest.mark.parametrize("typed, first", [("iphone 1", "Apple iPhone 17"), ("casti s", "Casti Sony WH-1000XM5"), ("gopro", "GoPro Hero 13 Black"),
+@pytest.mark.parametrize("typed, first", [("iphone 1", "Apple iPhone 18 Pro"), ("casti s", "Casti Sony WH-1000XM5"), ("gopro", "GoPro Hero 13 Black"),
                                           ("rtx 5070 t", "Nvidia GeForce RTX 5070 Ti"), ("playst", "Sony PlayStation 5"), ("tv lg", "Televizor LG OLED 55"),
                                           ("airf", "Airfryer Philips"), ("ps5 p", "Sony PlayStation 5 Pro")])
 def test_autocomplete_knows_common_products(typed, first):
@@ -134,3 +134,11 @@ def test_known_products_find_themselves():
     for name, _ in KNOWN_PRODUCTS:
         assert correct_query(name, {}) == name, name
         assert matches(name, name, False), name
+
+
+def test_real_words_are_not_corrected():
+    from matching import correct_query
+    for q in ("adata ssd 1tb", "intex piscina", "covor", "laptop defect", "antena wifi", "polita", "tablet samsung", "cooper", "boya microfon"):
+        assert correct_query(q, {}) == q
+    assert correct_query("kindel paperwhite", {}) == "kindle paperwhite"
+    assert correct_query("roborok s8", {}) == "roborock s8"

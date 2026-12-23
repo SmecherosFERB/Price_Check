@@ -965,6 +965,9 @@ def _common_words() -> frozenset:
 COMMON_WORDS = _common_words() | {w for _, key in KNOWN_PRODUCTS for w in key.split()}
 
 
+PRODUCT_WORDS = {w for _, key in KNOWN_PRODUCTS for w in key.split() if len(w) >= 5 and w.isalpha()}
+
+
 def _typos_apart(a: str, b: str) -> int:
     """How many typing mistakes separate two words: a letter wrong, missing, added, or two letters swapped."""
     before, prev = [], list(range(len(b) + 1))
@@ -983,7 +986,7 @@ def correct_query(q: str, vocab: dict[str, int]) -> str:
     Only fixes words of at least 4 letters (4-letter ones only by one replaced letter: "enko", not "fier" -> "fir"), without digits, that are not in the vocabulary at all."""
     words = norm(q).split()
     known = set(vocab) | KNOWN_WORDS
-    targets = {w for w, n in vocab.items() if n >= 3} | KNOWN_WORDS  # a word seen once may itself be a typo or a rarity
+    targets = {w for w, n in vocab.items() if n >= 3} | KNOWN_WORDS | PRODUCT_WORDS  # a word seen once may itself be a typo or a rarity
     out, changed = [], False
     for w in words:
         if len(w) < 4 or has_digit(w) or w in COMMON_WORDS or w in known or w in COLOR_OF or w in SYNONYMS or w in FILLER_WORDS:
