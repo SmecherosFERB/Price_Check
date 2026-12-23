@@ -31,7 +31,9 @@ USE_WORDS = {"incalzire", "incalzirea", "calorifer", "calorifere", "centrala", "
 FAMILY_ACCESSORIES = (
     ({"ipad", "tab", "pad", "tableta", "matepad", "iphone", "galaxy", "surface", "kindle"},
      {"keyboard", "tastatura", "stylus", "creion", "pencil", "folio", "easyglass"}),
-    ({"nintendo", "switch", "ps4", "ps5", "xbox"},
+    ({"oneblade", "sonicare", "periuta", "ras"}, {"cap", "capete", "lama", "lame", "rezerva", "rezerve"}),
+    ({"airtag"}, {"strap", "holder", "breloc", "loop", "keyring", "inel"}),
+    ({"nintendo", "switch", "ps4", "ps5", "xbox", "playstation"},
      {"camera", "card", "controller", "controler", "maneta", "manete", "volan", "joystick", "gamepad", "casti", "casca"}),
     ({"roborock", "dreame", "dyson", "roomba", "deebot", "ecovacs", "tineco", "aspirator"},
      {"filtre", "perie", "perii", "saci", "rola", "lavete", "furtun", "cap", "capat", "teava", "tub", "wand", "duza"}),
@@ -358,8 +360,10 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
         if any(w in SYNONYMS[target] for w in words):
             return True
     if target.isdigit():  # "256" also finds "256GB", but not "2560"
-        if any(re.fullmatch(target + UNIT_RE + "?", w) for w in words):
+        if any(re.fullmatch(target + UNIT_RE + "?", w) and not (len(target) == 4 and w[-1] == "g") for w in words):  # "Ryzen 5 5600G"
             return True
+    if re.search(r"\d{4}$", target) and target + "g" in {a + b for a, b in zip(words, words[1:])} | set(words) and target not in {a + b for a, b in zip(words, words[1:])} | set(words):
+        return False
     # "R50V" is not an R50 with a unit: after a model code only a capacity can be attached
     unit = r"(gb|tb|mb|inch)" if len(group) == 1 and not target.isdigit() else UNIT_RE
     for i in range(len(words)):
@@ -386,7 +390,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
 TRAILING_ACCESSORY = {"obal", "pouzdro", "kryt", "hulle", "huelle", "schutzhulle", "funda", "custodia", "sklo",
                       "case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
                       "huse", "folii", "tempered", "acopera", "acoperire", "etui", "toc", "breloc", "keychain",
-                      "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska", "holder", "nakladki"}  # (the last ones: Hungarian)
+                      "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska", "holder", "nakladki", "accessories"}  # (the last ones: Hungarian)
 CHARGING_WORDS = {"charging", "in", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
                   "with", "including", "include", "z", "s", "easy",
                   "aluminum", "aluminium", "titanium", "steel", "stainless"}  # "Silver aluminum case": the watch itself
@@ -397,7 +401,7 @@ GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gif
 # "iPhone 13, cutie, accesorii" is the phone itself)
 LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
               "lot", "schimb", "ofer", "apple", "samsung"}
-PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "topcase", "receiver", "tigaie", "tigai", "oala", "cratita", "maner", "extensie", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "topcase", "joycon", "receiver", "tigaie", "tigai", "oala", "cratita", "maner", "extensie", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
@@ -407,7 +411,7 @@ PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), 
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
                 *((part, thing) for part in ("roata", "roti", "motor", "controler", "controller", "furca", "ghidon", "cadru", "far", "lant", "sa")
                   for thing in ("bicicleta", "trotineta", "scuter", "hoverboard")),
-                ("selfie", "stick"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
+                ("selfie", "stick"), ("joy", "con"), ("unitate", "externa"), ("sistem", "prindere"), ("pompa", "recirculare"), ("pompa", "evacuare"), ("perie", "laterala"), ("perie", "principala"),
                 ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
@@ -524,6 +528,9 @@ def is_other_product_with(title: str, query: str) -> bool:
         at = words.index("cu")  # "Airfryer Star-Light + Cuptor microunde", "Masina de spalat cu uscator"
         if not SYNONYMS.get(words[0], set()) & qwords and not HOUSEHOLD & qwords & set(words[:at]) and HOUSEHOLD & qwords & set(words[at:]):
             return True
+    if words[:1] and words[0] in {"monitor", "televizor", "laptop", "tableta", "telefon"} and words[0] not in qwords and (
+            qwords & {"ps4", "ps5", "xbox", "nintendo"} or {"steam", "deck"} <= qwords):
+        return True  # "Monitor portabil OLED Raspberry Pi, Steam Deck"
     if not words or words[0] not in {"laptop", "telefon", "televizor", "tableta", "consola", "monitor", "pc"} or "cu" not in words:
         return False
     if qwords & SYNONYMS.get(words[0], {words[0]}):
@@ -571,6 +578,13 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if "3mk" in words and "3mk" not in qwords and "cu" not in words:  # "Samsung Galaxy S23 Ultra - 3mk ARC+": a screen protector
         return True
+    text = " ".join(words)
+    if "aer" in qwords and "unitate" not in qwords and ("unitate interna" in text) != ("unitate externa" in text or "unitate exterioara" in text):
+        return True  # only half of an air conditioner
+    if CONSOLE_WORDS & qwords and not CONTROLLERS & qwords and re.search(r"\bwireless controller\b|\bdock(?:ing)? station\b", text) and "cu" not in words:
+        return True  # "Xbox Series X/S - Wireless Controller - Mineral Camo"
+    if words[:1] == ["difuzor"] and "dyson" in qwords or words[:3] == ["bambu", "lab", "ams"] and "ams" not in qwords:
+        return True
     if any(w.startswith("inchiri") for w in words) or ({"purificator"} & qwords and "filtru" in words and "filtru" not in qwords
                                                        and nxt_is(words, words.index("filtru"), "antibacterian", "anti", "standard", "rezerva")):
         return True  # "Dezumidificator de inchiriat", "Purificator de aer Filtru antibacterian"
@@ -592,7 +606,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if "consola" in words[:3] and not {"joc", "jocuri", "husa", "suport", "stand"} & set(words[:words.index("consola")]) and CONSOLE_WORDS & qwords and "consola" not in words[words.index("consola") + 1:]:
         return False  # "Nou! Consola Nintendo Switch OLED modata, jocuri Mario, card 512GB"
     # "Espressor capsule Nespresso" is the machine; the Dyson Airwrap is itself a hair brush
-    itself = words[:1] and words[0] in {"espressor", "expresor", "aspirator", "imprimanta"} or "airwrap" in qwords
+    itself = words[:1] and words[0] in {"espressor", "expresor", "aspirator", "imprimanta"} or "airwrap" in qwords \
+        or ("portal" in qwords and {"remote", "player"} <= set(words))  # "Gamepad Sony PlayStation Portal Remote Player"
     for family, own in () if itself else FAMILY_ACCESSORIES:
         ends = {len(words) - 1, len(words) - 2} if "xbox" in family else set()  # "Xbox Series X/S - Wireless Controller"
         if qwords & family and not qwords & own and any(
@@ -731,6 +746,8 @@ def missing_group(title: str, query: str) -> str | None:
         return "is a drying rack"
     if "tableta" in qwords and not {"grafica", "desen", "scris"} & qwords and {"grafica", "desen", "scris", "creativa"} & set(words[:5]):
         return "is a drawing tablet"
+    if {"quietcomfort", "ultra"} <= qwords and "earbuds" in words and "earbuds" not in qwords:
+        return "is the in-ear model"
     if "macbook" in words:  # "MacBook Air 2017, SSD M2 128GB": the slot of the disk, not the processor
         words = [w for i, w in enumerate(words) if not (w == "m2" and i and (words[i - 1] == "ssd" or re.fullmatch(r"\d*(gb|tb)", words[i - 1]))
                                                         and "m2" not in words[:i])]

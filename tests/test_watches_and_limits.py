@@ -286,3 +286,10 @@ def test_a_wrong_target_is_refused_and_changes_nothing():
     assert next(w for w in db.watches() if w["id"] == wid)["target"] == 100
     db.delete_watch(wid)
     assert client.patch(f"/api/watches/{wid}", json={"target": 5}).status_code == 404
+
+
+def test_ads_that_do_not_work_or_are_alternatives():
+    for t in ("Sony A74 A7IV freezing on video", "iPhone 13 nu functioneaza", "Laptop HP nu se aprinde"):
+        assert appmod.sh_reject_reason(t) == "broken / for parts"
+    assert appmod.sh_reject_reason("Alternativa Airtag") == "not original"
+    assert appmod.sh_reject_reason("iPhone 13 functioneaza perfect, fara probleme") is None
