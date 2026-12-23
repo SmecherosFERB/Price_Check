@@ -17,6 +17,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 import db
 import detect
 import fetcher
+import fx
 from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
@@ -25,7 +26,7 @@ from stores import (BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, SUGGESTED_STORES
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"over per-store limit": 0, "other color": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
                 "duplicate": 4, "blocked word": 5, "out of stock": 1, "wanted-to-buy ad": 6,
-                "broken / for parts": 6}
+                "broken / for parts": 6, "not original": 6, "computer that contains it": 2}
 
 app = FastAPI(title="PretRadar", docs_url=None, redoc_url=None)
 
@@ -66,9 +67,12 @@ security = HTTPBasic(realm="PretRadar admin", auto_error=False)
 @asynccontextmanager
 async def lifespan(_app):
     db.seed_stores(BUILTIN_STORES, FIXED_TEMPLATES)
-    task = asyncio.create_task(watch_loop())
+    db.forget_wrong_prices()
+    fx.load()
+    tasks = [asyncio.create_task(watch_loop()), asyncio.create_task(fx_loop())]
     yield
-    task.cancel()
+    for t in tasks:
+        t.cancel()
 
 
 app.router.lifespan_context = lifespan
@@ -230,6 +234,12 @@ def local_hour() -> int:
     return int(db.local_time(fmt="%H"))
 
 
+async def fx_loop():
+    while True:
+        await fx.refresh(fetcher.client())
+        await asyncio.sleep(3600)
+
+
 async def watch_loop():
     """In the background: re-check watched products one at a time, with pauses (polite to the stores)."""
     await asyncio.sleep(30)
@@ -385,6 +395,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     }
 
 
+SH_FAKE = re.compile(r"\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|copie\s+(?:1\s*[:/]\s*1|fidel[aă])|"
+                     r"fake|contraf[aă]cut\w*)\b", re.I)
 SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb)\b", re.I)
 SH_BROKEN = re.compile(r"\b(pentru|pt\.?|doar pt\.?|doar pentru)\s+piese\b|\bdefect[aă]?\b|\bspart[aă]?\b|"
                        r"icloud\s+blocat|blocat\s+(?:in\s+)?icloud|\bnu\s+porne[sș]te\b|"
@@ -397,6 +409,8 @@ def sh_reject_reason(title: str, url: str | None = None) -> str | None:
         return "wanted-to-buy ad"
     if SH_BROKEN.search(title):
         return "broken / for parts"
+    if SH_FAKE.search(title):
+        return "not original"
     return None
 
 
@@ -638,11 +652,11 @@ async def api_delete_watch(watch_id: int):
 async def api_offers(url: str, q: str = ""):
     """The individual offers of a ShopMania product ("from X RON, N offers"), with shipping."""
     from urllib.parse import urlparse
-    host = urlparse(url).netloc
-    if urlparse(url).scheme != "https" or not (host == "www.shopmania.ro" or host == "shopmania.ro"):
+    if urlparse(url).scheme != "https" or host_of(url) != "shopmania.ro":
         raise HTTPException(400, "Only ShopMania product pages")
     settings = db.settings()
-    offers = await fetcher.fetch_page(url, settings, parse_shopmania_offers)
+    offers = await fetcher.fetch_page(url, settings, parse_shopmania_offers,
+                                      allow=lambda u: host_of(u) == "shopmania.ro")
     if offers is None:
         raise HTTPException(502, "ShopMania did not respond. Please try again a little later.")
     offers = [dict(o) for o in offers]
@@ -665,13 +679,9 @@ async def api_ad(request: Request, url: str):
     if urlparse(url).scheme != "https" or host_of(url) not in allowed:
         raise HTTPException(400, "Only ads from the configured second-hand sites")
 
-    def parse(html, final_url):
-        # a redirect must not lead the read to another site
-        return parse_ad_description(html, final_url) if host_of(final_url) in allowed else None
-
-    text = await fetcher.fetch_page(url, settings, parse)
+    text, error = await fetcher.read_page(url, settings, parse_ad_description, allow=lambda u: host_of(u) in allowed)
     if text is None:
-        raise HTTPException(502, "The ad page could not be read right now (the site may be blocking or slow).")
+        raise HTTPException(502, f"The ad page could not be read: {error}.")
     return {"url": url, "description": text}
 
 

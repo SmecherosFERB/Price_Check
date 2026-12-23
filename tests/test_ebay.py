@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from stores import BUILTIN_STORES, PLATFORMS, build_url, parse_ebay, parse_store
+from stores import BUILTIN_STORES, FX_RON, PLATFORMS, build_url, parse_ebay, parse_store
 
 CLASSIC = """<ul>
 <li class="s-item"><div class="s-item__title"><span role="heading">Shop on eBay</span></div>
@@ -32,15 +32,15 @@ def test_classic_layout():
     assert [i["title"] for i in items] == ["Apple iPhone 13 128GB Unlocked", "iPhone 13 case"]
     a = items[0]
     assert a["url"] == "https://www.ebay.com/itm/111"
-    assert a["price"] == round(1199.5 * 4.6, 2) and a["orig_price"] == "1199.5 USD"
+    assert a["price"] == round(1199.5 * FX_RON["USD"], 2) and a["orig_price"] == "1199.5 USD"
     assert a["sh_state"] == "Used" and a["location"] == "Germany" and a["condition"] == "second-hand"
-    assert items[1]["price"] == round(15.9 * 5.0, 2) and items[1]["orig_price"] == "15.9 EUR"
+    assert items[1]["price"] == round(15.9 * FX_RON["EUR"], 2) and items[1]["orig_price"] == "15.9 EUR"
 
 
 def test_newer_layout():
     (a,) = parse_ebay(NEWER, "https://www.ebay.com/sch/i.html")
     assert a["title"] == "Apple iPhone 13 mini 256GB" and a["url"] == "https://www.ebay.com/itm/333"
-    assert a["sh_state"] == "New" and a["location"] == "United States" and a["price"] == round(450 * 4.6, 2)
+    assert a["sh_state"] == "New" and a["location"] == "United States" and a["price"] == round(450 * FX_RON["USD"], 2)
 
 
 def test_blocked_page_gives_nothing():

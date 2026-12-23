@@ -42,10 +42,10 @@ def _client(monkeypatch, tmp_path, page):
     import app as appmod
     import fetcher
 
-    async def fake_fetch_page(url, settings, parser, timeout=None):
-        return parser(page, url) if page is not None else None
+    async def fake_read_page(url, settings, parser, timeout=None, allow=None):
+        return (parser(page, url), None) if page is not None else (None, "blocked by anti-bot (403)")
 
-    monkeypatch.setattr(fetcher, "fetch_page", fake_fetch_page)
+    monkeypatch.setattr(fetcher, "read_page", fake_read_page)
     appmod.db.seed_stores(appmod.BUILTIN_STORES)
     return TestClient(appmod.app)
 

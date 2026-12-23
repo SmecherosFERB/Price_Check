@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-from stores import BUILTIN_STORES, PLATFORMS, build_url, parse_store  # noqa: E402
+from stores import FX_RON, BUILTIN_STORES, PLATFORMS, build_url, parse_store  # noqa: E402
 
 OLX_STATE = {"listing": {"listing": {"ads": [
     {"title": "iPhone 13 128GB", "url": "https://www.olx.ro/d/oferta/iphone-13-ID1.html",
@@ -20,7 +20,7 @@ OLX_STATE = {"listing": {"listing": {"ads": [
 def test_olx_reads_prerendered_state_and_converts_eur():
     html = "<script>window.__PRERENDERED_STATE__= " + json.dumps(json.dumps(OLX_STATE)) + ";</script>"
     items = parse_store("olx", html, "https://www.olx.ro/oferte/q-iphone-13/")
-    assert [i["price"] for i in items] == [1500, 1500]  # 300 EUR ~ 1500 RON; the ad without a price is skipped
+    assert [i["price"] for i in items] == [1500, 300 * FX_RON["EUR"]]  # the ad without a price is skipped
     assert items[0]["location"] == "Cluj" and items[0]["sh_state"] == "Used"
     assert items[0]["condition"] == "second-hand" and items[1]["orig_price"] == "300 EUR"
 

@@ -4,6 +4,7 @@ The word lists below deliberately stay Romanian (plus some English): they match 
 import difflib
 import re
 import unicodedata
+from functools import lru_cache
 
 ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam", "cablu", "incarcator",
                    "display", "ecran", "adaptor", "suport", "capac", "baterie", "acumulator", "piese",
@@ -35,7 +36,7 @@ OUT_OF_STOCK_RE = re.compile(r"(stoc epuizat|epuizat|indisponibil|nu (este|e) (i
                              r"nu se mai fabrica|nu mai e disponibil)")
 
 # category words at the start of a title, skipped when we build a clean product name
-CATEGORY_WORDS = {"casti", "telefon", "mobil", "smartphone", "tableta", "laptop", "notebook", "televizor",
+TITLE_LEAD_WORDS = {"casti", "telefon", "mobil", "smartphone", "tableta", "laptop", "notebook", "televizor",
                   "tv", "monitor", "ceas", "smartwatch", "boxa", "boxe", "portabila", "consola", "aparat",
                   "foto", "camera", "video", "true", "wireless", "bluetooth", "in", "ear", "over", "on",
                   "gaming", "sistem", "audio", "bratara", "fitness", "imprimanta", "router", "mouse",
@@ -48,10 +49,13 @@ _INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|
 _SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", re.I)
 
 
+@lru_cache(maxsize=20000)
 def norm(text: str) -> str:
     text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
     text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    text = re.sub(r"\+\s*\d{0,2}\s*(?=(?:hus|foli|carcas)\w+)", " cu ", text, flags=re.I)  # "14T Pro + 5 Huse"
+    text = re.sub(r"\s\+\s*(?=[^\W\d])", " cu ", text)  # "XM5 + Case" = "XM5 cu Case" ("Pro+" stays "pro plus")
+    text = unicodedata.normalize("NFKD", text.replace("ł", "l")).encode("ascii", "ignore").decode().lower()
     text = re.sub(r"(?<=[a-z0-9])\+", " plus", text)  # "S24+" -> "s24 plus", "Pro+" -> "pro plus"
     text = re.sub(r"(?<=\d)(pro|max|plus|ultra|lite|mini)\b", r" \1", text)  # "5pro" -> "5 pro"
     # generatii: "(2nd generation)", "gen 2", "generatia a 2-a", "2. gen" -> "2"
@@ -85,6 +89,7 @@ def parse_price(text) -> float | None:
     if isinstance(text, (int, float)):
         return float(text) if text > 0 else None
     raw = re.sub(r"(?<=\d)\s+(?=[,.]\d)", "", str(text))  # "35 ,99 RON" -> "35,99 RON"
+    raw = re.sub(r"(?<=\d)([.,])\s+(?=\d{2}\s*(?:lei|ron)\b)", r"\1", raw, flags=re.I)  # "2049. 00 lei" (decimals apart)
     m = list(_PRICE_WITH_CURRENCY.finditer(raw))
     if m:  # if it has "lei"/"RON", take the price attached to the currency (not "30" from "minim 30 zile")
         whole = re.sub(r"\D", "", m[-1].group(1))
@@ -138,7 +143,8 @@ COLOR_GROUPS = [{"negru", "black", "neagra", "negri", "negre", "midnight", "onyx
                 {"coral"}, {"cyan"}, {"bronz", "bronze"}, {"lime"}, {"sage"}, {"lavanda"}]
 COLOR_OF = {w: g for g in COLOR_GROUPS for w in g}
 SYNONYM_GROUPS = [{"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
-                  {"telefon", "smartphone", "telefoane"}, {"casti", "headphones", "earbuds", "headset"},
+                  {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
+                  {"aspirator", "aspiratoare", "aspirare", "vacuum"},
                   {"ceas", "smartwatch"}, {"boxa", "difuzor", "speaker"}, {"aparat", "camera"}]
 SYNONYMS = {w: g for g in SYNONYM_GROUPS for w in g}
 UNIT_RE = r"(gb|tb|mb|mah|w|hz|inch|in|mp|mm|cm|l|kg|g|m|v|wh|k)"
@@ -148,6 +154,11 @@ def has_digit(tok: str) -> bool:
     return any(ch.isdigit() for ch in tok)
 
 
+# "televizor lg oled 55", "monitor dell 27": the number is the screen size, not part of the model name
+SCREEN_WORDS = {"tv", "televizor", "televizoare", "monitor", "oled", "qled", "qned", "nanocell", "miniled"}
+
+
+@lru_cache(maxsize=2000)
 def query_groups(query: str) -> list[list[str]]:
     """Split the search into groups that must appear together in the title.
 
@@ -155,7 +166,16 @@ def query_groups(query: str) -> list[list[str]]:
     sticks to the number ("buds 5 pro"). "oppo enco buds 5 pro" -> [oppo] [enco] [buds 5 pro].
     """
     groups: list[list[str]] = []
-    for tok in norm(query).split():
+    tokens = norm(query).split()
+    screen = bool(SCREEN_WORDS & set(tokens))
+    for tok in tokens:
+        if screen and re.fullmatch(r"\d\d", tok) and 19 <= int(tok) <= 98:
+            groups.append([tok + "inch"])
+            continue
+        # "samsung 990 pro": the brand and a long model number can be apart ("Samsung 1TB 990 PRO")
+        if len(tok) >= 3 and tok.isdigit() and groups and groups[-1][-1] in BRANDS:
+            groups.append([tok])
+            continue
         # only simple numbers ("buds 5", "iphone 16", "16e") stick to the word before;
         # model codes ("s24", "r50", "a55") stand on their own
         is_spec = re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE, tok)  # "55inch", "256gb": a specification, not a model
@@ -173,6 +193,16 @@ def is_variant_word(w: str) -> bool:
 
 
 def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool:
+    if _group_in_title(words, group, qwords):
+        return True
+    # "AirPods Pro 2" and "AirPods 2 Pro" are the same product
+    if len(group) >= 2 and ((group[-1] in VARIANT_WORDS and group[-2].isdigit())
+                            or (group[-2] in VARIANT_WORDS and group[-1].isdigit())):
+        return _group_in_title(words, group[:-2] + [group[-1], group[-2]], qwords)
+    return False
+
+
+def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool:
     """The group must appear as whole words, side by side ("buds 5" or "buds5")."""
     target = "".join(group)
     with_number = has_digit(target)
@@ -186,8 +216,9 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
     if inch:  # 55" = 55 inch = 139 cm
         cm = round(int(inch.group(1)) * 2.54)
         sizes = {f"{c}cm" for c in range(cm - 1, cm + 2)}
+        code = re.compile(r"[a-z]{0,5}" + inch.group(1) + r"(?:[a-z]{1,4}\d\w*)?")  # "OLED55B6ELC", "55B65LA", "55"
         for k, w in enumerate(words):
-            if w == target or w in sizes or (w.isdigit() and f"{w}cm" in sizes and k + 1 < len(words)
+            if w == target or w in sizes or code.fullmatch(w) or (w.isdigit() and f"{w}cm" in sizes and k + 1 < len(words)
                                               and words[k + 1] == "cm"):
                 return True
         return False
@@ -197,12 +228,16 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
     if target.isdigit():  # "256" also finds "256GB", but not "2560"
         if any(re.fullmatch(target + UNIT_RE + "?", w) for w in words):
             return True
+    # "R50V" is not an R50 with a unit: after a model code only a capacity can be attached
+    unit = r"(gb|tb|mb|inch)" if len(group) == 1 and not target.isdigit() else UNIT_RE
     for i in range(len(words)):
         acc = ""
         for j in range(i, len(words)):
             acc += words[j]
-            if acc == target or (with_number and target[-1].isdigit() and re.fullmatch(re.escape(target) + UNIT_RE, acc)):
+            if acc == target or (with_number and target[-1].isdigit() and re.fullmatch(re.escape(target) + unit, acc)):
                 nxt = words[j + 1] if j + 1 < len(words) else None
+                if nxt == "m" and words[j + 2:j + 3] == ["2"]:
+                    return True  # "990 PRO M.2": the slot, not a variant
                 if with_number and nxt and nxt not in qwords and is_variant_word(nxt):
                     break  # it is another model (e.g. we search "buds 5", the title is "buds 5 pro")
                 return True
@@ -217,16 +252,93 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
 TRAILING_ACCESSORY = {"obal", "pouzdro", "kryt", "hulle", "huelle", "schutzhulle", "funda", "custodia", "sklo",
                       "case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
                       "huse", "folii", "tempered", "acopera", "acoperire", "etui", "toc", "breloc", "keychain",
-                      "charm", "sleeve", "pouch"}
+                      "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska"}  # (the last ones: Hungarian)
 CHARGING_WORDS = {"charging", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
-                  "with", "including", "include"}
+                  "with", "including", "include", "z", "s",
+                  "aluminum", "aluminium", "titanium", "steel", "stainless"}  # "Silver aluminum case": the watch itself
 GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gift"}
+
+
+# ads for a spare part or an empty box: "Placa de baza iphone 13", "Cutie de iphone 13" (only at the start:
+# "iPhone 13, cutie, accesorii" is the phone itself)
+LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
+              "lot", "schimb", "ofer", "apple", "samsung"}
+PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+              "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
+              "adeziv", "spate", "decodare", "deblocare", "laveta", "lavete", "sac", "saci"}
+PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
+                ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
+                ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
+                ("disc", "drive"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
+                ("perie", "laterala"), ("perie", "principala"),
+                ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
+
+
+MOTHERBOARD_QUERY = re.compile(r"\b[abhxz]\d{3}[a-z]?\b")  # "msi b650 tomahawk", "asus z790"
+STAND_RE = re.compile(r"\b(?:horizontal|vertical|charging|cooling) stand\b")
+# makers of cases and screen protectors: "Spigen Thin Fit - Macbook Air 15" never says "case"
+ACCESSORY_BRANDS = {"spigen", "techsuit", "nillkin", "ringke", "uag", "otterbox", "3mk", "smallrig", "quickfit", "supcase",
+                    "lemontti", "mofi", "eiger", "dbrand", "esr"}
+ACCESSORY_NOUNS = {"curea", "husa", "huse", "folie", "folii", "carcasa", "cage", "suport", "stand", "bratara", "cablu",
+                   "incarcator", "adaptor"}
+
+
+def is_part(words: list[str], qwords: set[str]) -> bool:
+    if words[:1] == ["placa"] and any(MOTHERBOARD_QUERY.fullmatch(w) for w in qwords):
+        return False
+    i = 0
+    while i < len(words) and words[i] in LEAD_WORDS and tuple(words[i:i + 2]) not in PART_PHRASES:
+        i += 1
+    if i >= len(words):
+        return False
+    if words[i] in PART_WORDS and words[i] not in qwords:
+        return True
+    return any(tuple(words[i:i + len(p)]) == p and p[0] not in qwords for p in PART_PHRASES)
+
+
+COMPONENT_QUERY = re.compile(r"\b(rtx|gtx|radeon|geforce|ryzen|threadripper|rx \d{4}|i[3579] \d{4,5}\w*|core ultra|"
+                             r"ssd|nvme|ddr[45]|9[789]0 (?:pro|evo)|8[67]0 (?:evo|qvo))\b")
+COMPONENT_LEAD = {"ssd", "memorie", "memorii", "ram", "placa", "procesor", "solid", "cooler", "kit"}
+COMPUTER_WORDS = {"laptop", "laptopuri", "notebook", "ultrabook", "desktop", "pc", "sistem", "calculator", "workstation",
+                  "tower", "unitate", "leptop", "aio", "minipc", "setup"}
+
+
+def is_whole_computer(title: str, query: str) -> bool:
+    """"rtx 4060" is looked up as a graphics card: laptops and PCs that contain one are something else."""
+    nq = norm(query)
+    if not COMPONENT_QUERY.search(nq) or set(nq.split()) & COMPUTER_WORDS:
+        return False
+    nt = norm(title)
+    words = nt.split()
+    if any(w in COMPONENT_LEAD for w in [w for w in words if w not in LEAD_WORDS][:2]):
+        return False  # "Memorie laptop Corsair DDR5"
+    computer = next((i for i, w in enumerate(words) if w in COMPUTER_WORDS), None)
+    if computer is None or re.search(r"\b(pentru|din|for) (pc|laptop|desktop|calculator)\b", nt):
+        return False
+    # "Laptop ... RTX 4060" is a laptop, "RTX 4060 testata pe PC" is the card
+    part = next((i for i, w in enumerate(words) if w in nq.split() and w not in BRANDS), len(words))
+    return computer < part or {"ram", "ssd"} <= set(words)
 
 
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
     words = norm(title).split()
     qn = norm(query).split()
     qwords = set(qn)
+    if is_part(words, qwords):
+        return True
+    if any(w in ACCESSORY_BRANDS for w in words[:3]) and not qwords & ACCESSORY_BRANDS:
+        return True
+    if words[:2] == ["tech", "protect"] and "protect" not in qwords:
+        return True
+    if "stand" not in qwords and STAND_RE.search(" ".join(words)):
+        return True
+    # "Garmin QuickFit 22 Curea Smartwatch Fenix 7": the accessory is named before the model it fits
+    model = next(("".join(g) for g in query_groups(query) if len(g) > 1 and has_digit("".join(g))), None)
+    if model:
+        at = next((i for i in range(len(words)) if "".join(words[i:i + 3]).startswith(model)), 0)
+        if any(w in ACCESSORY_NOUNS and w not in qwords and words[i - 1] not in CHARGING_WORDS
+               for i, w in enumerate(words[:at]) if i):
+            return True
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords for w in words[:3]):
         return True
     # "AirPods Pro Case", "Galaxy S24 Cover": cases/protectors named after the product (but not "charging case")
@@ -258,6 +370,7 @@ def is_out_of_stock(stock: str | None) -> bool:
     return bool(stock) and bool(OUT_OF_STOCK_RE.search(norm(stock)))
 
 
+@lru_cache(maxsize=20000)
 def reject_reason(title: str, query: str, allow_accessories: bool, extra_accessories: frozenset = frozenset(),
                   blocked: frozenset = frozenset()) -> str | None:
     """Why a title does not match (None = it matches)."""
@@ -268,6 +381,8 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
         return "accessory"
     if missing_group(title, query):
         return "other model"
+    if is_whole_computer(title, query):
+        return "computer that contains it"
     return None
 
 
@@ -281,21 +396,32 @@ BRANDS = {"apple", "samsung", "xiaomi", "huawei", "honor", "oppo", "realme", "on
           "lg", "tcl", "hisense", "dyson", "bosch", "anker", "huawei", "vivo", "nothing"}
 
 
+# product lines that tell the brand by themselves: "Galaxy S24" for "samsung galaxy s24"
+PRODUCT_LINES = {"iphone", "ipad", "macbook", "airpods", "imac", "galaxy", "pixel", "playstation", "xbox", "switch", "redmi",
+                 "poco", "legion", "thinkpad", "ideapad", "rog", "zenbook", "vivobook", "predator", "nitro", "alienware",
+                 "inspiron", "latitude", "xps", "omen", "victus", "pavilion", "elitebook", "bravia", "eos", "watch"}
+
+
 def missing_group(title: str, query: str) -> str | None:
     """Explain why the title is another model: what is missing (missing "128gb") or which variant it is."""
     words = norm(title).split()
     qwords = set(norm(query).split())
     groups = query_groups(query)
     title_brands = {w for w in words if w in BRANDS}
-    has_model = any(has_digit("".join(g)) for g in groups)
+    has_model = any(has_digit("".join(g)) and not re.fullmatch(r"\d+inch", g[0]) for g in groups)
+    says_brand = has_model or bool(PRODUCT_LINES & qwords)
     for group in groups:
         if not group_in_title(words, group, qwords):
             # the brand may be missing from the title ("iPhone 16" for "apple iphone 16") if it is not another brand
             # and the rest of the search (the model) matches
-            if (len(group) == 1 and group[0] in BRANDS and not title_brands and len(groups) > 1):
+            if (len(group) == 1 and group[0] in BRANDS and not title_brands and says_brand):
+                continue
+            # "Samsung S24" is a Samsung Galaxy S24
+            if group == ["galaxy"] and "samsung" in title_brands and has_model:
                 continue
             # "telefon", "casti", "laptop" may be missing from the title when the search also has a model with digits
-            if len(group) == 1 and group[0] in CATEGORY_WORDS and has_model:
+            if len(group) == 1 and group[0] in CATEGORY_WORDS and (
+                    has_model or ("oled" in words and group[0] in SYNONYMS["tv"])):
                 continue
             variant = _variant_after(words, "".join(group))
             g = " ".join(group)
@@ -341,7 +467,7 @@ def model_name(title: str) -> str:
     """'Casti OPPO Enco Air5 Pro ETEL1, True Wireless, ANC' -> 'OPPO Enco Air5 Pro'."""
     t = re.split(r",|\s[-–|]\s|\(|/\s", title or "")[0]
     words = t.split()
-    while words and norm(words[0]) in CATEGORY_WORDS | {""}:
+    while words and norm(words[0]) in TITLE_LEAD_WORDS | {""}:
         words.pop(0)
     words = [w for w in words if not _SKU_RE.match(w)]
     return " ".join(words[:7]).strip(" -")

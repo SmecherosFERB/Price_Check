@@ -322,17 +322,19 @@ def parse_merchantpro(html: str, base: str):
 def parse_magento(html: str, base: str):
     """Stores on Magento 2 (e.g. Flanco, iStyle)."""
     s = _soup(html)
-    cards = s.select("li.product-item") or s.select("div.product-item-info")
+    cards = [c for c in s.select("li.product-item") if c.select_one("[data-price-amount]")] or \
+        s.select("div.product-item-info")
     out = []
     for c in cards:
         a = c.select_one("a.product-item-link, .product-item-name a, .product-name a")
-        fp = c.select_one('[data-price-type="finalPrice"]')
-        op = c.select_one('[data-price-type="oldPrice"]')
-        if a is None or fp is None:
+        fp = c.select_one('[data-price-type="finalPrice"]') or c.select_one(".final-price [data-price-amount]")
+        op = c.select_one('.old-price [data-price-type="oldPrice"]') or c.select_one('[data-price-type="oldPrice"]')
+        if a is None or not a.get("href") or fp is None:
             continue
+        op = None if op is fp else op
         price = parse_price(fp.get("data-price-amount")) or price_from_element(fp)
         old = (parse_price(op.get("data-price-amount")) or price_from_element(op)) if op else None
-        stock = c.select_one(".stock.unavailable, .out-of-stock, .stock")
+        stock = c.select_one(".stock.unavailable, .out-of-stock, .stock, .text-availability")
         out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
                     "old_price": old, "image": _img(c.select_one("img.product-image-photo, img"), base),
                     "stock": _text(stock)})
@@ -569,8 +571,8 @@ def parse_opencart(html: str, base: str):
 
 # ---------- second hand (classified ads) ----------
 
-EUR_RON = 5.0  # approximate rates, only for ads priced in a foreign currency
-FX_RON = {"EUR": EUR_RON, "USD": 4.6, "GBP": 5.8}
+# RON for one unit, only for ads priced in a foreign currency. Starting values; fx.py brings the daily rates.
+FX_RON = {"EUR": 5.35, "USD": 5.0, "GBP": 6.4}
 
 
 # Condition labels seen on Romanian ad sites -> English (anything else is shown as written)
@@ -590,7 +592,7 @@ def _state_en(state):
 
 
 def _sh_item(title, url, price, currency="RON", image=None, location=None, condition=None, old=None):
-    """A second-hand ad in the common format; a price in euro is converted approximately to RON."""
+    """A second-hand ad in the common format; a price in a foreign currency is converted to RON."""
     price, old = _num(price), _num(old)
     if not title or not url or not price:
         return None

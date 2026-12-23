@@ -23,7 +23,8 @@ DEFAULT_SETTINGS = {
     "per_host_concurrency": 2,      # maximum simultaneous requests to the same site
     "per_host_interval": 0.6,       # minimum seconds between two requests to the same site
     "retries": 1,                   # retries on timeout / temporary error (never on blocks)
-    "cooldown_minutes": 15,         # pause for a store that blocks us (403/429)
+    "cooldown_minutes": 15,         # first pause for a store that blocks us (403/429)
+    "cooldown_max_minutes": 1440,   # repeated blocks make the pause longer, up to this (15 min, 1 h, 6 h, 24 h)
     "failures_before_cooldown": 3,  # consecutive errors after which the store is paused
     "default_limit": 30,
     "default_per_store": 3,
@@ -123,6 +124,10 @@ def _migrate(c: sqlite3.Connection):
     cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
     if "kind" not in cols:  # 'shop' = store, 'sh' = second hand (classified ads)
         c.execute("ALTER TABLE stores ADD COLUMN kind TEXT DEFAULT 'shop'")
+    if "pause_streak" not in cols:  # how many pauses in a row, without a good answer in between
+        c.execute("ALTER TABLE stores ADD COLUMN pause_streak INTEGER DEFAULT 0")
+    c.execute("CREATE INDEX IF NOT EXISTS searches_ts ON searches(ts)")
+    c.execute("CREATE INDEX IF NOT EXISTS watch_points_watch ON watch_points(watch_id, ts)")
 
 
 # ---------- settings ----------
@@ -138,10 +143,22 @@ def settings() -> dict:
     return out
 
 
+def get_value(key: str):
+    """Internal values kept next to the settings (never shown in the settings form)."""
+    row = q("SELECT value FROM settings WHERE key=?", (key,))
+    return json.loads(row[0]["value"]) if row else None
+
+
+def set_value(key: str, value):
+    x("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      (key, json.dumps(value)))
+
+
 # limits for the settings, so a wrong value cannot break the app (e.g. timeout 0)
 SETTING_LIMITS = {
     "store_timeout": (2, 60), "search_deadline": (5, 120), "cache_ttl": (0, 7 * 86400), "stale_ttl": (0, 30 * 86400),
     "per_host_concurrency": (1, 8), "per_host_interval": (0, 10), "retries": (0, 3), "cooldown_minutes": (1, 1440),
+    "cooldown_max_minutes": (1, 7 * 1440),
     "failures_before_cooldown": (1, 20), "default_limit": (1, 300), "default_per_store": (0, 100),
     "suspect_ratio": (0, 1), "api_rate_per_minute": (0, 1000), "watch_interval_hours": (0, 168),
     "notify_drop_percent": (0, 90), "keep_history_days": (7, 3650), "comparator_fallback_pages": (0, 6),
@@ -269,6 +286,16 @@ def seed_stores(builtin: list[dict], fixed: dict | None = None):
            s.get("kind", "shop")))
 
 
+def forget_wrong_prices():
+    """Once: Dedeman prices used to be misread (2049 lei as 90), which left false lows in the history."""
+    if get_value("fixed_dedeman_prices"):
+        return
+    x("DELETE FROM prices WHERE store='Dedeman'")
+    x("UPDATE watches SET best=NULL, prev_best=NULL, lowest=NULL, best_url=NULL, best_store=NULL, best_title=NULL "
+      "WHERE best_store='Dedeman'")
+    set_value("fixed_dedeman_prices", True)
+
+
 def stores(enabled_only: bool = False) -> list[dict]:
     sql = "SELECT * FROM stores" + (" WHERE enabled=1" if enabled_only else "") + " ORDER BY builtin DESC, name"
     return [dict(r) for r in q(sql)]
@@ -310,26 +337,32 @@ def delete_store(store_id: str):
     x("DELETE FROM stores WHERE id=? AND builtin=0", (store_id,))
 
 
+def pause_seconds(base: float, streak: int, longest: float) -> float:
+    """Each new pause without a good answer in between is longer: x1, x4, x24, x96 (15 min, 1 h, 6 h, 24 h)."""
+    return max(base, min(base * (1, 4, 24, 96)[min(max(streak, 0), 3)], longest))
+
+
 def record_store_result(store_id: str, ok: bool, seconds: float, found: int | None = None,
-                        error: str | None = None, cooldown_until: float | None = None, streak_limit: int = 3,
-                        cooldown_seconds: float = 900):
+                        error: str | None = None, blocked: bool = False, wait: float = 0, streak_limit: int = 3,
+                        cooldown_seconds: float = 900, cooldown_max: float = 86400):
+    """`blocked` pauses the store right away (at least `wait` seconds, if the store asked for that);
+    other errors pause it only after `streak_limit` in a row."""
     now = time.time()
     if ok:
-        x("UPDATE stores SET last_ok=?, last_checked=?, last_error=NULL, fail_streak=0, cooldown_until=0, "
+        x("UPDATE stores SET last_ok=?, last_checked=?, last_error=NULL, fail_streak=0, cooldown_until=0, pause_streak=0, "
           "ok_count=ok_count+1, last_found=?, avg_seconds=CASE WHEN avg_seconds IS NULL THEN ? "
           "ELSE avg_seconds*0.8+?*0.2 END WHERE id=?", (now, now, found, seconds, seconds, store_id))
         return
     x("UPDATE stores SET last_checked=?, last_error=?, fail_streak=fail_streak+1, err_count=err_count+1 WHERE id=?",
       (now, error, store_id))
     s = store(store_id)
-    if cooldown_until is None and s and s["fail_streak"] >= streak_limit:
-        cooldown_until = now + cooldown_seconds
-    if cooldown_until:
-        x("UPDATE stores SET cooldown_until=? WHERE id=?", (cooldown_until, store_id))
+    if s and (blocked or s["fail_streak"] >= streak_limit):
+        pause = max(wait, pause_seconds(cooldown_seconds, s["pause_streak"] or 0, cooldown_max))
+        x("UPDATE stores SET cooldown_until=?, pause_streak=pause_streak+1 WHERE id=?", (now + pause, store_id))
 
 
 def reset_store(store_id: str):
-    x("UPDATE stores SET cooldown_until=0, fail_streak=0, last_error=NULL WHERE id=?", (store_id,))
+    x("UPDATE stores SET cooldown_until=0, fail_streak=0, pause_streak=0, last_error=NULL WHERE id=?", (store_id,))
 
 
 # ---------- history ----------

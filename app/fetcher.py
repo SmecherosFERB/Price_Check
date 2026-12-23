@@ -2,7 +2,7 @@
 
 - at most N simultaneous requests to the same site and a minimum pause between them
 - retry only on temporary errors (timeout, 5xx), with growing waits
-- on 403/429 the store is paused (Retry-After is honoured) instead of insisting
+- on 403/429 the store is paused (Retry-After is honoured) instead of insisting; repeated blocks = longer pauses
 - results are cached; if a store does not answer, we fall back on the last good results
 - popular searches stay in the cache longer; on re-check we ask "did it change?" (ETag / 304)
 - at most N requests per hour to the same site; over the limit we use what we already have
@@ -35,6 +35,7 @@ _host_lock: dict[str, asyncio.Lock] = {}
 _cache: OrderedDict = OrderedDict()   # (store_id, query) -> (ts, items, validators)
 _host_hits: dict[str, deque] = {}     # site -> times of the requests in the last hour
 _popular: dict[str, tuple] = {}       # search -> (when we checked, how many times it was searched in 24h)
+_page_pause: dict[str, float] = {}    # site whose product/ad pages refused us -> when we may ask again
 _inflight: dict = {}                  # same search in progress -> a single request to the store
 EVENTS: deque = deque(maxlen=300)     # log for the admin: blocks, pauses, errors
 
@@ -67,6 +68,7 @@ def cache_put(key, items, validators: dict | None = None):
 
 def clear_cache():
     _cache.clear()
+    _page_pause.clear()
 
 
 def hourly_left(host: str, settings: dict) -> int | None:
@@ -118,20 +120,23 @@ async def _polite_slot(host: str, settings: dict):
     return sem
 
 
-def _retry_after(resp: httpx.Response, default: float) -> float:
+def _retry_after(resp: httpx.Response) -> float:
+    """Seconds the store asks us to wait (0 = it did not say); at most one week."""
     h = resp.headers.get("retry-after")
     if not h:
-        return default
+        return 0.0
     try:
-        return max(60.0, float(h))
+        wait = float(h)
     except ValueError:
         try:
-            return max(60.0, parsedate_to_datetime(h).timestamp() - time.time())
+            wait = parsedate_to_datetime(h).timestamp() - time.time()
         except (TypeError, ValueError):
-            return default
+            return 0.0
+    return min(max(60.0, wait), 7 * 86400.0) if wait == wait else 0.0
 
 
-def explain(status: int | None = None, exc: Exception | None = None, prot: str | None = None) -> str:
+def explain(status: int | None = None, exc: Exception | None = None, prot: str | None = None,
+            blocked: bool = False) -> str:
     if exc is not None:
         if isinstance(exc, httpx.TimeoutException):
             return "timed out"
@@ -146,7 +151,7 @@ def explain(status: int | None = None, exc: Exception | None = None, prot: str |
         if isinstance(exc, ValueError):
             return "unrecognized response"
         return type(exc).__name__
-    if status in BLOCK_CODES:
+    if status in BLOCK_CODES or blocked:
         return f"blocked by anti-bot ({status}, {prot})" if prot else f"blocked by anti-bot ({status})"
     if status == 404:
         return "search address not found (404)"
@@ -176,6 +181,21 @@ def protection(status: int | None, headers=None, body: str = "") -> str | None:
             return name
     if "captcha" in low:
         return "captcha"
+    return None
+
+
+_CHECK_TITLE = re.compile(r"<title[^>]*>[^<]*(just a moment|attention required|access denied|captcha|"
+                          r"robot check|(?:not|are you) a robot|are you human|verify you are|security check)", re.I)
+_CHECK_MARKS = ("captcha-delivery.com", "awswaf", "px-captcha", "_incapsula_resource", "cf-chl")
+
+
+def check_page(status: int, headers, body: str) -> str | None:
+    """A "prove you are human" page sent with a normal status (200/202/503) instead of results.
+    Without this it would look like the store simply has no such product. Returns the protection name."""
+    if (headers or {}).get("cf-mitigated") or (headers or {}).get("x-amzn-waf-action") or \
+            _CHECK_TITLE.search(body[:20000]) or \
+            (len(body) < 20000 and any(m in body.lower() for m in _CHECK_MARKS)):
+        return protection(403, headers, body) or "browser check"
     return None
 
 
@@ -213,15 +233,19 @@ async def probe(store: dict, q: str, settings: dict) -> dict:
            "hint": diagnose(r.status_code, body, r.headers), "protection": protection(r.status_code, r.headers, body)}
     title = re.search(r"<title[^>]*>(.*?)</title>", body[:50000], re.I | re.S)
     out["page_title"] = re.sub(r"\s+", " ", title.group(1)).strip()[:120] if title else None
-    if r.status_code not in (200, 206):
-        out["error"] = explain(r.status_code, prot=out["protection"])
-    else:
+    if r.status_code in (200, 206):
         try:
-            out["items"] = parse_store(store["platform"], body, str(r.url))
+            out["items"] = await asyncio.to_thread(parse_store, store["platform"], body, str(r.url))
         except Exception as e:  # noqa: BLE001
             out["error"] = explain(exc=ValueError(str(e)))
-    db.record_store_result(store["id"], bool(out["items"]) or (out["error"] is None), out["seconds"],
-                           found=len(out["items"]), error=out["error"])
+    else:
+        out["error"] = explain(r.status_code, prot=out["protection"])
+    asked = None if out["items"] or r.status_code in BLOCK_CODES else check_page(r.status_code, r.headers, body)
+    if asked:
+        out["error"], out["protection"] = explain(r.status_code, prot=asked, blocked=True), asked
+        out["hint"] = out["hint"] or diagnose(403, body, r.headers)
+    db.record_store_result(store["id"], out["error"] is None, out["seconds"], found=len(out["items"]),
+                           error=out["error"], streak_limit=10 ** 6)  # a manual test never pauses the store
     return out
 
 
@@ -274,7 +298,7 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
         headers = {**headers, "If-Modified-Since": validators["last_modified"]}
     attempts = 1 + max(0, int(settings["retries"]))
     t0 = time.time()
-    error, cooldown_until, items, new_validators = None, None, None, {}
+    error, blocked, wait, items, new_validators = None, False, 0.0, None, {}
     for attempt in range(attempts):
         sem = await _polite_slot(host, settings)
         r, timed_out = None, False
@@ -301,10 +325,15 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
                     error = None
                 except Exception as e:  # noqa: BLE001
                     error = explain(exc=e if isinstance(e, ValueError) else ValueError(str(e)))
+            else:
+                error = explain(r.status_code, prot=protection(r.status_code, r.headers, r.text))
+            asked = None if items or r.status_code in BLOCK_CODES else check_page(r.status_code, r.headers, r.text)
+            if asked:
+                error, items = explain(r.status_code, prot=asked, blocked=True), None
+            if asked or r.status_code in BLOCK_CODES:  # we do not insist: the store is paused
+                blocked, wait = True, _retry_after(r)
                 break
-            error = explain(r.status_code, prot=protection(r.status_code, r.headers, r.text))
-            if r.status_code in BLOCK_CODES:  # we do not insist: the store is paused
-                cooldown_until = time.time() + _retry_after(r, settings["cooldown_minutes"] * 60)
+            if r.status_code in (200, 206):
                 break
             if r.status_code not in TEMPORARY_CODES:
                 break
@@ -321,9 +350,10 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
         db.record_store_result(store["id"], True, seconds, found=len(items))
         return {"items": items, "error": None, "seconds": seconds, "source": "live"}
 
-    db.record_store_result(store["id"], False, seconds, error=error, cooldown_until=cooldown_until,
+    db.record_store_result(store["id"], False, seconds, error=error, blocked=blocked, wait=wait,
                            streak_limit=int(settings["failures_before_cooldown"]),
-                           cooldown_seconds=settings["cooldown_minutes"] * 60)
+                           cooldown_seconds=settings["cooldown_minutes"] * 60,
+                           cooldown_max=settings["cooldown_max_minutes"] * 60)
     after = db.store(store["id"]) or {}
     if (after.get("cooldown_until") or 0) > time.time():
         until = db.local_time(after["cooldown_until"], "%H:%M")
@@ -336,28 +366,64 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
     return {"items": [], "error": error, "seconds": seconds, "source": "live"}
 
 
-async def fetch_page(url: str, settings: dict, parser, timeout: float | None = None):
+async def _get_checked(url: str, allow, timeout: float) -> httpx.Response | None:
+    """GET that follows redirects one by one, so a page can never send us to a site outside `allow`."""
+    for _ in range(6):
+        if allow is not None and not allow(url):
+            return None
+        r = await client().get(url, headers=HTML_HEADERS, timeout=timeout, follow_redirects=False)
+        if r.next_request is None:
+            return r
+        url = str(r.next_request.url)
+    return None
+
+
+async def read_page(url: str, settings: dict, parser, timeout: float | None = None, allow=None) -> tuple:
     """Any page (e.g. the offers of a ShopMania product), with the same rules: cache, turn at the site,
-    hourly limit. Returns what the parser produces, or None if the page could not be read."""
+    hourly limit, pause after a block. Returns (what the parser produces, None) or (None, why not)."""
     key = ("page", url)
     hit = cache_get(key, settings["cache_ttl"])
     if hit:
-        return hit[1]
+        return hit[1], None
+    if key in _inflight:
+        return await asyncio.shield(_inflight[key])
+    task = asyncio.ensure_future(_read_page(key, url, settings, parser, timeout, allow))
+    _inflight[key] = task
+    task.add_done_callback(lambda _t: _inflight.pop(key, None))
+    return await asyncio.shield(task)
+
+
+async def _read_page(key, url: str, settings: dict, parser, timeout: float | None, allow) -> tuple:
     host = urlparse(url).netloc
+    if _page_pause.get(host, 0) > time.time():
+        return None, f"paused until {db.local_time(_page_pause[host], '%H:%M')} (the site refused our last request)"
     if hourly_left(host, settings) == 0:
-        return None
+        return None, f"hourly limit of {int(settings['store_max_per_hour'])} requests reached"
     sem = await _polite_slot(host, settings)
     try:
-        r = await client().get(url, headers=HTML_HEADERS, timeout=timeout or float(settings["store_timeout"]))
-    except Exception:  # noqa: BLE001
-        return None
+        r = await _get_checked(url, allow, timeout or float(settings["store_timeout"]))
+    except Exception as e:  # noqa: BLE001
+        return None, explain(exc=e)
     finally:
         sem.release()
+    if r is None:
+        return None, "the page leads to another site"
+    asked = check_page(r.status_code, r.headers, r.text) if r.status_code not in BLOCK_CODES else None
+    if asked or r.status_code in BLOCK_CODES:
+        _page_pause[host] = time.time() + max(_retry_after(r), settings["cooldown_minutes"] * 60)
+        error = explain(r.status_code, prot=asked or protection(r.status_code, r.headers, r.text), blocked=True)
+        log_event({"name": host}, "pause", f"page: {error} → paused until {db.local_time(_page_pause[host], '%H:%M')}")
+        return None, error
     if r.status_code != 200:
-        return None
+        return None, "the page no longer exists (404)" if r.status_code in (404, 410) else explain(r.status_code)
     try:
         items = await asyncio.to_thread(parser, r.text, str(r.url))
     except Exception:  # noqa: BLE001
-        return None
+        return None, "unrecognized response"
     cache_put(key, items)
-    return items
+    return items, None
+
+
+async def fetch_page(url: str, settings: dict, parser, timeout: float | None = None, allow=None):
+    """read_page when only the result matters: None if the page could not be read."""
+    return (await read_page(url, settings, parser, timeout, allow))[0]
