@@ -192,6 +192,13 @@ def test_wrong_dedeman_history_is_removed_once():
     ("bormasina cu acumulator", "Acumulator bormasina Bosch 18V", False),
     ("nintendo switch 2", "Joc consola Hades II - Nintendo Switch 2 Edition (Switch 2)", False),
     ("cuptor cu microunde", "Solutie curatare frigider si cuptor microunde Sano, 750 ml", False),
+    ("husa iphone 15", "Husa WALLY - Apple iPhone 15 Pro Max [IPHONE 15 CASES]", False),
+    ("cuptor cu microunde", "mobila , frigider , televizor , cuptor cu microunde", False),
+    ("cuptor cu microunde", "Air Fryer Star-Light + Cuptor microunde — folosite", False),
+    ("masina de spalat", "Masina de spalat rufe cu uscator Samsung 9/6 kg", True),
+    ("uscator de rufe", "Masina de spalat rufe cu uscator Samsung 9/6 kg", False),
+    ("laptop lenovo rtx 4060", "Lenovo Legion T5 26IRX9 Sistem Gaming Intel Core i7 GeForce RTX 4060", False),
+    ("laptop lenovo rtx 4060", "Lenovo LOQ 15IRH8 Laptop Gaming Intel Core i5 GeForce RTX 4060", True),
     ("steam deck oled", "SteamDeck Oled 512GB NOU", True),
     ("steam deck oled", "Steam Deck OLED 1TB – ca nou, baterie 100%, husă + încărcător", True),
     ("steam deck oled", "Steam Deck OLED husa transport", False),
@@ -285,3 +292,16 @@ def test_typos_are_fixed():
     for wrong, right in [("samsng galaxi s24", "samsung galaxy s24"), ("aspiartor robot", "aspirator robot"),
                          ("playstaion 5", "playstation 5"), ("frigidr lg", "frigider lg")]:
         assert correct_query(wrong, {}) == right
+
+
+@pytest.mark.parametrize("query, title, several", [
+    ("macbook air m2", "MacBook Air 13 / 15 / M1 / M2 / M3 / M4 / Garantie 2 ani", True),
+    ("macbook air m2", "MacBook Air 13 M2 8GB 256GB", False),
+    ("iphone 13", "Vand iPhone 11, 12, 13, 14 Pro", True),
+    ("iphone 13", "iPhone 13 128GB baterie 88, 2 huse", False),
+    ("samsung s25", "Samsung S23 / S24 / S25 Garantie", True),
+    ("samsung s25", "Samsung S25 schimb cu S24", False),
+    ("huse iphone 15", "Huse iPhone 13 14 15 16", False)])
+def test_ads_for_several_models(query, title, several):
+    from matching import lists_models
+    assert lists_models(title, query) is several

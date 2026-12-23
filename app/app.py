@@ -23,7 +23,7 @@ import detect
 import fetcher
 import fx
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, is_accessory, is_out_of_stock,
-                      is_refurbished, missing_group, model_name, names_a_model, norm, rank_suggestions, reject_reason,
+                      is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
@@ -425,6 +425,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     for o in offers:
         m = sh_med if o["sh"] else med
         o["suspect"] = bool(m and o["price"] < m * ratio)
+        if lists_models(o["title"], q):
+            o["several"] = o["suspect"] = True
 
     offers.sort(key=lambda o: (o["out_of_stock"], o["suspect"], o["price"]))
     seen, uniq = set(), []

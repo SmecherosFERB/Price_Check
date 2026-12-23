@@ -89,6 +89,7 @@ _SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", 
 
 @lru_cache(maxsize=20000)
 def norm(text: str) -> str:
+    text = re.sub(r"\[[^\]]*\bcases?\]", " ", text or "", flags=re.I)  # "[IPHONE 15 CASES]": the category, not the product
     text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
     text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
     text = re.sub(r"\+\s*\d{0,2}\s*(?=(?:hus|foli|carcas)\w+)", " cu ", text, flags=re.I)  # "14T Pro + 5 Huse"
@@ -429,6 +430,34 @@ def is_console_game(words: list[str], qn: list[str]) -> bool:
     return not CONSOLE_LEAD & set(before) and len([w for w in before if w not in LEAD_WORDS and w not in COLOR_OF]) >= 2
 
 
+# things sold together in one ad: "mobila, frigider, televizor, cuptor cu microunde"
+HOUSEHOLD = {"mobila", "frigider", "televizor", "tv", "cuptor", "aragaz", "plita", "hota", "aspirator", "canapea", "dulap", "pat", "masa",
+             "laptop", "telefon", "tableta", "consola", "monitor", "imprimanta", "espressor", "blender", "mixer", "airfryer", "friteuza",
+             "uscator", "congelator", "saltea", "covor", "bicicleta", "trotineta", "chiuveta"}
+APPLIANCES = {"airfryer", "friteuza", "aspirator", "masina", "aragaz", "blender", "mixer"}
+
+
+def lists_models(title: str, query: str) -> bool:
+    """"MacBook Air M1 / M2 / M3 / M4", "iPhone 11 12 13 14": one price for several models, and not necessarily for the searched one."""
+    if searched_accessory(query):
+        return False
+    words = norm(title).split()
+    for tok in norm(query).split():
+        m = re.fullmatch(r"([a-z]{1,2})(\d{1,2})", tok)
+        if m and tok in words and len({w for w in words if re.fullmatch(m[1] + r"\d{1,2}", w)}) >= 3:
+            return True
+        if re.fullmatch(r"\d{1,2}", tok) and tok in words:
+            i = j = words.index(tok)
+            while i and (re.fullmatch(r"\d{1,2}", words[i - 1]) or words[i - 1] in VARIANT_WORDS):
+                i -= 1
+            while j + 1 < len(words) and (re.fullmatch(r"\d{1,2}", words[j + 1]) or words[j + 1] in VARIANT_WORDS):
+                j += 1
+            near = {int(w) for w in words[i:j + 1] if w.isdigit() and 0 < abs(int(w) - int(tok)) <= 6}
+            if len(near) >= 2:
+                return True
+    return False
+
+
 def is_other_product_with(title: str, query: str) -> bool:
     """"Laptop Xiaomi Redmi Book + Mouse Logitech MX Master 3S" is a laptop that comes with the searched mouse."""
     words, qwords = [w for w in norm(title).split() if w not in {"vand", "vind"}], set(norm(query).split())
@@ -439,6 +468,12 @@ def is_other_product_with(title: str, query: str) -> bool:
     own = searched_accessory(query)
     if own and "cu" in words and own & set(words) and not own & set(words[:words.index("cu")]) and words[0] not in own:
         return True  # "iPhone 15 128GB + husa" when a case is searched
+    if len({min(SYNONYMS.get(w, {w})) for w in HOUSEHOLD & set(words)}) >= 3 and len(HOUSEHOLD & qwords) <= 1 and "robot" not in qwords:
+        return True
+    if words[:1] and words[0] in APPLIANCES and words[0] not in qwords and "cu" in words[1:]:
+        at = words.index("cu")  # "Airfryer Star-Light + Cuptor microunde", "Masina de spalat cu uscator"
+        if not SYNONYMS.get(words[0], set()) & qwords and not HOUSEHOLD & qwords & set(words[:at]) and HOUSEHOLD & qwords & set(words[at:]):
+            return True
     if not words or words[0] not in {"laptop", "telefon", "televizor", "tableta", "consola", "monitor", "pc"} or "cu" not in words:
         return False
     if qwords & SYNONYMS.get(words[0], {words[0]}):
@@ -604,6 +639,8 @@ def missing_group(title: str, query: str) -> str | None:
     if "schimb" in words:  # "Ryzen 7 7700X schimb cu 7800X3D": what is wanted in exchange is not for sale
         words = words[:words.index("schimb")]
     qwords = set(norm(query).split())
+    if qwords & {"laptop", "notebook"} and "laptop" not in words and "notebook" not in words and {"sistem", "desktop", "tower"} & set(words):
+        return 'missing "laptop"'
     if "macbook" in words:  # "MacBook Air 2017, SSD M2 128GB": the slot of the disk, not the processor
         words = [w for i, w in enumerate(words) if not (w == "m2" and i and (words[i - 1] == "ssd" or re.fullmatch(r"\d*(gb|tb)", words[i - 1]))
                                                         and "m2" not in words[:i])]
