@@ -189,6 +189,9 @@ def is_spec(tok: str) -> bool:
 SCREEN_WORDS = {"tv", "televizor", "televizoare", "monitor", "oled", "qled", "qned", "nanocell", "miniled"}
 
 
+YEAR_RE = re.compile(r"20[12]\d")
+
+
 @lru_cache(maxsize=2000)
 def query_groups(query: str) -> list[list[str]]:
     """Split the search into groups that must appear together in the title.
@@ -202,6 +205,9 @@ def query_groups(query: str) -> list[list[str]]:
     for tok in tokens:
         if screen and re.fullmatch(r"\d\d", tok) and 19 <= int(tok) <= 98:
             groups.append([tok + "inch"])
+            continue
+        if YEAR_RE.fullmatch(tok):  # "samsung tv 2024": the year can be anywhere in the title
+            groups.append([tok])
             continue
         # "ipad air 11": the size, which stores write anywhere ("iPad Air M4 Tableta 11\"")
         if ((tok in {"11", "13"} and "ipad" in tokens) or (tok in {"13", "14", "15", "16"} and "macbook" in tokens)) and groups and groups[-1][-1] in {"air", "pro"}:
@@ -499,7 +505,7 @@ def missing_group(title: str, query: str) -> str | None:
         words = words[:words.index("schimb", 2)]
     qwords = set(norm(query).split())
     # "Kindle Paperwhite 2024 (12th Gen)": the year must not come between the name and its number
-    words = [w for w in words if w in qwords or not re.fullmatch(r"20[12]\d", w)]
+    words = [w for w in words if w in qwords or not YEAR_RE.fullmatch(w)]
     groups = query_groups(query)
     title_brands = {w for w in words if w in BRANDS}
     has_model = names_a_model(query)
