@@ -127,6 +127,10 @@ def _migrate(c: sqlite3.Connection):
     if "pause_streak" not in cols:  # how many pauses in a row, without a good answer in between
         c.execute("ALTER TABLE stores ADD COLUMN pause_streak INTEGER DEFAULT 0")
     c.execute("CREATE INDEX IF NOT EXISTS searches_ts ON searches(ts)")
+    cols = {r[1] for r in c.execute("PRAGMA table_info(watches)")}
+    if "notified" not in cols:  # the last price we sent an alert for, and the stores missing at the last check
+        c.execute("ALTER TABLE watches ADD COLUMN notified REAL")
+        c.execute("ALTER TABLE watches ADD COLUMN missing TEXT")
     c.execute("CREATE INDEX IF NOT EXISTS watch_points_watch ON watch_points(watch_id, ts)")
 
 
@@ -375,10 +379,15 @@ def recent_search_count(qn: str, seconds: float = 86400) -> int:
     return q("SELECT COUNT(*) AS n FROM searches WHERE qn=? AND ts>?", (qn, time.time() - seconds))[0]["n"]
 
 
-def popular_searches(limit: int = 20) -> list[dict]:
+def popular_searches(limit: int = 20, with_results: bool = False) -> list[dict]:
+    """`with_results` leaves out the searches that never found anything (mistyped ones, for example)."""
     return [dict(r) for r in q(
         "SELECT MAX(q) AS q, COUNT(*) AS n, MAX(ts) AS last, MAX(results) AS results FROM searches "
-        "GROUP BY qn ORDER BY n DESC, last DESC LIMIT ?", (limit,))]
+        f"GROUP BY qn {'HAVING MAX(results)>0' if with_results else ''} ORDER BY n DESC, last DESC LIMIT ?", (limit,))]
+
+
+def clear_searches():
+    x("DELETE FROM searches")
 
 
 def zero_result_searches(limit: int = 15, days: int = 30) -> list[dict]:
@@ -469,7 +478,7 @@ def watches() -> list[dict]:
 def add_watch(qtext: str, opts: dict, target: float | None) -> int:
     row = q("SELECT id FROM watches WHERE lower(q)=lower(?)", (qtext,))
     if row:
-        x("UPDATE watches SET opts=?, target=? WHERE id=?", (json.dumps(opts), target, row[0]["id"]))
+        x("UPDATE watches SET opts=?, target=?, notified=NULL WHERE id=?", (json.dumps(opts), target, row[0]["id"]))
         return row[0]["id"]
     return x("INSERT INTO watches(q, opts, target, created) VALUES(?,?,?,?)", (qtext, json.dumps(opts), target, time.time()))
 
@@ -479,18 +488,23 @@ def delete_watch(watch_id: int):
     x("DELETE FROM watch_points WHERE watch_id=?", (watch_id,))
 
 
-def update_watch(watch_id: int, best: dict | None, offers: int):
+def watch_notified(watch_id: int, price: float | None):
+    x("UPDATE watches SET notified=? WHERE id=?", (price, watch_id))
+
+
+def update_watch(watch_id: int, best: dict | None, offers: int | None, missing: str = ""):
+    """offers=None: too many stores did not answer, so we do not know whether it is still on sale."""
     w = q("SELECT best, lowest FROM watches WHERE id=?", (watch_id,))
     if not w:
         return
     now = time.time()
+    x("UPDATE watches SET last_run=?, missing=?, offers=COALESCE(?, offers) WHERE id=?", (now, missing, offers, watch_id))
     if best is None:
-        x("UPDATE watches SET last_run=?, offers=? WHERE id=?", (now, offers, watch_id))
         return
     prev, lowest = w[0]["best"], w[0]["lowest"]
-    x("UPDATE watches SET last_run=?, prev_best=?, best=?, best_url=?, best_store=?, best_title=?, lowest=?, offers=? "
-      "WHERE id=?", (now, prev, best["price"], best["url"], best["store"], best["title"],
-                     min(lowest, best["price"]) if lowest else best["price"], offers, watch_id))
+    x("UPDATE watches SET prev_best=?, best=?, best_url=?, best_store=?, best_title=?, lowest=? WHERE id=?",
+      (prev, best["price"], best["url"], best["store"], best["title"],
+       min(lowest, best["price"]) if lowest else best["price"], watch_id))
     x("INSERT INTO watch_points(watch_id, ts, best) VALUES(?,?,?)", (watch_id, now, best["price"]))
 
 

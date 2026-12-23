@@ -8,10 +8,10 @@ import re
 from contextlib import asynccontextmanager
 import statistics
 import time
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 import db
@@ -20,7 +20,7 @@ import fetcher
 import fx
 from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, relaxed_query, is_accessory, is_out_of_stock, is_refurbished, model_name, norm,
                       missing_group, rank_suggestions, reject_reason, relevance, word_set)
-from stores import (BUILTIN_STORES, FIXED_TEMPLATES, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
+from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,6 +61,8 @@ def rate_limited(ip: str, per_minute: int) -> bool:
         for k in [k for k, v in _hits.items() if not v or now - v[-1] > 60]:
             _hits.pop(k, None)
     return limited
+
+
 security = HTTPBasic(realm="PretRadar admin", auto_error=False)
 
 
@@ -78,9 +80,31 @@ async def lifespan(_app):
 app.router.lifespan_context = lifespan
 
 
+# the pages use only their own code; product images come from any store
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; "
+       "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
+
+
+def from_another_site(request: Request) -> bool:
+    """A page on another site must not change settings or delete stores through your browser (there is no password)."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return False
+    site = request.headers.get("sec-fetch-site")
+    if site:
+        return site == "cross-site"
+    origin = request.headers.get("origin")
+    if not origin:  # not a browser (curl, scripts)
+        return False
+    hosts = {request.headers.get("host", ""), *request.headers.get("x-forwarded-host", "").replace(" ", "").split(",")}
+    return urlparse(origin).hostname not in {urlparse("//" + h).hostname for h in hosts if h}
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    if from_another_site(request):
+        return JSONResponse({"detail": "This request came from another site."}, status_code=403)
     response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy", CSP)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -203,7 +227,8 @@ async def notify(settings: dict, title: str, message: str, url: str | None = Non
                 headers["Click"] = url
             await fetcher.client().post(target, content=message.encode(), headers=headers, timeout=10)
         return True
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        fetcher.log_event({"name": "Notifications"}, "error", f"could not be sent: {fetcher.explain(exc=e)}")
         return False
 
 
@@ -214,15 +239,26 @@ async def refresh_watch(w: dict, settings: dict):
                             set(o.get("sh_stores") or []))
     best = next((x for x in data["offers"] if x["url"] == data["best_url"]), None)
     old = w.get("best")
-    db.update_watch(w["id"], best, data["total"])
+    # stores that did not answer: "no offers" then says nothing about the product
+    silent = [s["store"] for s in data["stores"] if s["error"] and not s["found"]]
+    known = data["total"] > 0 or (w.get("best_store") not in silent and len(silent) * 2 < max(1, len(data["stores"])))
+    db.update_watch(w["id"], best, data["total"] if known else None, ", ".join(silent))
     if not best:
         return
-    db.record_prices([best])
-    price, target = best["price"], w.get("target")
+    if not best.get("price_from") and not best.get("via"):
+        db.record_prices([best])
+    price, target, notified = best["price"], w.get("target"), w.get("notified")
+    if notified and price > notified * 1.01 and w.get("best_store") not in silent:
+        notified = None  # the price really went up, so the next drop is news again
+        db.watch_notified(w["id"], None)
     hit_now = target and price <= target and not (old is not None and old <= target)
     drop = old and price < old and (old - price) / old * 100 >= float(settings["notify_drop_percent"])
-    back = bool(w.get("last_run")) and not w.get("offers")  # at the previous check it was in stock nowhere
+    back = bool(w.get("last_run")) and w.get("offers") == 0  # at the previous check it was in stock nowhere
+    # the cheapest store can be missing at one check and back at the next: the same price is not a new drop
+    if notified and price >= notified * 0.999 and not back:
+        return
     if hit_now or drop or back:
+        db.watch_notified(w["id"], price)
         why = (f"reached your target of {target:.2f} RON" if hit_now else
                f"dropped from {old:.2f} RON" if drop else "is available again")
         await notify(settings, f"PretRadar: {w['q']}",
@@ -379,8 +415,11 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         counts[h["reason"]] = counts.get(h["reason"], 0) + 1
     hidden.sort(key=lambda h: (REASON_ORDER.get(h["reason"], 9), h["price"]))
     prices = [o["price"] for o in capped if not o["out_of_stock"]]
+    shown = capped[:opts["limit"]]
+    if best and best not in shown:  # many suspiciously cheap offers must not push the best one out of the list
+        shown[-1] = best
     return {
-        "query": q, "total": len(capped), "offers": capped[:opts["limit"]], "stores": status,
+        "query": q, "total": len(capped), "offers": shown, "stores": status,
         "best_url": best["url"] if best else None,
         "summary": {"min": min(prices) if prices else None, "max": max(prices) if prices else None,
                     "median": statistics.median(prices) if prices else None, "offers": len(capped),
@@ -517,8 +556,22 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
         return {**finish(q, aggregate(q, results, opts, settings, names), opts), "corrected_from": corrected_from}
 
     queue: asyncio.Queue = asyncio.Queue()
+    latest: dict = {}
+    changed = asyncio.Event()
 
     async def on_update(results, remaining):
+        latest.update(results=dict(results), remaining=remaining)
+        changed.set()
+
+    async def send_partials():
+        """Several stores often answer at once: at most 4 updates per second are enough."""
+        while True:
+            await changed.wait()
+            changed.clear()
+            await send_partial(latest["results"], latest["remaining"])
+            await asyncio.sleep(0.25)
+
+    async def send_partial(results, remaining):
         data = aggregate(q, results, opts, settings, names, final=False)
         data.pop("_all_titles", None)
         data["hidden"]["items"] = []  # the full list comes at the end; only the counts here
@@ -526,8 +579,10 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                          "corrected_from": corrected_from})
 
     async def producer():
+        partials = asyncio.create_task(send_partials())
         try:
             results = await collect_all(on_update)
+            partials.cancel()
             data = finish(q, aggregate(q, results, opts, settings, names), opts)
             await queue.put({"type": "final", "remaining": 0, "total_stores": len(chosen), **data,
                              "corrected_from": corrected_from})
@@ -535,6 +590,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
             fetcher.log_event({"name": "Search"}, "error", f"{q}: {type(e).__name__}: {e}")
             await queue.put({"type": "error", "message": "The search stopped because of an internal error. Please try again."})
         finally:
+            partials.cancel()
             await queue.put(None)
 
     async def gen():
@@ -556,54 +612,57 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-async def web_suggestions(q: str) -> list[str]:
-    c = fetcher.client()
+async def web_suggestions(q: str, settings: dict) -> list[str] | None:
+    """Product names from ShopMania, under the same rules as searches (turn, hourly limit, pause after a block).
+    None = no answer, so it is worth asking again later."""
+    s = next((s for s in db.stores(enabled_only=True) if s["platform"] == "shopmania"), None)
+    if not s or (s.get("cooldown_until") or 0) > time.time():
+        return None
 
-    async def autocomplete():
-        r = await c.get(f"https://www.shopmania.ro/autocomplete?q={quote_plus(q)}",
-                        headers={**fetcher.JSON_HEADERS, "X-Requested-With": "XMLHttpRequest"}, timeout=3.5)
-        return [x.get("text", "") for x in r.json() if isinstance(x, dict)]
+    def names(text, _url):
+        return [str(x.get("text") or "") for x in json.loads(text) if isinstance(x, dict)]
 
-    async def products():
-        r = await c.get(f"https://www.shopmania.ro/shopping?q={quote_plus(q)}", headers=fetcher.HTML_HEADERS,
-                        timeout=3.5)
-        return [i["title"] for i in parse_shopmania(r.text, str(r.url))]
+    def titles(text, url):
+        return [i["title"] for i in parse_shopmania(text, url)]
 
-    out = []
-    for res in await asyncio.gather(autocomplete(), products(), return_exceptions=True):
-        if isinstance(res, list):
-            out += res
-    return out
+    found = await fetcher.fetch_page(f"https://www.shopmania.ro/autocomplete?q={quote_plus(q)}", settings, names, timeout=3.5)
+    if found is not None and len(found) < 4 and len(q) >= 5:  # few names: look at the products too
+        found = found + (await fetcher.fetch_page(f"https://www.shopmania.ro/shopping?q={quote_plus(q)}", settings, titles,
+                                                  timeout=3.5) or [])
+    return found
 
 
 _suggest_cache: dict[str, tuple[float, list]] = {}
 
 
 @app.get("/api/suggest")
-async def api_suggest(q: str = Query("", max_length=100)):
+async def api_suggest(request: Request, q: str = Query("", max_length=100), local: bool = False):
+    """`local` answers at once from the names seen so far; without it ShopMania is asked too."""
     q = q.strip()
-    if db.settings().get("autocorrect", True) and len(q.split()) > 1:
+    settings = db.settings()
+    if settings.get("autocorrect", True) and len(q.split()) > 1:
         # correct the words already typed in full; the last one may still be half-typed
         head, last = q.rsplit(" ", 1)
         q = f"{correct_query(head, db.vocabulary())} {last}"
     words = norm(q).split()
     if not words or len("".join(words)) < 2:
-        popular = [p["q"] for p in db.popular_searches(8)]
+        popular = [p["q"] for p in db.popular_searches(8, with_results=True)]
         return {"query": q, "suggestions": [], "popular": popular}
-    local = db.names_like(words[:-1] + ([words[-1]] if len(words[-1]) >= 2 else []))
-    local += [p["q"] for p in db.popular_searches(200)]
+    known = db.names_like(words[:-1] + ([words[-1]] if len(words[-1]) >= 2 else []))
+    known += [p["q"] for p in db.popular_searches(200, with_results=True)]
     remote = []
-    if db.settings()["suggest_from_web"]:
+    if settings["suggest_from_web"] and not local and len("".join(words)) >= 3:
         key = " ".join(words)
         hit = _suggest_cache.get(key)
         if hit and time.time() - hit[0] < 3600:
             remote = hit[1]
-        else:
-            remote = await web_suggestions(q)
-            _suggest_cache[key] = (time.time(), remote)
+        elif not rate_limited("suggest:" + (request.client.host if request.client else "?"), 40):
+            remote = await web_suggestions(q, settings) or []
+            if remote:
+                _suggest_cache[key] = (time.time(), remote)
             if len(_suggest_cache) > 2000:
                 _suggest_cache.pop(next(iter(_suggest_cache)))
-    pool = [n for n in local + remote if not is_accessory(n, q)]
+    pool = [n for n in known + remote if not is_accessory(n, q)]
     return {"query": q, "suggestions": rank_suggestions(q, pool, limit=8)}
 
 
@@ -651,7 +710,6 @@ async def api_delete_watch(watch_id: int):
 @app.get("/api/offers")
 async def api_offers(url: str, q: str = ""):
     """The individual offers of a ShopMania product ("from X RON, N offers"), with shipping."""
-    from urllib.parse import urlparse
     if urlparse(url).scheme != "https" or host_of(url) != "shopmania.ro":
         raise HTTPException(400, "Only ShopMania product pages")
     settings = db.settings()
@@ -670,7 +728,6 @@ async def api_offers(url: str, q: str = ""):
 @app.get("/api/ad")
 async def api_ad(request: Request, url: str):
     """The full description of one second-hand ad, read from the ad page itself (drawer under each ad)."""
-    from urllib.parse import urlparse
     settings = db.settings()
     ip = request.client.host if request.client else "?"
     if rate_limited("ad:" + ip, int(settings["api_rate_per_minute"]) * 2):
@@ -714,7 +771,7 @@ async def health():
 @app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
 async def admin_overview():
     return {"stats": db.stats(), "popular": db.popular_searches(15), "recent": db.recent_searches(20),
-            "zero": db.zero_result_searches(15), "version": VERSION, "started": STARTED,
+            "zero": db.zero_result_searches(15), "fx": {"rates": FX_RON, **fx.info}, "version": VERSION, "started": STARTED,
             "auth": auth_enabled(), "default_password": auth_enabled() and db.admin_password_is_default(), "events": list(fetcher.EVENTS)[:60]}
 
 
@@ -920,6 +977,12 @@ async def admin_clear_cache():
     return {"ok": True}
 
 
+@app.post("/api/admin/searches/clear", dependencies=[Depends(require_admin)])
+async def admin_clear_searches():
+    db.clear_searches()
+    return {"ok": True}
+
+
 @app.get("/api/admin/export", dependencies=[Depends(require_admin)])
 async def admin_export():
     keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin",
@@ -940,10 +1003,13 @@ async def admin_import(body: dict = Body(...)):
             raise HTTPException(400, f"The file has invalid settings: {e}") from None
     added, skipped, watches = 0, 0, 0
     have = {s["id"] for s in db.stores()}
+    same_url = {s["search_url"]: s["id"] for s in db.stores()}
     for s in body.get("stores") or []:
         try:
             if not isinstance(s, dict):
                 raise HTTPException(400, "Not a store")
+            if s.get("id") not in have and s.get("search_url") in same_url:
+                s["id"] = same_url[s["search_url"]]  # already here under another id (the same file imported twice)
             check_store_fields(s, new=s.get("id") not in have)
         except HTTPException:
             skipped += 1
@@ -953,11 +1019,15 @@ async def admin_import(body: dict = Body(...)):
         if s.get("id") in have:
             db.update_store(s["id"], s)
         else:
-            db.add_store(s)
+            new = db.add_store(s)
+            if "enabled" in s:  # a store that was off stays off
+                db.update_store(new["id"], {"enabled": s["enabled"]})
             added += 1
     for w in body.get("watches") or []:
         if isinstance(w, dict) and str(w.get("q") or "").strip():
-            db.add_watch(str(w["q"]).strip(), w.get("opts") or {}, w.get("target"))
+            target = w.get("target")
+            db.add_watch(str(w["q"]).strip()[:120], w["opts"] if isinstance(w.get("opts"), dict) else {},
+                         float(target) if isinstance(target, (int, float)) and target > 0 else None)
             watches += 1
     return {"ok": True, "added": added, "skipped": skipped, "watches": watches}
 
