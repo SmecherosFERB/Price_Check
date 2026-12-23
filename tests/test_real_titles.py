@@ -347,6 +347,21 @@ def test_wrong_dedeman_history_is_removed_once():
     ("statie radio baofeng", "Stație de încărcare USB pentru statii radio Baofeng BF-888S", False),
     ("acer nitro 5", "Zasilacz 19.5V 9.23A 180W do Acer Predator Helios 300, Nitro 5, 7", False),
     ("congelator arctic", "Sertar congelator frigider combina frigorifica arctic beko 47 x 19", False),
+    ("anker soundcore", "Casti Bluetooth pentru Somn Anker Soundcore Sleep A30 ANC BT 5.4 Alb", True),
+    ("dji mic 2", "Kit Microfon Wireless DJI Mic 2 1TX+1RX Negru", True),
+    ("fitbit charge 6", "Bratara ceas Fitbit Charge 6 smartwatch", True),
+    ("fitbit charge 6", "Bratara silicon Fitbit Charge 6", False),
+    ("ipad pro 13", 'Ipad Pro 13" Smart Folio - SIGILATA !', False),
+    ("ipad pro 13", "iPad Pro 13 M4 cu Smart Folio", True),
+    ("insta360 x4", "Vand dock si 3 baterii pt insta 360 / x4", False),
+    ("switch gigabit 8 porturi", "Switch TP-Link TL-SG108PE 8 porturi Gigabit", True),
+    ("switch gigabit 8 porturi", "Switch ZyXEL GS1915-8-EU0101F Smart Managed  Porturi 8 Gigabit Fanless Negru", True),
+    ("switch gigabit 8 porturi", "Switch TP-Link 16 porturi Gigabit", False),
+    ("switch 8 port", "Switch TP-Link LS108G 8-port Gigabit", True),
+    ("pick-up audio technica", "Audio-Technica AT-LP60XBT Pickup Alb", True),
+    ("pickup audio technica", "Pick-up Audio-Technica AT-LP3 Black", True),
+    ("pick-up audio technica", "Doză pick-up Audio-Technica AT-VM95C", False),
+    ("polizor unghiular makita", "Flex polizor unghiular Makita DGA513 Brushless", True),
     ("steam deck oled", "SteamDeck Oled 512GB NOU", True),
     ("steam deck oled", "Steam Deck OLED 1TB – ca nou, baterie 100%, husă + încărcător", True),
     ("steam deck oled", "Steam Deck OLED husa transport", False),
@@ -456,3 +471,9 @@ def test_typos_are_fixed():
 def test_ads_for_several_models(query, title, several):
     from matching import lists_models
     assert lists_models(title, query) is several
+
+
+def test_used_stock_codes_of_f64_are_second_hand():
+    from matching import is_refurbished
+    assert is_refurbished("Tamron 28-75mm f/2.8 pt Nikon  - SH6646-2", "tamron 28-75")
+    assert not is_refurbished("Tamron 28-75mm F2.8 Di III VXD G2 pentru Sony FE", "tamron 28-75")
