@@ -1073,6 +1073,9 @@ async def admin_export():
 
 @app.post("/api/admin/import", dependencies=[Depends(require_admin)])
 async def admin_import(body: dict = Body(...)):
+    for part in ("stores", "watches"):
+        if not isinstance(body.get(part) or [], list):
+            raise HTTPException(400, f'The file is not a PretRadar export: "{part}" should be a list')
     if isinstance(body.get("settings"), dict):
         try:
             db.save_settings(body["settings"])
@@ -1101,10 +1104,10 @@ async def admin_import(body: dict = Body(...)):
                 db.update_store(new["id"], {"enabled": s["enabled"]})
             added += 1
     for w in body.get("watches") or []:
-        if isinstance(w, dict) and str(w.get("q") or "").strip():
+        if isinstance(w, dict) and str(w.get("q") or "").strip() and len(db.watches()) < MAX_WATCHES:
             target = w.get("target")
             db.add_watch(str(w["q"]).strip()[:120], w["opts"] if isinstance(w.get("opts"), dict) else {},
-                         float(target) if isinstance(target, (int, float)) and target > 0 else None)
+                         float(target) if isinstance(target, (int, float)) and 0 < target < math.inf else None)
             watches += 1
     return {"ok": True, "added": added, "skipped": skipped, "watches": watches}
 

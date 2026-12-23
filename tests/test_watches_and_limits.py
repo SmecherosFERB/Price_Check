@@ -231,3 +231,16 @@ def test_strange_targets_are_refused():
     for bad in ("nan", "inf", "1e999", "abc"):
         assert client.post("/api/watches", json={"q": "iphone 13", "target": bad}).status_code == 400
     assert client.get("/api/watches").status_code == 200
+
+
+def test_import_refuses_a_file_of_another_kind(monkeypatch):
+    for body in ({"stores": 5}, {"watches": "x"}, {"stores": {"a": 1}}):
+        assert client.post("/api/admin/import", json=body).status_code == 400
+    r = client.post("/api/admin/import", content='{"watches": [{"q": "import inf", "target": Infinity}]}',
+                    headers={"content-type": "application/json"})
+    assert r.status_code == 200
+    w = next(x for x in db.watches() if x["q"] == "import inf")
+    assert w["target"] is None
+    monkeypatch.setattr(appmod, "MAX_WATCHES", len(db.watches()))
+    assert client.post("/api/admin/import", json={"watches": [{"q": "one too many"}]}).json()["watches"] == 0
+    db.delete_watch(w["id"])
