@@ -539,6 +539,10 @@ def delete_watch(watch_id: int):
     x("DELETE FROM watch_points WHERE watch_id=?", (watch_id,))
 
 
+def set_target(watch_id: int, target: float | None):
+    x("UPDATE watches SET target=?, notified=NULL WHERE id=?", (target, watch_id))
+
+
 def watch_notified(watch_id: int, price: float | None):
     x("UPDATE watches SET notified=? WHERE id=?", (price, watch_id))
 

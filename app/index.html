@@ -696,11 +696,12 @@ function renderWatches(){
       <span class="meta" style="margin:0">${w.offers===0?'not on sale at the last check · ':''}${w.best_store?esc(w.best_store)+' · ':''}${w.target?'target '+fmt(w.target)+' RON · ':''}${w.lowest?'lowest '+fmt(w.lowest)+' · ':''}checked ${ago(w.last_run)}</span>
       ${silent.length?`<span class="meta" style="margin:0" title="${esc(silent.join(', '))}">${pl(silent.length,'store','stores')} did not answer</span>`:''}
       ${spark(w.points)}
-      <div class="acts">${w.best_url?`<a class="ghost" href="${esc(w.best_url)}" target="_blank" rel="noopener noreferrer">Offer</a>`:''}<button type="button" class="ghost" data-r="${w.id}">Check now</button><button type="button" class="ghost" data-d="${w.id}" title="Stop watching" aria-label="Stop watching ${esc(w.q)}">✕</button></div></div>`}).join('')+'</div>';
+      <div class="acts">${w.best_url?`<a class="ghost" href="${esc(w.best_url)}" target="_blank" rel="noopener noreferrer">Offer</a>`:''}<button type="button" class="ghost" data-t="${w.id}">${w.target?'Change target':'Set target'}</button><button type="button" class="ghost" data-r="${w.id}">Check now</button><button type="button" class="ghost" data-d="${w.id}" title="Stop watching" aria-label="Stop watching ${esc(w.q)}">✕</button></div></div>`}).join('')+'</div>';
 }
 $('watch').onclick=async e=>{
   const b=e.target.closest('button'); if(!b)return;
   if(b.dataset.q)return pick(b.dataset.q);
+  if(b.dataset.t)return askTarget(WATCHES.find(w=>w.id==b.dataset.t));
   try{
     if(b.dataset.r){b.disabled=true;b.textContent='Checking…';await api(`api/watches/${b.dataset.r}/refresh`,{method:'POST'})}
     if(b.dataset.d){
@@ -709,6 +710,17 @@ $('watch').onclick=async e=>{
     await loadWatches();
   }catch(err){b.disabled=false;b.textContent='Failed, try again';b.title=err.message}
 };
+function askTarget(w){
+  if(!w)return;
+  openModal('Target price: '+w.q,`<form id="wf"><label for="wt" style="display:block;color:var(--mut);margin:0 0 8px">You are told when the price reaches this amount, in RON. Leave it empty for no target.</label>
+    <input id="wt" type="text" inputmode="decimal" autocomplete="off" placeholder="${w.best!=null?'now '+fmt(w.best):''}" value="${w.target??''}" style="width:100%">
+    <p class="werr" id="we" role="alert"></p>
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="wsave">Save</button><button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
+  $('wt').focus(); $('wt').select(); $('wcancel').onclick=closeModal;
+  $('wf').onsubmit=async e=>{e.preventDefault();$('wsave').disabled=true;$('we').textContent='';
+    try{await api('api/watches/'+w.id,{...post({target:$('wt').value.trim()}),method:'PATCH'});closeModal();await loadWatches();$('watch').querySelector(`[data-t="${w.id}"]`)?.focus()}
+    catch(err){$('we').textContent=err.message;$('wsave').disabled=false}};
+}
 function askWatch(q,existing){
   const best=state.data?.offers.find(o=>o.url===state.data.best_url)?.price;
   openModal('Watch price: '+q,`<p style="color:var(--mut)">The app searches again automatically every few hours and shows the best price here and how much it changed. The current filters are used (stores, accessories, refurbished).</p>

@@ -268,3 +268,21 @@ def test_errors_are_one_sentence():
 def test_headphones_of_the_kind_of_a_brand_are_copies():
     assert appmod.SH_FAKE.search("Casti wireless tip Samsung Galaxy Buds 3 Pro Bluetooth 5.3")
     assert not appmod.SH_FAKE.search("Casti Samsung Galaxy Buds 3 Pro, incarcare tip C")
+
+
+@pytest.mark.parametrize("typed, kept", [("2.500", 2500), ("2500", 2500), ("2 499,99 lei", 2499.99), (1300, 1300), ("1.299,50", 1299.5),
+                                         ("", None), (None, None), (0, None), ("0", None)])
+def test_the_target_is_read_as_people_write_it(typed, kept):
+    wid = db.add_watch("target test", {}, None)
+    r = client.patch(f"/api/watches/{wid}", json={"target": typed})
+    assert r.status_code == 200 and r.json()["target"] == kept
+    db.delete_watch(wid)
+
+
+def test_a_wrong_target_is_refused_and_changes_nothing():
+    wid = db.add_watch("target test", {}, 100)
+    for bad in ("abc", "-5", [1], {"a": 1}, "1e400"):
+        assert client.patch(f"/api/watches/{wid}", json={"target": bad}).status_code == 400
+    assert next(w for w in db.watches() if w["id"] == wid)["target"] == 100
+    db.delete_watch(wid)
+    assert client.patch(f"/api/watches/{wid}", json={"target": 5}).status_code == 404

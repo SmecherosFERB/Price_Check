@@ -51,7 +51,12 @@ input[type=text],input[type=number],input[type=password],select,textarea{width:1
 input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 12%,transparent)}
 textarea{height:auto;min-height:110px;padding:9px 10px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 table{width:100%;border-collapse:collapse}.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-@media(max-width:700px){.tscroll table{min-width:640px}.tscroll td:nth-child(2) div,.tscroll td:nth-child(2) small{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+i.br{display:block;font-style:normal}
+/* on a phone each store is a small card: switch, name and state, then its numbers and buttons */
+@media(max-width:700px){.tscroll thead{display:none}.tscroll table,.tscroll tbody{display:block}
+.tscroll tr[data-id]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;padding:12px 2px;border-bottom:1px solid var(--line);align-items:center}.tscroll tr:last-child{border-bottom:0}
+.tscroll tr[data-id] td{border:0;padding:0;background:none!important}.tscroll tr[data-id] td:nth-child(3){display:none}.tscroll tr[data-id] td:nth-child(5){grid-column:2/4;font-size:12px}i.br{display:inline}i.br::before{content:" · "}
+.tscroll tr[data-id] td:nth-child(6){grid-column:2/4}.tscroll .actions{justify-content:flex-start}.tscroll td:nth-child(2) div{max-width:100%!important}}
 th{text-align:left;font-size:12px;color:var(--faint);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .list a,.card li a{text-decoration:none}.list a:hover,.card li a:hover{text-decoration:underline;text-underline-offset:3px}
 td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -78,8 +83,8 @@ td .actions{flex-wrap:nowrap;gap:2px}td .ghost{height:26px;padding:0 8px;font-si
 .toast{position:fixed;bottom:22px;right:22px;background:var(--txt);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;box-shadow:var(--pop);opacity:0;transform:translateY(8px);transition:.2s;z-index:99}
 .toast.on{opacity:1;transform:none}
 .modal{position:fixed;inset:0;background:rgba(10,12,16,.45);backdrop-filter:blur(2px);display:none;place-items:center;z-index:60;padding:16px}
-.modal.open{display:grid}
-.modal .card{width:min(620px,100%);margin:0;box-shadow:var(--pop);border:0}
+.modal.open{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
+.modal .card{width:min(620px,100%);max-height:calc(100vh - 32px);overflow:auto;overflow-wrap:anywhere;margin:0;box-shadow:var(--pop);border:0}
 .list li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
 .list{list-style:none;margin:0;padding:0}
 section{display:none}section.on{display:block}
@@ -267,7 +272,7 @@ function drawStores(){
       <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
-    <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<br>${s.ok_count} ok / ${s.err_count} errors${s.asked?`<br><span title="Searches in which this store really had the searched product"${s.asked>=20&&!s.useful?' style="color:var(--warn)"':''}>had the product in ${s.useful} of ${s.asked}</span>`:''}</td>
+    <td class="mut">${ago(s.last_checked)}${s.avg_seconds?' · '+s.avg_seconds.toFixed(1)+'s':''}<i class="br"></i>${s.ok_count} ok / ${s.err_count} errors${s.asked?`<i class="br"></i><span title="Searches in which this store really had the searched product"${s.asked>=20&&!s.useful?' style="color:var(--warn)"':''}>had the product in ${s.useful} of ${s.asked}</span>`:''}</td>
     <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Edit</button>
       ${s.paused||s.fail_streak?'<button class="ghost rs" title="Take the store off pause" aria-label="Take off pause">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Delete" aria-label="Delete the store">✕</button>'}</div></td></tr>`).join('')||'<tr><td colspan="6" class="mut">No store fits these filters.</td></tr>';
   $('storeRows').querySelectorAll('tr').forEach(tr=>{

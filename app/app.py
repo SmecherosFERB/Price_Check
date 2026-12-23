@@ -23,7 +23,7 @@ import detect
 import fetcher
 import fx
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, is_accessory, is_out_of_stock,
-                      is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, rank_suggestions, reject_reason,
+                      is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
@@ -756,6 +756,25 @@ async def api_watches():
     return db.watches()
 
 
+def target_price(value) -> float | None:
+    """The target as people write it: 2500, 2.500, "2 499,99 lei". Empty or 0 = no target."""
+    if value in (None, "", 0) or str(value).strip() in {"0", ""}:
+        return None
+    text = str(value).strip()
+    if len(text) > 30 or not re.fullmatch(r"\d[\d.,\s]*(?:lei|ron)?", text, re.I):
+        raise HTTPException(400, "The target price must be a number (e.g. 2500)")
+    return parse_price(text)
+
+
+@app.patch("/api/watches/{watch_id}")
+async def api_change_watch(watch_id: int, body: dict = Body(...)):
+    """Change only the target price; the stores are not asked again."""
+    if not any(w["id"] == watch_id for w in db.watches()):
+        raise HTTPException(404, "Not found")
+    db.set_target(watch_id, target_price(body.get("target")))
+    return next(w for w in db.watches() if w["id"] == watch_id)
+
+
 @app.post("/api/watches")
 async def api_add_watch(request: Request, body: dict = Body(...)):
     check_watch_rate(request, "watch")
@@ -764,15 +783,7 @@ async def api_add_watch(request: Request, body: dict = Body(...)):
         raise HTTPException(400, "Search is too short")
     if not body.get("exact") and db.settings().get("autocorrect", True):
         q = correct_query(q, db.vocabulary())
-    target = body.get("target")
-    try:
-        target = float(str(target).replace(",", ".")) if target not in (None, "") else None
-        if target is not None and not math.isfinite(target):
-            raise ValueError
-    except ValueError:
-        raise HTTPException(400, "The target price must be a number (e.g. 2500)") from None
-    if target is not None and target <= 0:
-        target = None
+    target = target_price(body.get("target"))
     if len(db.watches()) >= MAX_WATCHES:
         raise HTTPException(400, f"At most {MAX_WATCHES} products can be watched. Remove one first.")
     opts = watch_opts(body)
