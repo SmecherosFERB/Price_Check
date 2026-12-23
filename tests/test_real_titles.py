@@ -4,7 +4,7 @@ import pytest
 import db
 import stores
 from app import sh_reject_reason
-from matching import parse_price, reject_reason
+from matching import correct_query, parse_price, reject_reason
 
 OK = [
     ("televizor lg oled 55", "Televizor LG OLED55B6ELC 55inch 138cm OLED 4K 120Hz Negru"),
@@ -152,3 +152,17 @@ def test_ads_for_sale_that_were_hidden():
     assert sh_reject_reason("iPhone 13 fără niciun defect") is None
     assert sh_reject_reason("Monitor LG 27 4K 240Hz Display Avariat!") == "broken / for parts"
     assert sh_reject_reason("iPhone 13 defect") == "broken / for parts"
+
+
+@pytest.mark.parametrize("q", ["tp link archer", "casio g shock", "fier calcat philips", "candy bianca", "hansa plita", "zotac 4070",
+                               "roborock qrevo", "steam deck oled", "sigma 18 50", "flex bosch", "perie dyson",
+                               "scaun gaming", "motor electric", "drone dji", "tablete copii"])
+def test_correct_words_are_left_alone(q):
+    vocab = {"acer": 50, "casti": 90, "fir": 4, "cannon": 3, "samsung": 200, "stream": 9, "desk": 7}
+    assert correct_query(q, vocab) == q
+
+
+def test_typos_are_fixed():
+    for wrong, right in [("samsng galaxi s24", "samsung galaxy s24"), ("aspiartor robot", "aspirator robot"),
+                         ("playstaion 5", "playstation 5"), ("frigidr lg", "frigider lg")]:
+        assert correct_query(wrong, {}) == right

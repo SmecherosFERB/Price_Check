@@ -2,6 +2,7 @@
 
 The word lists below deliberately stay Romanian (plus some English): they match the text of Romanian stores."""
 import difflib
+import os
 import re
 import unicodedata
 from functools import lru_cache
@@ -644,20 +645,40 @@ jbl bose sennheiser marshall beats anker baseus ugreen galaxy watch ultra laptop
 casti monitor tableta consola aspirator frigider imprimanta router camera aparat boxa difuzor smartwatch
 procesor placa video memorie ssd tastatura mouse microfon proiector drona trotineta bicicleta espressor
 cafetiera blender mixer friteuza cuptor microunde centrala aer conditionat masina spalat uscator
+nothing sonos roborock dreame tineco bambu creality zotac sapphire palit gainward inno3d powercolor noctua arctic
+deepcool cooler thermaltake seasonic fractal kingston crucial seagate sandisk synology toshiba western digital archer
+deco tapo mikrotik ubiquiti zyxel casio fossil suunto polar withings oura remington babyliss gillette sonicare
+lavazza sage smeg kitchenaid kenwood heinner vortex samus albalux tesla yale aqara sonoff shelly hoover bissell
+cecotec viomi mova laifen eufy reolink viewsonic benq mobiuz odyssey ultragear epson ecotank brother pixma laserjet
+makita dewalt milwaukee parkside karcher stihl metabo hilti ryobi einhell krups jura siemens liebherr candy daewoo
+zanussi hansa miele neff grundig segway ninebot kugoo navee instax polaroid sigma tamron tokina zeiss leica godox
+soundcore soundbar subwoofer amplificator pickup mackie yamaha pioneer denon onkyo steam deck quest meta oculus
+fier calcat perie epilator placa ondulator toaster prajitor fierbator cantar aragaz plita hota congelator lada
+bormasina ciocan rotopercutor polizor flex ferastrau surubelnita compresor generator scaun birou ghiozdan rucsac
+carte cartus toner hartie cablu incarcator husa folie baterie acumulator suport adaptor telecomanda antena
 """.split())
+
+
+def _common_words() -> frozenset:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "words.txt"), encoding="ascii") as f:
+        return frozenset(f.read().split())
+
+
+# ordinary words from store titles ("gaming", "motor"): correct as they are, but never offered as a correction
+COMMON_WORDS = _common_words()
 
 
 def correct_query(q: str, vocab: dict[str, int]) -> str:
     """Fix typos ("samsng" -> "samsung") using the known words.
-    Only fixes words of at least 4 letters, without digits, that are not in the vocabulary at all."""
+    Only fixes words of at least 4 letters (4-letter ones only by one replaced letter: "enko", not "fier" -> "fir"), without digits, that are not in the vocabulary at all."""
     words = norm(q).split()
     known = set(vocab) | KNOWN_WORDS
     out, changed = [], False
     for w in words:
-        if len(w) < 4 or has_digit(w) or w in known or w in COLOR_OF or w in SYNONYMS or w in FILLER_WORDS:
+        if len(w) < 4 or has_digit(w) or w in COMMON_WORDS or w in known or w in COLOR_OF or w in SYNONYMS or w in FILLER_WORDS:
             out.append(w)
             continue
-        cands = difflib.get_close_matches(w, [k for k in known if k[:1] == w[:1] and abs(len(k) - len(w)) <= 2],
+        cands = difflib.get_close_matches(w, [k for k in known if k[:1] == w[:1] and abs(len(k) - len(w)) <= (2 if len(w) > 4 else 0)],
                                           n=3, cutoff=0.75 if len(w) <= 5 else 0.8)
         if cands:
             best = max(cands, key=lambda c: (difflib.SequenceMatcher(None, w, c).ratio(), vocab.get(c, 0)))
