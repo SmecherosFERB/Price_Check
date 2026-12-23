@@ -89,6 +89,7 @@ _SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", 
 
 
 @lru_cache(maxsize=20000)
+@lru_cache(16384)  # the same titles come back every time another store answers
 def norm(text: str) -> str:
     text = re.sub(r"\[[^\]]*\bcases?\]", " ", text or "", flags=re.I)  # "[IPHONE 15 CASES]": the category, not the product
     text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
@@ -660,6 +661,7 @@ def is_out_of_stock(stock: str | None) -> bool:
 
 
 @lru_cache(maxsize=20000)
+@lru_cache(8192)
 def reject_reason(title: str, query: str, allow_accessories: bool, extra_accessories: frozenset = frozenset(),
                   blocked: frozenset = frozenset()) -> str | None:
     """Why a title does not match (None = it matches)."""
