@@ -139,7 +139,8 @@ FILLER_WORDS = {"pret", "preturi", "pretul", "ieftin", "ieftina", "ieftine", "ie
 
 
 # how people shorten names; stores only know the full ones
-SHORT_NAMES = ((re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \1"),
+SHORT_NAMES = ((re.compile(r"\bxm([3-6])\b", re.I), r"1000xm\1"),
+               (re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \1"),
                (re.compile(r"\bmbp\b", re.I), "macbook pro"), (re.compile(r"\bmba\b", re.I), "macbook air"),
                (re.compile(r"\b(s2[1-9]|note ?20)u\b", re.I), r"\1 ultra"), (re.compile(r"\bsg (s\d\d|a\d\d)\b", re.I), r"samsung galaxy \1"),
                (re.compile(r"\bapp (\d?) ?(?=pro|max)", re.I), r"airpods \1"), (re.compile(r"\b(\d\d) ?pm\b", re.I), r"\1 pro max"))
@@ -293,7 +294,7 @@ def query_groups(query: str) -> list[list[str]]:
         if tok.isdigit() and tokens[n + 1:n + 2] and tokens[n + 1] in VALUE_UNITS:  # "aer conditionat 12000 btu": a value, not part of the name
             groups.append([tok])
             continue
-        if groups and groups[-1][-1] in {"ryzen", "geforce", "radeon", "core", "intel", "xeon"} and re.match(r"\d{4}", tok):
+        if groups and groups[-1][-1] in {"ryzen", "geforce", "radeon", "core", "intel", "xeon"} and re.match(r"\d{4}", tok) or re.fullmatch(r"1000xm\d", tok):
             groups.append([tok])  # "ryzen 9800x3d" finds "Ryzen 7 9800X3D"
             continue
         if VALUE_RE.fullmatch(tok):  # "ups apc 700va"
@@ -373,7 +374,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
                                               and words[k + 1] == "cm"):
                 return True
         return False
-    if len(group) == 1 and re.fullmatch(r"xm\d", target) and any(re.fullmatch(r"(?:w[hf])?1000" + target, w) for w in words):
+    if len(group) == 1 and re.fullmatch(r"(?:1000)?xm\d", target) and any(re.fullmatch(r"(?:w[hf])?1000" + target[-3:], w) for w in words):
         return True  # "sony xm5" finds "WH-1000XM5"
     if re.fullmatch(r"\d{3,4}w", target) and any(re.fullmatch(r"[a-z]+" + target, w) for w in words):
         return True  # "Sursa MSI MAG A850W"
@@ -772,6 +773,8 @@ def missing_group(title: str, query: str) -> str | None:
         words = words[1:]  # "Vand sau schimb iPhone 13"
     if "schimb" in words:  # "Ryzen 7 7700X schimb cu 7800X3D": what is wanted in exchange is not for sale
         words = words[:words.index("schimb")]
+    if "diferenta" in words:  # "7800X3D + diferenta cu 9800X3D"
+        words = words[:words.index("diferenta")]
     qwords = set(norm(query).split())
     if qwords & {"laptop", "notebook"} and "laptop" not in words and "notebook" not in words and {"sistem", "desktop", "tower"} & set(words):
         return 'missing "laptop"'
