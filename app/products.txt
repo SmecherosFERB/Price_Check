@@ -1,0 +1,105 @@
+# Known products for the autocomplete, one family per line: "name: version, version". "-" is the name alone.
+# Within a line the order is the order in which they are offered.
+Apple iPhone: 17, 17 Pro, 17 Pro Max, Air, 16, 16 Pro, 16 Pro Max, 16 Plus, 16e, 15, 15 Pro, 15 Pro Max, 15 Plus, 14, 14 Pro, 14 Pro Max, 14 Plus, 13, 13 Pro, 13 Pro Max, 13 mini, 12, 12 Pro, 12 mini, 11, 11 Pro, SE
+Samsung Galaxy: S25, S25 Ultra, S25 Plus, S25 Edge, S25 FE, S24, S24 Ultra, S24 Plus, S24 FE, S23, S23 Ultra, S23 FE, S22, S22 Ultra, S21, S21 FE, A56, A55, A36, A35, A26, A16, A15, Z Fold7, Z Flip7, Z Fold6, Z Flip6
+Samsung Galaxy Tab: S10 Ultra, S10 Plus, S10 FE, S9, S9 FE, S6 Lite, A9 Plus, A9
+Samsung Galaxy Watch: 8, 8 Classic, 7, Ultra, 6, 6 Classic
+Samsung Galaxy Buds: 3 Pro, 3, FE, 2 Pro
+Xiaomi: 15, 15 Ultra, 15T, 15T Pro, 14, 14 Ultra, 14T, 14T Pro, 13T, 13T Pro, Pad 7, Pad 7 Pro, Pad 6, Smart Band 9, Watch S4
+Xiaomi Redmi Note: 14, 14 Pro, 14 Pro Plus, 13, 13 Pro, 13 Pro Plus, 12
+Xiaomi Redmi: 14C, 13C, Pad 2, Pad SE, Buds 6 Pro
+Xiaomi Poco: F7, F7 Pro, F7 Ultra, X7, X7 Pro, F6, F6 Pro, X6 Pro, M7 Pro
+Xiaomi Electric Scooter: 4 Pro, 4 Ultra, 4 Lite, 4
+Google Pixel: 10, 10 Pro, 10 Pro XL, 9, 9 Pro, 9 Pro XL, 9a, 8, 8 Pro, 8a, 7a, Watch 3, Buds Pro 2
+OnePlus: 13, 13R, 12, 12R, Nord 5, Nord 4, Buds Pro 3
+Huawei: Pura 80 Pro, Pura 70, Pura 70 Pro, P60 Pro, Watch GT 5, Watch GT 5 Pro, Watch GT 6, Watch Fit 4, FreeBuds Pro 4, MatePad 11.5, MateBook D16
+Honor: 400, 400 Pro, 200, 200 Pro, Magic 7 Pro, Magic 7 Lite, Magic V3, X9c
+Motorola: Edge 60 Pro, Edge 60, Edge 50 Pro, Razr 60 Ultra, Razr 60, Razr 50, Moto G85, Moto G56
+Oppo: Find X8 Pro, Reno 13, Reno 13 Pro, Reno 12, Enco Air4 Pro, Enco Buds3 Pro, Watch X2
+Realme: GT 7, GT 7 Pro, 14 Pro, 14 Pro Plus, 12 Pro
+Nothing Phone: 3, 3a, 3a Pro, 2a, 2
+Nothing Ear: -, a, 3
+Apple iPad: Air 11, Air 13, Pro 11, Pro 13, mini, A16
+Apple MacBook: Air M4, Air 13 M4, Air 15 M4, Air M3, Air M2, Air M1, Pro 14 M5, Pro 14 M4, Pro 14 M4 Pro, Pro 16 M4 Pro, Pro 14 M3
+Apple Watch: Series 11, Series 10, Ultra 3, Ultra 2, SE 3, SE, Series 9
+Apple AirPods: Pro 3, Pro 2, 4, Max, 3
+Apple: AirTag, Pencil Pro, TV 4K, HomePod mini, Mac mini M4, iMac M4, Studio Display, Magic Keyboard, Magic Mouse
+Sony PlayStation: 5, 5 Slim, 5 Pro, Portal, 4 Pro, 4 Slim, VR2
+PS5: controller DualSense, DualSense Edge
+Sony: WH-1000XM6, WH-1000XM5, WH-1000XM4, WH-CH720N, WF-1000XM5, WF-C700N, A7 IV, A7 III, A7C II, A6700, ZV-E10 II, ZV-1
+Microsoft Xbox: Series X, Series S, Elite Series 2, Wireless Controller
+Microsoft Surface: Pro 11, Pro 12, Laptop 7, Laptop Go 3
+Nintendo Switch: 2, OLED, Lite, 2 Pro Controller
+Steam Deck: OLED, OLED 512GB, OLED 1TB, LCD
+Asus ROG: Ally X, Ally, Strix G16, Zephyrus G14, Zephyrus G16
+Asus: Vivobook 15, Vivobook 16, Zenbook 14, Zenbook 14 OLED, TUF Gaming A15, TUF Gaming F16
+Lenovo: Legion 5, Legion Pro 5, Legion Go, Legion Go S, LOQ 15, IdeaPad Slim 3, IdeaPad Slim 5, ThinkPad X1 Carbon, ThinkPad T14, ThinkPad E16, Yoga Slim 7, Tab P12
+HP: Victus 15, Victus 16, Omen 16, Pavilion 15, EliteBook 840, ProBook 450, LaserJet, OfficeJet Pro, Smart Tank
+Dell: XPS 13, XPS 14, Latitude 5440, Inspiron 15, Alienware m16, UltraSharp U2723QE
+Acer: Nitro V 15, Nitro 5, Aspire 5, Aspire 3, Swift 14, Predator Helios Neo 16
+MSI: Katana 15, Cyborg 15, Thin 15, Raider, Claw 8
+Meta Quest: 3, 3S, 2
+Laptop: gaming, Lenovo, Asus, HP, Dell, Acer, Apple MacBook, ultrabook, 16GB RAM, RTX 4060
+Nvidia GeForce RTX: 5090, 5080, 5070 Ti, 5070, 5060 Ti, 5060, 4090, 4080 Super, 4070 Super, 4070, 4060 Ti, 4060, 3060
+AMD Radeon RX: 9070 XT, 9070, 9060 XT, 7900 XTX, 7800 XT, 7700 XT, 7600
+AMD Ryzen: 7 9800X3D, 7 7800X3D, 9 9950X3D, 9 9900X, 7 9700X, 5 9600X, 7 5700X3D, 5 7600X, 5 7600, 5 5600X, 5 5600
+Intel Core: Ultra 7 265K, Ultra 9 285K, Ultra 5 245K, i9-14900K, i7-14700K, i5-14600K, i5-14400F, i5-12400F
+SSD Samsung: 990 Pro 2TB, 990 Pro 1TB, 990 EVO Plus 1TB, 990 EVO Plus 2TB, 870 EVO 1TB
+SSD: 1TB NVMe, 2TB NVMe, Kingston NV3 1TB, WD Black SN850X 1TB, Crucial P3 Plus 1TB, extern 1TB
+Hard disk extern: 1TB, 2TB, 4TB, WD Elements, Seagate Expansion
+Televizor: LG OLED 55, LG OLED 65, LG 55, Samsung 55, Samsung 65, Samsung QLED 55, Samsung The Frame 55, Philips Ambilight 55, Sony Bravia 55, TCL 55, Hisense 55, 4K 43
+LG OLED: C5 55, C5 65, C4 55, C4 65, B4 55, G5 65
+Monitor: gaming 27 144Hz, 4K 27, 32 4K, ultrawide 34, LG UltraGear 27, Samsung Odyssey G5, Samsung Odyssey G7, Dell 27, AOC 24G2, BenQ Zowie
+Casti: Sony WH-1000XM5, Sony WH-1000XM6, Bose QuietComfort Ultra, JBL Tune 770NC, Sennheiser Momentum 4, wireless, gaming, Logitech G733, HyperX Cloud III, SteelSeries Arctis Nova 7, Marshall Major V, Soundcore Liberty 4
+Boxa portabila: JBL Charge 6, JBL Flip 7, JBL Xtreme 4, Marshall Emberton III, Sony ULT Field 1, Bose SoundLink Flex
+JBL: Charge 6, Charge 5, Flip 7, Flip 6, Xtreme 4, Xtreme 3, Boombox 3, Go 4, Clip 5, PartyBox 110, PartyBox Encore, Tune 770NC, Live Pro 2
+Sonos: Era 100, Era 300, Beam, Arc Ultra, Move 2, Roam 2
+Mouse Logitech: MX Master 3S, MX Master 4, MX Anywhere 3S, G Pro X Superlight 2, G502 X, G305, G203, M185
+Logitech: MX Keys S, MX Master 3S, G Pro X Superlight 2, G915, G29, C920, Brio
+Razer: DeathAdder V3, Viper V3 Pro, Basilisk V3, BlackWidow V4, Huntsman, Kraken V4
+Tastatura: mecanica, wireless, gaming, Logitech MX Keys, Keychron K2, Razer BlackWidow
+Router: wireless, TP-Link Archer AX55, TP-Link Archer AX73, Asus RT-AX58U, mesh, 4G, 5G
+TP-Link: Deco X50, Deco X20, Archer AX55, Archer AX73, Tapo C200, Tapo C210
+Imprimanta: HP LaserJet, Canon Pixma, Epson EcoTank L3250, Brother, laser color, multifunctionala, 3D
+Bambu Lab: A1, A1 mini, P1S, P2S, X1 Carbon
+Synology: DS224+, DS225+, DS423+, DS925+, DS124
+GoPro: Hero 13 Black, Hero 12 Black, Hero 11 Black, Hero, Max
+DJI: Mini 5 Pro, Mini 4 Pro, Mini 4K, Mini 3, Neo, Neo 2, Air 3S, Mavic 4 Pro, Flip, Avata 2, Osmo Pocket 3, Osmo Action 5 Pro, Osmo Action 4, Osmo Mobile 7, Mic 2, Mic Mini
+Insta360: X5, X4, Ace Pro 2, Go 3S
+Canon: EOS R50, EOS R6 Mark II, EOS R8, EOS R10, EOS R7, EOS R5, EOS R100, RF 50mm 1.8, G7 X Mark III
+Nikon: Z6 III, Z5 II, Z50 II, Z8, Zf, Z30
+Fujifilm: X100VI, X-T5, X-T50, X-S20, X-M5, Instax Mini 12, Instax Mini Evo
+Garmin: Fenix 8, Fenix 7, Forerunner 265, Forerunner 965, Forerunner 165, Forerunner 570, Venu 3, Vivoactive 6, Instinct 3, Edge 1050, Edge 540
+Amazfit: Bip 6, GTR 4, GTS 4, T-Rex 3, Balance 2
+Ceas smartwatch: Samsung, Garmin, Apple Watch, Huawei, Amazfit
+Kindle: Paperwhite, Paperwhite 12, Colorsoft, Scribe, -
+Kobo: Clara Colour, Libra Colour
+Tableta: Samsung, Apple iPad, Lenovo, Xiaomi Pad 7, copii
+Telefon: Samsung, iPhone, Xiaomi, Motorola, Google Pixel, Honor
+Aspirator: robot, vertical, Dyson V15, Dyson V8, Rowenta X-Force, Karcher, cu sac, fara sac, umed uscat, cu spalare
+Aspirator robot: Roborock, Dreame, Xiaomi, iRobot Roomba, Ecovacs
+Dyson: V15 Detect, V12 Detect Slim, V8, Gen5detect, Airwrap, Supersonic, Airstrait
+Roborock: S8, S8 MaxV Ultra, Qrevo, Qrevo Curv, Saros 10, Q7 Max
+Dreame: X50 Ultra, L40 Ultra, L20 Ultra, L10s Ultra, H14 Pro
+Airfryer: Philips, Philips XXL, Ninja, Tefal, Cosori, Xiaomi
+Ninja: Foodi, Creami, Air Fryer Max XL, Double Stack
+Espressor: DeLonghi Magnifica, DeLonghi Dinamica, Philips 2200, Philips LatteGo, Krups, Nespresso Vertuo, Jura E8, Sage Barista, automat
+Robot de bucatarie: Bosch MUM5, KitchenAid Artisan, Kenwood, Heinner
+Fier de calcat: Tefal, Philips, Braun, cu abur
+Statie de calcat: Philips, Tefal, Braun
+Philips: OneBlade, Sonicare, Hue, Airfryer XXL, LatteGo, Ambilight 55, Series 9000
+Oral-B: iO 9, iO 6, iO 3, Pro 3
+Masina de spalat: Samsung, LG, Bosch, Beko, Whirlpool, Arctic, 8 kg, 9 kg, rufe slim
+Masina de spalat vase: Bosch, Beko, Whirlpool, incorporabila
+Uscator de rufe: Beko, Bosch, Samsung, LG
+Frigider: Samsung, Arctic, Beko, LG, Bosch, side by side, No Frost
+Cuptor cu microunde: Samsung, LG, Heinner, incorporabil
+Aer conditionat: 12000 BTU, 9000 BTU, 18000 BTU, Daikin, Gree, Samsung, portabil
+Trotineta electrica: Xiaomi 4 Pro, Xiaomi, Segway Ninebot Max G2, Segway Ninebot, Kukirin G2
+Segway Ninebot: Max G2, E2 Pro, F3, ZT3 Pro
+Bicicleta: electrica, MTB, copii
+Bormasina: Bosch, Makita, cu acumulator, DeWalt
+Makita: DHP485, DHP486, DLX2131, DGA504, DTD153
+Karcher: K2, K3, K4, K5, K7, WD 3, SC 3
+Lego: Technic, Star Wars, City, Ninjago, Creator, Icons, Harry Potter, Speed Champions
+Scaun: gaming, birou, ergonomic, auto copii

@@ -624,6 +624,11 @@ def matches(title: str, query: str, allow_accessories: bool) -> bool:
 _SKU_RE = re.compile(r"^(?=.*\d)(?=.*[A-Z])[A-Z0-9-]{5,}$")
 
 
+def is_code(word: str) -> bool:
+    """A manufacturer's code ("XN9018", "GPA-14"), which says nothing to a person."""
+    return bool(_SKU_RE.match(word))
+
+
 def model_name(title: str) -> str:
     """'Casti OPPO Enco Air5 Pro ETEL1, True Wireless, ANC' -> 'OPPO Enco Air5 Pro'."""
     t = re.split(r",|\s[-–|]\s|\(|/\s", title or "")[0]
@@ -672,6 +677,46 @@ def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 
             scored.append((s, len(name), name))
     scored.sort(key=lambda x: (-x[0], x[1]))
     return [n for _, _, n in scored[:limit]]
+
+
+def _known_products() -> list[tuple[str, str]]:
+    out = []
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "products.txt"), encoding="utf-8") as f:
+        for line in f:
+            family, _, versions = line.strip().partition(":")
+            if not versions or line.startswith("#"):
+                continue
+            out += [(n, norm(n)) for n in (family if v.strip() == "-" else f"{family} {v.strip()}" for v in versions.split(","))]
+    return out
+
+
+KNOWN_PRODUCTS = _known_products()
+
+
+def complete(query: str, names=(), limit: int = 8) -> list[str]:
+    """Names that contain every typed word, the last one possibly half-typed: `names` first, then the known products."""
+    qw = norm(query).split()
+    if not qw:
+        return []
+    last = qw[-1]
+    out, seen = [], {" ".join(qw)}
+    for group in ([(n, norm(n)) for n in names], KNOWN_PRODUCTS):
+        found = []
+        for name, key in group:
+            words = key.split()
+            if any(w.startswith("play") for w in qw):  # norm() writes "PlayStation 5" as "ps5", but not the half-typed one
+                words = re.findall(r"[a-z0-9]+", name.lower())
+            if key in seen or not all(w in words or SYNONYMS.get(w, set()) & set(words) for w in qw[:-1]):
+                continue
+            at = next((i for i, w in enumerate(words) if w.startswith(last) and (w == last or w not in qw[:-1])), None)
+            if at is None:
+                continue
+            seen.add(key)
+            # "ip" -> what starts with it (or has only the brand before it) goes first; "s2" -> an exact word goes first
+            found.append((at > len(qw), last not in words, name))
+        found.sort(key=lambda x: x[:2])
+        out += [n for *_, n in found]
+    return out[:limit]
 
 
 def did_you_mean(query: str, titles, limit: int = 5) -> list[str]:
@@ -754,7 +799,7 @@ def _common_words() -> frozenset:
 
 
 # ordinary words from store titles ("gaming", "motor"): correct as they are, but never offered as a correction
-COMMON_WORDS = _common_words()
+COMMON_WORDS = _common_words() | {w for _, key in KNOWN_PRODUCTS for w in key.split()}
 
 
 def _typos_apart(a: str, b: str) -> int:

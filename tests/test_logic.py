@@ -7,7 +7,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 from bs4 import BeautifulSoup  # noqa: E402
 
-from matching import (correct_query, did_you_mean, is_accessory, is_out_of_stock, is_refurbished, matches, model_name,  # noqa: E402
+from matching import (complete, correct_query, did_you_mean, is_accessory, is_out_of_stock, is_refurbished, matches, model_name,  # noqa: E402
                       parse_price, price_from_element, rank_suggestions, reject_reason, word_set)
 
 
@@ -113,3 +113,24 @@ def test_did_you_mean_completes_the_name():
     titles = ["Synology DiskStation DS224+ NAS Intel Celeron", "NAS Synology DS224+ 2GB", "NAS Synology DS225+"]
     assert did_you_mean("synology ds224", titles)[0] == "synology ds224 plus"
     assert matches(titles[0], "synology ds224 plus", False)
+
+
+@pytest.mark.parametrize("typed, first", [("iphone 1", "Apple iPhone 17"), ("casti s", "Casti Sony WH-1000XM5"), ("gopro", "GoPro Hero 13 Black"),
+                                          ("rtx 5070 t", "Nvidia GeForce RTX 5070 Ti"), ("playst", "Sony PlayStation 5"), ("tv lg", "Televizor LG OLED 55"),
+                                          ("airf", "Airfryer Philips"), ("ps5 p", "Sony PlayStation 5 Pro")])
+def test_autocomplete_knows_common_products(typed, first):
+    assert complete(typed)[0] == first
+
+
+def test_autocomplete_offers_own_searches_first_and_nothing_unrelated():
+    assert complete("iph", ["iphone 13 128gb", "samsung s24"])[0] == "iphone 13 128gb"
+    assert complete("qwzx") == [] and complete("") == []
+    assert all("oppo" in n.lower() for n in complete("opp"))
+
+
+def test_known_products_find_themselves():
+    """Every name offered must survive a search for it: not corrected into another word, and matching itself."""
+    from matching import KNOWN_PRODUCTS
+    for name, _ in KNOWN_PRODUCTS:
+        assert correct_query(name, {}) == name, name
+        assert matches(name, name, False), name

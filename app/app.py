@@ -21,9 +21,9 @@ import db
 import detect
 import fetcher
 import fx
-from matching import (COLOR_OF, clean_query, correct_query, did_you_mean, fallback_queries, is_accessory, is_out_of_stock,
+from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, is_accessory, is_out_of_stock,
                       is_refurbished, missing_group, model_name, names_a_model, norm, rank_suggestions, reject_reason,
-                      relaxed_query, relevance, word_set)
+                      relaxed_query, relevance, is_code, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
 
@@ -677,6 +677,7 @@ async def web_suggestions(q: str, settings: dict) -> list[str] | None:
     return found
 
 
+SITE_NAME = re.compile(r"\.(?:ro|com|eu)\b", re.I)  # "Laptop-direct.ro" among ShopMania's names
 _suggest_cache: dict[str, tuple[float, list]] = {}
 
 
@@ -694,9 +695,12 @@ async def api_suggest(request: Request, q: str = Query("", max_length=100), loca
         popular = [p["q"] for p in db.popular_searches(8, with_results=True)]
         return {"query": q, "suggestions": [], "popular": popular}
     known = db.names_like(words[:-1] + ([words[-1]] if len(words[-1]) >= 2 else []))
-    known += [p["q"] for p in db.popular_searches(200, with_results=True)]
+    searched = [p["q"] for p in db.popular_searches(200, with_results=True)]
+    known += searched
+    best = complete(q, searched)
     remote = []
-    if settings["suggest_from_web"] and not local and len("".join(words)) >= 3:
+    # enough good names already: no need to bother ShopMania
+    if settings["suggest_from_web"] and not local and len(best) < 6 and len("".join(words)) >= 3:
         key = " ".join(words)
         hit = _suggest_cache.get(key)
         if hit and time.time() - hit[0] < 3600:
@@ -708,7 +712,10 @@ async def api_suggest(request: Request, q: str = Query("", max_length=100), loca
             if len(_suggest_cache) > 2000:
                 _suggest_cache.pop(next(iter(_suggest_cache)))
     pool = [n for n in known + remote if not is_accessory(n, q)]
-    return {"query": q, "suggestions": rank_suggestions(q, pool, limit=8)}
+    have = {norm(b) for b in best}
+    more = [n for n in rank_suggestions(q, pool, limit=16) if norm(n) not in have and not SITE_NAME.search(n)
+            and not (len(best) >= 3 and any(is_code(w) and norm(w) not in q.lower() for w in n.split()))]
+    return {"query": q, "suggestions": (best + more)[:8]}
 
 
 MAX_WATCHES = 200
