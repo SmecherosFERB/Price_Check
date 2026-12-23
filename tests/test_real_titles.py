@@ -397,6 +397,8 @@ def test_wrong_dedeman_history_is_removed_once():
     ("logitech mx keys", "Taste Logitech MX Keys (clasic, S sau for business)", False),
     ("kobo libra", "Kobo Stylus 2, nou, sigilat, compatibil cu Kobo Libra Colour", False),
     ("rx 9070 xt", "Alphacool Core RX 9070 XT TUF + Prime (transparent/chrome, incl. backplate)", False),
+    ("logitech mx keys", "Tastatura Wireless pentru Mac LOGITECH MX KEYS S", True),
+    ("mac mini", "Hub USB-C pentru Mac mini M4", False),
     ("steam deck oled", "SteamDeck Oled 512GB NOU", True),
     ("steam deck oled", "Steam Deck OLED 1TB – ca nou, baterie 100%, husă + încărcător", True),
     ("steam deck oled", "Steam Deck OLED husa transport", False),

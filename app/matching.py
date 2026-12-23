@@ -25,7 +25,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
 # "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
 USE_WORDS = {"incalzire", "incalzirea", "calorifer", "calorifere", "centrala", "barba", "zona", "corp", "par", "fata", "gaming", "jocuri", "birou", "office", "copii", "copil", "scoala", "seniori", "varstnici", "barbati", "femei",
-             "bunici", "podea", "perete", "tavan", "camera", "camere", "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori", "somn", "golf", "ciclism", "triatlon", "apa", "camion", "rulota", "alergare", "inot", "calatorie", "calatorii", "muzica", "filme", "streaming"}
+             "bunici", "podea", "perete", "tavan", "camera", "camere", "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori", "somn", "golf", "mac", "windows", "ciclism", "triatlon", "apa", "camion", "rulota", "alergare", "inot", "calatorie", "calatorii", "muzica", "filme", "streaming"}
 
 # accessories that are products of their own elsewhere (a keyboard is an accessory only when a tablet is searched)
 FAMILY_ACCESSORIES = (
@@ -685,7 +685,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
                                           for i, w in enumerate(words[:at])):
             return True
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
-           and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 1:i + 2]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS)
+           and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 1:i + 2]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
            for i, w in enumerate(words[:3])):
         return True
     # "Scaun Gaming Covor pentru scaun gaming": whatever stands before "for <the searched thing>" is made for it
@@ -711,7 +711,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     # "X pentru <searched product>": the linking word appears before the first searched word
     if qn and not (qwords & FOR_WORDS):
         first = next((i for i, w in enumerate(words) if w == qn[0] or w.startswith(qn[0])), None)
-        if first is not None and any(w in FOR_WORDS and words[i + 1] not in USE_WORDS for i, w in enumerate(words[:first])):
+        if first is not None and any(w in FOR_WORDS and words[i + 1] not in USE_WORDS - ({"mac", "windows"} & qwords) for i, w in enumerate(words[:first])):
             return True
     return False
 
