@@ -338,12 +338,14 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
         if inch.group(1) in {"11", "13", "14", "15", "16"} and any(re.fullmatch(r"\d\d(?:p\d)?inch", w) for w in words):
             return any(re.fullmatch(inch.group(1) + r"(?:p\d)?inch", w) for w in words)  # "MacBook Pro 16", ... 14 nuclee"
         cm = round(int(inch.group(1)) * 2.54)
-        sizes = {f"{c}cm" for c in range(cm - 1, cm + 2)}
+        sizes = {f"{c}cm" for c in range(cm - 2, cm + 2)}
         sizes |= {f"{inch.group(1)}p{d}inch" for d in range(1, 10)} if inch.group(1) in {"13", "14", "15", "16"} else set()
         sizes |= {"24": {"23p8inch"}, "27": {"26p5inch"}, "32": {"31p5inch"}}.get(inch.group(1), set())  # how makers write them
         size = inch.group(1)
         code = re.compile(rf"[a-z]{{0,5}}{size}(?:[a-z]{{1,4}}\d\w*)?|[a-z]{{1,5}}{size}[a-z]{{1,2}}|{size}[qu]")  # "OLED55B6ELC", "55B65LA", "55", "M32U"
         for k, w in enumerate(words):
+            if w == size and words[k + 1:k + 2] == ["cm"] and f"{w}cm" not in sizes:
+                continue  # "55 cm" is a 22 inch TV
             if w == target or w in sizes or code.fullmatch(w) or (w.isdigit() and f"{w}cm" in sizes and k + 1 < len(words)
                                               and words[k + 1] == "cm"):
                 return True
@@ -384,7 +386,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
 TRAILING_ACCESSORY = {"obal", "pouzdro", "kryt", "hulle", "huelle", "schutzhulle", "funda", "custodia", "sklo",
                       "case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
                       "huse", "folii", "tempered", "acopera", "acoperire", "etui", "toc", "breloc", "keychain",
-                      "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska"}  # (the last ones: Hungarian)
+                      "charm", "sleeve", "pouch", "cage", "tok", "vedotok", "taska", "hordtaska", "holder", "nakladki"}  # (the last ones: Hungarian)
 CHARGING_WORDS = {"charging", "in", "incarcare", "magsafe", "wireless", "usb", "c", "lightning", "cu", "plus", "si", "bonus",
                   "with", "including", "include", "z", "s", "easy",
                   "aluminum", "aluminium", "titanium", "steel", "stainless"}  # "Silver aluminum case": the watch itself
@@ -395,7 +397,7 @@ GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gif
 # "iPhone 13, cutie, accesorii" is the phone itself)
 LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
               "lot", "schimb", "ofer", "apple", "samsung"}
-PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "topcase", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "topcase", "receiver", "tigaie", "tigai", "oala", "cratita", "maner", "extensie", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
@@ -551,6 +553,11 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if qwords & GAMES:  # "Joc GTA V PS4"
         qwords |= {"joc", "jocuri", "jocul"}
+    # "Adaptor acumulator Einhell la Bosch", "Rode Interview Micro Adaptor Microfon"
+    if "adaptor" in words and not qwords & {"adaptor", "incarcator", "charger", "card", "cititor"}:
+        at = words.index("adaptor")
+        if "cu" not in words[:at] and at < 5 and at + 1 < len(words) and words[at + 1] in qwords | {w for x in qwords for w in SYNONYMS.get(x, ())}:
+            return True
     own = searched_accessory(query)
     if own:  # an accessory is what is searched: the title only has to name it before any other accessory
         for i, w in enumerate(words[:7]):
@@ -563,6 +570,11 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if words[:1] and words[0] in ACCESSORY_NAMES and any(w == words[0] and i and qn[i - 1] == "cu" for i, w in enumerate(qn)):
         return True
     if "3mk" in words and "3mk" not in qwords and "cu" not in words:  # "Samsung Galaxy S23 Ultra - 3mk ARC+": a screen protector
+        return True
+    if any(w.startswith("inchiri") for w in words) or ({"purificator"} & qwords and "filtru" in words and "filtru" not in qwords
+                                                       and nxt_is(words, words.index("filtru"), "antibacterian", "anti", "standard", "rezerva")):
+        return True  # "Dezumidificator de inchiriat", "Purificator de aer Filtru antibacterian"
+    if qwords & {"laptop", "notebook"} and not qwords & {"memorie", "ram", "ssd", "tastatura"} and words[:1] and words[0] in {"memorie", "memorii", "ram", "ssd", "tastatura", "cooler"}:
         return True
     if "selfie" in words and "stick" in words and "selfie" not in qwords and "cu" not in words[:words.index("selfie")]:
         return True
@@ -717,6 +729,8 @@ def missing_group(title: str, query: str) -> str | None:
     if {"uscator", "rufe"} <= qwords and not {"pliabil", "suport"} & qwords and "electric" not in words and (
             {"pliabil", "umbrela", "extensibil", "telescopic"} & set(words) or "tip suport" in " ".join(words)):
         return "is a drying rack"
+    if "tableta" in qwords and not {"grafica", "desen", "scris"} & qwords and {"grafica", "desen", "scris", "creativa"} & set(words[:5]):
+        return "is a drawing tablet"
     if "macbook" in words:  # "MacBook Air 2017, SSD M2 128GB": the slot of the disk, not the processor
         words = [w for i, w in enumerate(words) if not (w == "m2" and i and (words[i - 1] == "ssd" or re.fullmatch(r"\d*(gb|tb)", words[i - 1]))
                                                         and "m2" not in words[:i])]
