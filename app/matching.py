@@ -39,7 +39,7 @@ FAMILY_ACCESSORIES = (
 CONSOLE_WORDS = {"nintendo", "switch", "ps4", "ps5", "playstation", "xbox", "sony", "microsoft", "consola", "series", "one",
                  "oled", "slim", "pro", "lite", "digital", "x", "s"}
 # what may stand before the console name when the console itself is sold
-CONSOLE_LEAD = {"consola", "console", "pachet", "bundle", "urgent", "stare", "perfecta", "impecabila", "ca", "sigilat",
+CONSOLE_LEAD = {"amanet", "consola", "console", "pachet", "bundle", "urgent", "stare", "perfecta", "impecabila", "ca", "sigilat",
                 "sigilata", "resigilat", "modat", "portabila", "gaming"}
 DRONE_CAMERA = {"dji", "drona", "gopro", "insta360"}
 CASE_MATERIALS = {"titanium", "aluminium", "argintie", "neagra", "otel", "aliaj", "titan", "aluminiu", "inoxidabil", "metal", "metalica", "plastic", "ceramica", "din"}
@@ -84,15 +84,21 @@ def norm(text: str) -> str:
     text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
     text = re.sub(r"\+\s*\d{0,2}\s*(?=(?:hus|foli|carcas)\w+)", " cu ", text, flags=re.I)  # "14T Pro + 5 Huse"
     text = re.sub(r"\s\+\s*(?=[^\W\d])", " cu ", text)  # "XM5 + Case" = "XM5 cu Case" ("Pro+" stays "pro plus")
+    text = re.sub(r"[™®©•·●|‐‑‒–—―]", " ", text)  # "Ryzen™ 7", "256GB•Bateria": must not glue two words together
     text = unicodedata.normalize("NFKD", text.replace("ł", "l")).encode("ascii", "ignore").decode().lower()
     text = re.sub(r"(?<=[a-z0-9])\+", " plus", text)  # "S24+" -> "s24 plus", "Pro+" -> "pro plus"
     text = re.sub(r"(?<=\d)(pro|max|plus|ultra|lite|mini)\b", r" \1", text)  # "5pro" -> "5 pro"
+    text = re.sub(r"(?<=\d{4})(ti|super|xtx|xt|btu)\b", r" \1", text)  # "RTX 5070Ti", "12000BTU"
+    text = re.sub(r"\b(airpods|ipad|iphone|macbook)(pro|air|mini)\b", r"\1 \2", text)  # "AirpodsPro"
+    text = re.sub(r"\bgo pro\b", "gopro", re.sub(r"\bx box\b", "xbox", text))
+    text = re.sub(r"\bgopro (\d{1,2}) hero\b", r"gopro hero \1", text)
+    text = re.sub(r"(1000xm\d)[a-z]{1,2}\b", r"\1", text)  # "WH-1000XM5B", "WH-1000XM5SA": the color
     text = re.sub(r"\bf\s*/?\s*(\d+)[.,](\d)\b", r" \1 \2 ", text)  # "f/1.8", "F1.8" = "1.8"
     text = re.sub(r"\b(\d{1,2})[. ](\d{3})\s*btu\b", r"\1\2 btu", text)  # "12.000 BTU"
     text = re.sub(r"\b([a-z]+\d+[a-z]?)(iii|ii|iv)\b", r"\1 \2", text)  # "A7IV" = "A7 IV" (not "R50V", another camera)
     # generatii: "(2nd generation)", "gen 2", "generatia a 2-a", "2. gen" -> "2"
     text = re.sub(r"\(?\b(\d{1,2})\s*(?:st|nd|rd|th|\.)?\s*gen(?:eration|eratie|eratia)?\b\)?", r" \1 ", text)
-    text = re.sub(r"\(?\bgen(?:eration|eratia|eratie)?\s*(?:a\s+)?(\d{1,2})(?:\s*-?\s*a)?\b\)?", r" \1 ", text)
+    text = re.sub(r"\(?\bgen(?:eration|eratia|eratie)?\.?\s*(?:a\s+)?(\d{1,2})(?:\s*-?\s*a)?\b\)?", r" \1 ", text)
     text = re.sub(r"\bplay\s*station\s*(\d)\b", r"ps\1", text)  # "PlayStation 5" = "PS5"
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
@@ -319,6 +325,7 @@ GIFT_WORDS = {"cadou", "gratuit", "gratuita", "inclus", "inclusa", "bonus", "gif
 LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "original", "originala", "noua", "nou",
               "lot", "schimb", "ofer", "apple", "samsung"}
 PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "mufa", "conector", "buzzer", "sonerie", "ventilator",
+              "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
 PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
@@ -326,6 +333,7 @@ PART_PHRASES = (("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), 
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
                 ("perie", "laterala"), ("perie", "principala"),
+                ("unitate", "interna"), ("unitate", "externa"), ("unitate", "exterioara"),
                 ("camera", "principala"), ("buton", "home"), ("face", "id"), ("schimb", "ecran"), ("schimb", "display"))
 
 
@@ -455,6 +463,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     for i, w in enumerate(words):
         if w == "cu" and i > 2 and words[i + 1:i + 2] and words[i + 1] in ACCESSORY_WORDS:
             break  # "... 512GB cu folie, husa si incarcator": from here on, what comes with it
+        if w in {"impecabil", "impecabila", "garantie"} and i > 2:
+            break  # "Redmi Note 14 Pro impecabil 7 huse": a used device being described
         nxt = words[i + 1] if i + 1 < len(words) else ""
         if (w in TRAILING_ACCESSORY and w not in qwords and i > 0 and words[i - 1] not in CHARGING_WORDS
                 and nxt not in GIFT_WORDS and not (w == "carcasa" and CASE_MATERIALS & set(words[i + 1:i + 4]))):
@@ -526,8 +536,10 @@ def names_a_model(query: str) -> bool:
 def missing_group(title: str, query: str) -> str | None:
     """Explain why the title is another model: what is missing (missing "128gb") or which variant it is."""
     words = norm(title).split()
-    if "schimb" in words[2:]:  # "Ryzen 7 7700X schimb cu 7800X3D": what is wanted in exchange is not for sale
-        words = words[:words.index("schimb", 2)]
+    while words and words[0] in {"vand", "vind", "ofer", "sau", "ori", "si", "schimb", "de", "vanzare"}:
+        words = words[1:]  # "Vand sau schimb iPhone 13"
+    if "schimb" in words:  # "Ryzen 7 7700X schimb cu 7800X3D": what is wanted in exchange is not for sale
+        words = words[:words.index("schimb")]
     qwords = set(norm(query).split())
     # "Kindle Paperwhite 2024 (12th Gen)": the year must not come between the name and its number
     words = [w for w in words if w in qwords or not YEAR_RE.fullmatch(w)]
@@ -543,6 +555,9 @@ def missing_group(title: str, query: str) -> str | None:
                 continue
             # "Samsung S24" is a Samsung Galaxy S24
             if group == ["galaxy"] and "samsung" in title_brands and has_model:
+                continue
+            # "Procesor AMD Ryzen 7800X3D" for "ryzen 7 7800x3d": the full number says it all
+            if group[0] == "ryzen" and len(group) == 2 and "ryzen" in words and any(re.match(r"\d{4}", g[0]) for g in groups):
                 continue
             # "telefon", "casti", "laptop" may be missing from the title when the search also has a model with digits
             if len(group) == 1 and group[0] in CATEGORY_WORDS and (
