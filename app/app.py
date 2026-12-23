@@ -496,7 +496,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     }
 
 
-SH_FAKE = re.compile(r"\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|copie\s+(?:1\s*[:/]\s*1|fidel[aă])|"
+SH_FAKE = re.compile(r"\bc[aă][sșş]ti\b[^,]{0,20}\btip\s+(?:apple|samsung|airpods|jbl|sony|beats)\b|\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|copie\s+(?:1\s*[:/]\s*1|fidel[aă])|"
                      r"fake|contraf[aă]cut\w*)\b", re.I)
 SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[aă]m)|schimb(?!\W+(?:sau\W+)?v[aâ]nd))\b", re.I)
 NO_DEFECTS = re.compile(r"\b(?:f[aă]r[aă]|nu\s+are|niciun|nici\s+un|zero|0)\s+(?:\w+\s+){0,2}defect\w*", re.I)

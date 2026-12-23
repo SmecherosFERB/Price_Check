@@ -263,3 +263,8 @@ def test_errors_are_one_sentence():
     assert r.status_code == 422 and isinstance(r.json()["detail"], str)
     r = client.put("/api/admin/stores/f64", json={"platform": {"a": 1}})
     assert r.status_code == 400 and "platform" in r.json()["detail"]
+
+
+def test_headphones_of_the_kind_of_a_brand_are_copies():
+    assert appmod.SH_FAKE.search("Casti wireless tip Samsung Galaxy Buds 3 Pro Bluetooth 5.3")
+    assert not appmod.SH_FAKE.search("Casti Samsung Galaxy Buds 3 Pro, incarcare tip C")
