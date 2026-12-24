@@ -144,6 +144,8 @@ def norm(text: str) -> str:
     for rx, name in _SAME_THING:
         text = rx.sub(name, text)
     text = re.sub(r"\[[^\]]*\bcases?\]", " ", text or "", flags=re.I)  # "[IPHONE 15 CASES]": the category, not the product
+    if text and ("'" in text or "\u2019" in text or "`" in text):  # "L'Oréal" = "Loreal", "Levi's" = "Levis"
+        text = re.sub(r"\bl['\u2019`]\s?or(?=[eé]al)", "lor", re.sub(r"(?<=[a-z]{3})['\u2019`]s\b", "s", text, flags=re.I), flags=re.I)
     text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
     text = _SCREEN_RE.sub(lambda m: m[1] + "p" + m[2] + "inch ", text)  # "laptop 15.6": nothing else has such a size
     text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
@@ -233,6 +235,7 @@ SHORT_NAMES = (*BY_EAR,
                (re.compile(r"\b(?:ma[sș]in[aă]|aparat|automat) de (?:f[aă]cut )?cafea\b", re.I), "espressor"),
                (re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \1"),
                (re.compile(r"\bmbp\b", re.I), "macbook pro"), (re.compile(r"\bmba\b", re.I), "macbook air"),
+               (re.compile(r"\bloreal\b", re.I), "l'oreal"), (re.compile(r"\b(jack daniel|johnson|levi|kiehl|lay|hellmann|ballantine|church)s\b(?!')", re.I), r"\1's"),
                (re.compile(r"\b(s2[1-9]|note ?20)u\b", re.I), r"\1 ultra"), (re.compile(r"\bsg (s\d\d|a\d\d)\b", re.I), r"samsung galaxy \1"),
                (re.compile(r"\bapp (\d?) ?(?=pro|max)", re.I), r"airpods \1"), (re.compile(r"\b(\d\d) ?pm\b", re.I), r"\1 pro max"))
 

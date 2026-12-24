@@ -1031,3 +1031,12 @@ def test_what_people_buy_is_not_a_typing_mistake():
     for q in ("masa ping pong", "topor", "nuci", "miere", "canapele", "balerini"):
         assert correct_query(q, seen) == q
     assert correct_query("trambulna", seen) == "trambulina" and correct_query("cratta inox", seen) == "cratita inox"
+
+
+@pytest.mark.parametrize("title,query", [
+    ("Sampon L'Oréal Paris Elseve", "sampon loreal"), ("Sampon Loreal Paris", "sampon l'oreal"), ("Blugi Levi’s 501 Original", "blugi levis 501"),
+    ("Blugi Levis 501", "blugi levi's 501"), ("Whisky Jack Daniel's Honey", "whisky jack daniels"),
+])
+def test_names_with_an_apostrophe(title, query):
+    from matching import clean_query
+    assert reject_reason(title, clean_query(query), False) is None
