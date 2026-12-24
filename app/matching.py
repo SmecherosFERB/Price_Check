@@ -773,6 +773,10 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         at = next((i for i, w in enumerate(words) if w.startswith(qn[0][:5])), 99)
         if at > 3 and "pentru" not in words[:at] and {"aspirator", "masina", "bormasina", "polizor", "drujba", "trotineta", "bicicleta", "laptop"} & set(words[:at]):
             return True
+    # "aspirator cu filtru hepa": not "Filtru HEPA pentru aspirator"
+    comes_with = re.match(r"(\w+)(?: \w+){0,2} cu (acumulator|filtru|sac|ssd|incarcator|telecomanda|husa|perie|baterie|suport|curea|cablu|tastatura|ecran)\b", norm(query))
+    if comes_with and words[0].startswith(comes_with[2]) and not words[0].startswith(comes_with[1]):
+        return True
     # "Dezumidificator cu compresor", "Starter auto cu compresor": what is searched only comes with it
     at = words.index(qn[0]) if qn and qn[0] in words else 0
     if at >= 2 and words[at - 1] == "cu" and words[0] not in MAY_COME_WITH and not has_digit(qn[0]) \

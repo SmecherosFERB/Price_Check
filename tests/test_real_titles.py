@@ -923,3 +923,12 @@ def test_the_part_not_the_device_that_has_it(title, query, ok):
 ])
 def test_the_battery_or_the_filter_not_the_tool(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Filtru HEPA aspirator Albatros Siena si Imperia", "aspirator cu filtru hepa", False), ("Aspirator cu filtru HEPA Zelmer", "aspirator cu filtru hepa", True),
+    ("Acumulatori bormasina filetanta BOSCH", "bormasina bosch cu acumulator", False), ("Bormasina cu acumulator Bosch", "bormasina bosch cu acumulator", True),
+    ("Filtru HEPA pentru aspirator", "filtru hepa aspirator", True),
+])
+def test_the_device_with_a_part_not_the_part(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
