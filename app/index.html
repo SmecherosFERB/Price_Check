@@ -104,6 +104,11 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .errs{display:none;flex-basis:100%;flex-wrap:wrap;gap:4px 14px}.errs.open{display:flex}
 .dym{background:var(--warn-bg);border-radius:var(--r);padding:12px 14px;margin:10px 0;font-size:13.5px}
 .dym button{display:inline-flex;align-items:center;min-height:26px;margin:6px 6px 0 0;padding:4px 10px;text-align:left;line-height:1.3;max-width:100%;border-radius:7px;background:var(--panel);border:1px solid var(--line);cursor:pointer;text-decoration:none;font-size:12.5px;font-weight:550}
+.xbtn{border:0;background:none;padding:0 2px;color:var(--faint);font-size:12px;cursor:pointer;min-height:20px}.xbtn:hover{color:var(--bad);text-decoration:underline}
+.snack{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);background:var(--txt);color:var(--bg);border-radius:9px;padding:9px 14px;font-size:13px;box-shadow:var(--pop)}.snack[hidden]{display:none}
+.snack button{border:0;background:none;color:inherit;font-weight:650;text-decoration:underline;cursor:pointer;padding:2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
+.tags button{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--txt);font:inherit;font-size:12px;cursor:pointer}.tags button i{font-style:normal;color:var(--faint)}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
 .lims{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;color:var(--mut);font-size:13px}.lims b{color:var(--txt);font-weight:550;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 9px}
 .dym button:hover{border-color:var(--line2)}
 .also{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0 0;font-size:12.5px;color:var(--mut)}
@@ -261,12 +266,13 @@ details.hidden .r a{text-decoration:none}
         <option value="discount">discount</option><option value="store">store</option></select></label>
       <button type="button" class="star x" id="csvBtn" hidden title="Download the offers as a CSV file (Excel)"><svg viewBox="0 0 16 16"><path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>CSV</button>
       <button type="button" class="star" id="watchBtn" hidden><svg viewBox="0 0 16 16"><path d="M8 2.2l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 10.9l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span id="watchTxt">Watch price</span></button></div>
-    <div id="rEmpty"></div><div class="list" id="rList" hidden></div>
+    <div id="rTags"></div><div id="rEmpty"></div><div class="list" id="rList" hidden></div>
     <button type="button" class="star morebtn" id="more" hidden></button><div id="rMore"></div><div id="rHidden"></div>
   </div>
   <p class="foot">Prices are those shown by the stores at the time of the search and do not include shipping. Check the offer on the store's site before buying.</p>
 </main>
 
+<div class="snack" id="snack" role="status" hidden></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
   <div class="card"><button type="button" class="ghost x" id="mx" aria-label="Close" title="Close">✕</button><h3 id="mt"></h3><div id="mc"></div></div>
 </div>
@@ -312,7 +318,7 @@ $('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
 
 // ---------- options ----------
 let STORES=[], SH=[], selected=new Set(LS.get('stores',[])), shSelected=new Set(LS.get('shStores',[]));
-const state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:'',kind:'all',more:0,showErr:false,hf:''};
+const state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:'',kind:'all',tags:{},more:0,showErr:false,hf:''};
 function syncChips(){document.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked));$('shChip').classList.toggle('on',$('sh').checked);$('storesChip').classList.toggle('on',$('shopsOn').checked)}
 async function loadConfig(){
   const [cfg,stores]=await Promise.all([api('api/config'),api('api/stores')]);
@@ -423,7 +429,8 @@ function home(){
   ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderWatches(); loadQuick();
 }
 function note(html){part('rNote',html)}
-async function run({push=true}={}){
+/** quiet: the same search again, from what the stores already answered; the page changes only where something is different. */
+async function run({push=true,quiet=false}={}){
   const exact=exactNext; exactNext=false;
   const q=$('q').value.trim().replace(/\s+/g,' '); if(q.length<2){$('q').focus();return}
   acReq++; clearTimeout(acTimer); closeAc();
@@ -431,11 +438,12 @@ async function run({push=true}={}){
   $('q').blur(); document.body.classList.add('results'); addRecent(q); document.title=`${q} — PretRadar`;
   const url='?q='+encodeURIComponent(q);
   if(location.search!==url)history[push?'pushState':'replaceState'](null,'',url);
-  if(q!==state.q){Object.assign(state,{filter:'',pmin:'',pmax:'',kind:'all'})}  // filters belong to the product searched
-  Object.assign(state,{q,data:null,more:0,hf:''});
+  if(q!==state.q){Object.assign(state,{filter:'',pmin:'',pmax:'',kind:'all',tags:{}})}  // filters belong to the product searched
+  quiet=quiet&&!!state.data&&q===state.q;
+  if(!quiet)Object.assign(state,{q,data:null,more:0,hf:''});
   ctrl?.abort(); const mine=ctrl=new AbortController(); searching(true);
-  $('watch').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>');
-  setProgress(0,1,'Starting the search…');
+  if(!quiet){$('watch').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>');
+  setProgress(0,1,'Starting the search…')}
   const p=new URLSearchParams({q,limit:300,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
   if(!$('shopsOn').checked)p.set('shops',0);
@@ -453,7 +461,7 @@ async function run({push=true}={}){
     for(;;){const {value,done}=await reader.read(); if(done)break; buf+=dec.decode(value,{stream:true});
       let i; while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);
         if(!line.trim()||mine!==ctrl)continue; const ev=JSON.parse(line);
-        if(ev.type==='error'){failed(ev.message);return} onEvent(ev)}}
+        if(ev.type==='error'){failed(ev.message);return} if(!quiet||ev.type==='final')onEvent(ev)}}
     if(mine===ctrl&&state.data?.type!=='final')failed('The connection closed before the search was over.');
   }catch(err){if(err.name!=='AbortError'&&mine===ctrl)failed('The connection to the server was lost.')}
   finally{if(mine===ctrl){ctrl=null;searching(false)}}
@@ -498,11 +506,12 @@ function priceRange(){
 const PARTS={};
 function part(id,html){if(PARTS[id]===html)return false;PARTS[id]=html;$(id).innerHTML=html;return true}
 const ROWS=new Map();  // offer url -> {html, el}
-function clearOut(){['rNote','rStats','rPills','rDym','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
+function clearOut(){['rNote','rStats','rPills','rDym','rTags','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function visible(d){
   const range=priceRange(), words=plain(state.filter).split(/\s+/).filter(Boolean);
   return d.offers.filter(o=>(state.kind==='all'||(state.kind==='sh')===!!o.sh)
+    &&Object.entries(state.tags).every(([k,v])=>o.tags?.[k]===v)
     &&(!words.length||(t=>words.every(w=>t.includes(w)))(plain(o.title+' '+o.store)))
     &&(!range.min||o.price>=range.min)&&(!range.max||o.price<=range.max)).sort(SORTS[state.sort]||SORTS.price);
 }
@@ -527,7 +536,7 @@ function rowHtml(o,d){
           ${o.location?`<span>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="The price in the ad; converted to RON at the current exchange rate">(${esc(o.orig_price)})</span>`:''}
           ${o.several?'<span class="b sus" title="The ad lists several models with one price, which may not be the price of the one you search for.">Several models</span>':o.suspect?'<span class="b sus" title="The price is far below the other offers. It may be an accessory, another model or a mistake.">Check the price</span>':''}
           ${lowNow?'<span class="b low">30-day low</span>':''}${drop>=3?`<span class="b low" title="Compared with the highest price seen in the last 30 days (${fmt(h.max)} RON)">↓ ${drop}%</span>`:''}
-          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div></div>
+          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></div></div>
       <div class="price">${o.price_from?'<span class="from">from</span>':''}<b>${fmt(o.price)}</b><small>RON</small>
         ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
         ${h?`<button type="button" class="hist">30 days: ${fmt(h.min)} – ${fmt(h.max)}</button><br>`:''}
@@ -552,6 +561,16 @@ function renderList(list,d){
   box.hidden=!list.length;
 }
 let shownList=[];
+const TAG_NAMES={storage:'Storage',size:'Size',color:'Color'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
+/** Versions found among the offers ("128 GB 12 · 256 GB 7"), each with its lowest price in the tooltip; one press keeps only that version. */
+function tagsHtml(d){
+  const groups=Object.keys(TAG_NAMES).map(k=>{
+    const m=new Map(); for(const o of d.offers){const t=o.tags?.[k];if(!t)continue;const x=m.get(t)||{n:0,low:Infinity};x.n++;if(!o.out_of_stock&&!o.suspect)x.low=Math.min(x.low,o.price);m.set(t,x)}
+    if(m.size<2&&!state.tags[k])return '';
+    const l=[...m].sort((a,b)=>k==='color'?b[1].n-a[1].n:tagNum(a[0])-tagNum(b[0])).slice(0,8);
+    return `<span class="tg"><span>${TAG_NAMES[k]}</span>${l.map(([t,x])=>`<button type="button" data-tag="${k}" data-v="${esc(t)}" aria-pressed="${state.tags[k]===t}" title="${x.low<Infinity?`from ${fmt(x.low)} RON`:'only out of stock or doubtful prices'}">${esc(t)} <i>${x.n}</i></button>`).join('')}</span>`}).join('');
+  return groups&&d.offers.length>3?`<div class="tags">${groups}</div>`:'';
+}
 const PLURAL={accessory:'accessories','other model':'other models','computer that contains it':'computers that contain it',duplicate:'duplicates','other color':'other colors'};
 function render(){
   const d=state.data; if(!d)return;
@@ -578,7 +597,7 @@ function render(){
 
   // the toolbar stays in place; only its texts change
   const hasSh=d.offers.some(o=>o.sh)&&d.offers.some(o=>!o.sh); if(!hasSh&&d.type==='final')state.kind='all';
-  const range=priceRange(), all=visible(d), filtered=!!(state.filter||state.pmin||state.pmax||state.kind!=='all');
+  const range=priceRange(), all=visible(d), filtered=!!(state.filter||state.pmin||state.pmax||state.kind!=='all'||Object.keys(state.tags).length);
   shownList=all; const list=all.slice(0,+$('lim').value+state.more), watched=WATCHES.find(w=>w.q.toLowerCase()===asked.toLowerCase());
   $('bar').hidden=!d.offers.length&&d.type!=='final'; $('bar').classList.toggle('none',nothing);
   $('cnt').textContent=list.length<all.length?`${list.length} of ${all.length} offers shown`:pl(all.length,'offer shown','offers shown')+(filtered&&d.total>all.length?` (of ${d.total})`:'');
@@ -587,6 +606,7 @@ function render(){
   $('rerr').hidden=!range.bad; $('clr').hidden=!filtered; $('kindChip').hidden=!hasSh; $('kindSel').value=state.kind; $('sort').value=state.sort;
   $('csvBtn').hidden=d.type!=='final'||!all.length; $('watchBtn').hidden=d.type!=='final';
   $('watchBtn').classList.toggle('on',!!watched); $('watchTxt').textContent=watched?'Watching':'Watch price';
+  part('rTags',tagsHtml(d));
   part('rEmpty',list.length?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:!okS.length&&d.stores.length?'None of the stores answered this time. Try again in a few minutes.':d.hidden?.counts?.['outside your price range']?`${pl(d.hidden.counts['outside your price range'],'offer is','offers are')} outside this price range. <button type="button" class="hist" data-q="${esc(d.query)}">Show without limits</button>`:d.did_you_mean?.length||d.broader?'No matching offers.':`No matching offers. Try a shorter name${Object.keys(d.hidden?.counts||{}).length?' or see below what was hidden':''}.`}</div>`);
   renderList(list,d);
   $('more').hidden=list.length>=all.length; $('more').textContent=`Show ${Math.min(+$('lim').value,all.length-list.length)} more`;
@@ -607,7 +627,7 @@ function render(){
   let h='';
   if(hn&&d.type==='final')h=`<details class="hidden"><summary>${pl(hn,'hidden result','hidden results')} — ${Object.entries(hc).map(([k,v])=>`${v} ${esc(v===1?k:PLURAL[k]||k)}`).join(', ')}</summary>`+
       (Object.keys(hc).length>1&&d.hidden.items.length?`<div class="hf"><button type="button" class="on" data-f="">All</button>${Object.entries(hc).map(([k,v])=>`<button type="button" data-f="${esc(k)}">${esc(k)} (${v})</button>`).join('')}</div>`:'')+
-      d.hidden.items.map(x=>`<div class="r" data-r="${esc(x.reason)}"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} RON</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(${esc(x.missing)})</span>`:''}</span></div>`).join('')+'</details>';
+      d.hidden.items.map(x=>`<div class="r" data-r="${esc(x.reason)}"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} RON</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(${esc(x.missing)})</span>`:''}${x.reason==='hidden by you'?` <button type="button" class="hist" data-unhide="${esc(x.url)}">Show again</button>`:''}</span></div>`).join('')+'</details>';
   part('rHidden',h);
 }
 $('optMore').onclick=e=>e.currentTarget.setAttribute('aria-expanded',document.querySelector('.opts').classList.toggle('open'));
@@ -617,15 +637,18 @@ $('out').addEventListener('click',e=>{
   if(b.dataset.q)pick(b.dataset.q);
   else if(b.dataset.kind){state.kind=state.kind===b.dataset.kind?'all':b.dataset.kind;state.more=0;render();$('rStats').querySelector(`[data-kind=${b.dataset.kind}]`)?.focus()}
   else if(b.id==='tbMore')b.setAttribute('aria-expanded',$('bar').classList.toggle('open'));
-  else if(b.dataset.opt==='all'){setSelect($('per'),0);saveOpts();run({keep:true})}
+  else if(b.dataset.opt==='all'){setSelect($('per'),0);saveOpts();run()}
   else if(b.dataset.opt)$(b.dataset.opt).click();
   else if(b.dataset.exact){exactNext=true;pick(b.dataset.exact)}
   else if('retry' in b.dataset)run();
-  else if('clr' in b.dataset||b.id==='clr'){Object.assign(state,{filter:'',pmin:'',pmax:'',kind:'all',more:0});render();$('flt').focus()}
+  else if('clr' in b.dataset||b.id==='clr'){Object.assign(state,{filter:'',pmin:'',pmax:'',kind:'all',tags:{},more:0});render();$('flt').focus()}
   else if(b.id==='moreErr'){state.showErr=!state.showErr;$('errs').classList.toggle('open',state.showErr);b.setAttribute('aria-expanded',state.showErr)}
   else if(b.id==='more'){state.more+=+$('lim').value;render()}
-  else if(b.id==='watchBtn'){const a=state.data.asked;askWatch(a,WATCHES.find(w=>w.q.toLowerCase()===a.toLowerCase()))};
+  else if(b.id==='watchBtn'){const a=state.data.asked;askWatch(a,WATCHES.find(w=>w.q.toLowerCase()===a.toLowerCase()))}
   else if(b.id==='csvBtn')downloadCsv();
+  else if(b.dataset.tag){const {tag,v}=b.dataset;if(state.tags[tag]===v)delete state.tags[tag];else state.tags[tag]=v;state.more=0;render();[...$('rTags').querySelectorAll('button')].find(x=>x.dataset.v===v)?.focus()}
+  else if(b.classList.contains('xbtn')&&o)hideOffer(o);
+  else if(b.dataset.unhide){const h=state.data.hidden.items.find(x=>x.url===b.dataset.unhide);if(h)hideOffer(h,true)}
   else if(b.classList.contains('dbtn'))toggleAd(u);
   else if(b.classList.contains('offs'))showOffers(u,o.title,state.data.query);
   else if(b.classList.contains('hist')&&o)showHistory(u,o.title);
@@ -640,6 +663,18 @@ $('flt').oninput=()=>{state.filter=$('flt').value;state.more=0;render()};
   el.oninput=e=>{const c=cleanPrice(el.value,el.selectionStart??el.value.length,e.inputType==='insertFromPaste');
     if(el.value!==c.v){el.value=c.v;el.setSelectionRange(c.pos,c.pos)} state[id]=c.v;state.more=0;render()};
   el.onkeydown=e=>{if(e.key==='Escape'&&el.value){e.stopPropagation();state[id]='';render()}}});
+let snackTimer=null;
+function snack(text,label,act){
+  clearTimeout(snackTimer); $('snack').innerHTML=`<span>${esc(text)}</span>${label?`<button type="button">${esc(label)}</button>`:''}`; $('snack').hidden=false;
+  if(label)$('snack').querySelector('button').onclick=()=>{$('snack').hidden=true;act()};
+  snackTimer=setTimeout(()=>$('snack').hidden=true,7000);
+}
+async function hideOffer(o,undo=false){
+  const q=state.data.query;
+  try{await api(undo?'api/unhide':'api/hide',post({q,url:o.url,title:o.title,store:o.store}))}catch(e){snack(e.message);return}
+  if(state.data?.query===q)run({push:false,quiet:true});
+  if(undo)snack('The offer is shown again.'); else snack('Offer hidden from this search.','Undo',()=>hideOffer(o,true));
+}
 function downloadCsv(){
   const rows=[['Store','Product','Price (RON)','Old price','Stock','Seller','Link'],...shownList.map(o=>[o.store,o.title,o.price,o.old_price??'',o.stock??'',o.seller??'',o.url])];
   const cell=v=>{let t=String(v);if(typeof v==='string'&&/^[=+\-@\t]/.test(t))t="'"+t;return `"${t.replace(/"/g,'""')}"`};  // a title must not run as an Excel formula

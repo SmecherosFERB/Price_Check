@@ -25,7 +25,7 @@ import fx
 from limits import limit_reason, outside, split_limits, with_limits
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock,
                       is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
-                      relaxed_query, relevance, is_code, word_set)
+                      relaxed_query, relevance, is_code, variant_tags, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
 
@@ -383,6 +383,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     extra_acc = word_set(settings["extra_accessory_words"])
     blocked = word_set(settings["blocked_words"])
     limits = opts.get("limits") or {}
+    by_user = db.hidden_urls(norm(q))
     offers, hidden, all_titles, status = [], [], [], []
     sh_ids = opts.get("sh_ids") or set()
     for sid, res in results.items():
@@ -397,7 +398,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             it["out_of_stock"] = is_out_of_stock(it.get("stock"))
             reason = reject_reason(it["title"], q, opts["accessories"], extra_acc, blocked)
             if reason is None:
-                reason = limit_reason(it["title"], limits)
+                reason = "hidden by you" if it["url"] in by_user else limit_reason(it["title"], limits)
             if reason is None and is_sh:
                 reason = sh_reject_reason(it["title"], it.get("url"))
             if reason is None and it["refurbished"] and not opts["refurb"] and not is_sh:
@@ -488,6 +489,9 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         top = next((o for o in mine if not o["suspect"]), None)
         if top:
             split[kind] = {"url": top["url"], "price": top["price"], "median": statistics.median([o["price"] for o in mine]), "offers": len(mine)}
+    asked_tags = variant_tags(q)
+    for o in capped:
+        o["tags"] = {k: v for k, v in variant_tags(o["title"]).items() if k not in asked_tags}
     broader = relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None)
     shown = capped[:opts["limit"]]
     tops = {v["url"] for v in split.values()}
@@ -756,6 +760,27 @@ async def api_suggest(request: Request, q: str = Query("", max_length=100), loca
     more = [n for n in rank_suggestions(q, pool, limit=16) if norm(n) not in have and not SITE_NAME.search(n)
             and not (len(best) >= 3 and any(is_code(w) and norm(w) not in q.lower() for w in n.split()))]
     return {"query": q, "suggestions": [with_limits(s, limits) for s in (best + more)[:8]]}
+
+
+def _hidden_key(body: dict) -> tuple[str, str]:
+    q, url = norm(str(body.get("q") or "")[:200]), str(body.get("url") or "")
+    if not q or not re.match(r"https?://", url) or len(url) > 2000:
+        raise HTTPException(400, "Nothing to hide: the search or the link is missing")
+    return q, url
+
+
+@app.post("/api/hide")
+async def api_hide(body: dict = Body(...)):
+    """An offer that is not the searched product: it stays out of this search (and of the watched product) from now on."""
+    q, url = _hidden_key(body)
+    db.hide_offer(q, url, str(body.get("title") or "")[:300], str(body.get("store") or "")[:80])
+    return {"ok": True}
+
+
+@app.post("/api/unhide")
+async def api_unhide(body: dict = Body(...)):
+    db.unhide_offer(*_hidden_key(body))
+    return {"ok": True}
 
 
 MAX_WATCHES = 200
@@ -1104,6 +1129,17 @@ async def admin_reset_store(store_id: str):
     return {"ok": True}
 
 
+@app.get("/api/admin/hidden", dependencies=[Depends(require_admin)])
+async def admin_hidden():
+    return db.hidden_offers()
+
+
+@app.post("/api/admin/hidden/clear", dependencies=[Depends(require_admin)])
+async def admin_clear_hidden():
+    db.clear_hidden()
+    return {"ok": True}
+
+
 @app.post("/api/admin/cache/clear", dependencies=[Depends(require_admin)])
 async def admin_clear_cache():
     fetcher.clear_cache()
@@ -1121,7 +1157,8 @@ async def admin_export():
     keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin",
             "kind", "verified")
     data = {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
-            "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()]}
+            "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()],
+            "hidden_offers": [{"q": h["qn"], **{k: h[k] for k in ("url", "title", "store")}} for h in db.hidden_offers(db.MAX_HIDDEN)]}
     name = time.strftime("pretradar-backup-%Y-%m-%d.json")
     return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json",
                     headers={"Content-Disposition": f"attachment; filename={name}"})
@@ -1129,7 +1166,7 @@ async def admin_export():
 
 @app.post("/api/admin/import", dependencies=[Depends(require_admin)])
 async def admin_import(body: dict = Body(...)):
-    for part in ("stores", "watches"):
+    for part in ("stores", "watches", "hidden_offers"):
         if not isinstance(body.get(part) or [], list):
             raise HTTPException(400, f'The file is not a PretRadar export: "{part}" should be a list')
     if isinstance(body.get("settings"), dict):
@@ -1165,6 +1202,11 @@ async def admin_import(body: dict = Body(...)):
             db.add_watch(str(w["q"]).strip()[:120], watch_opts(w.get("opts")),
                          float(target) if isinstance(target, (int, float)) and 0 < target < math.inf else None)
             watches += 1
+    for h in (body.get("hidden_offers") or [])[:db.MAX_HIDDEN]:
+        try:
+            await api_hide(h if isinstance(h, dict) else {})
+        except HTTPException:
+            continue
     return {"ok": True, "added": added, "skipped": skipped, "watches": watches}
 
 

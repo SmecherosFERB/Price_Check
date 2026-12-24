@@ -124,6 +124,7 @@ def _migrate(c: sqlite3.Connection):
     CREATE TABLE IF NOT EXISTS results (store_id TEXT, q TEXT, ts REAL, data BLOB, PRIMARY KEY (store_id, q));
     CREATE INDEX IF NOT EXISTS results_ts ON results(ts);
     CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
+    CREATE TABLE IF NOT EXISTS hidden_offers (qn TEXT, url TEXT, title TEXT, store TEXT, ts REAL, PRIMARY KEY (qn, url));
     """)
     cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
     if "kind" not in cols:  # 'shop' = store, 'sh' = second hand (classified ads)
@@ -511,6 +512,32 @@ def names_like(words: list[str], limit: int = 400) -> list[str]:
     cond = " AND ".join("key LIKE ?" for _ in words)
     return [r["name"] for r in q(f"SELECT name FROM names WHERE {cond} ORDER BY hits DESC, last_seen DESC LIMIT ?",
                                  (*[f"%{w}%" for w in words], limit))]
+
+
+# ---------- offers hidden by the user ----------
+
+MAX_HIDDEN = 5000
+
+
+def hide_offer(qn: str, url: str, title: str, store: str):
+    x("INSERT OR REPLACE INTO hidden_offers(qn, url, title, store, ts) VALUES(?,?,?,?,?)", (qn, url, title, store, time.time()))
+    x("DELETE FROM hidden_offers WHERE rowid NOT IN (SELECT rowid FROM hidden_offers ORDER BY ts DESC LIMIT ?)", (MAX_HIDDEN,))
+
+
+def unhide_offer(qn: str, url: str):
+    x("DELETE FROM hidden_offers WHERE qn=? AND url=?", (qn, url))
+
+
+def hidden_urls(qn: str) -> set[str]:
+    return {r["url"] for r in q("SELECT url FROM hidden_offers WHERE qn=?", (qn,))}
+
+
+def hidden_offers(limit: int = 500) -> list[dict]:
+    return [dict(r) for r in q("SELECT qn, url, title, store, ts FROM hidden_offers ORDER BY ts DESC LIMIT ?", (limit,))]
+
+
+def clear_hidden():
+    x("DELETE FROM hidden_offers")
 
 
 # ---------- watched products ----------

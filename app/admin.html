@@ -121,6 +121,7 @@ section{display:none}section.on{display:block}
     <div class="card"><h2>Recent searches <button class="ghost red" id="clearHist">Clear history</button></h2><ul class="list" id="recent"></ul></div>
   </div>
   <div class="card"><h2>Searches with no results <span class="mut">(last 30 days — a store may be missing or the name is spelled differently)</span></h2><ul class="list" id="zero"></ul></div>
+  <div class="card" id="hidCard" style="display:none"><h2>Offers hidden by you <span class="mut">(each only in its own search)</span> <button class="ghost red" id="clearHid">Show all again</button></h2><ul class="list" id="hid"></ul></div>
   <div class="card"><h2>Exchange rates <span class="mut">(for ads priced in another currency)</span></h2><div class="mut" id="fx"></div></div>
   <div class="card"><h2>Store log <span class="mut">(blocks, pauses, errors — since the last start)</span></h2><ul class="list" id="events"></ul></div>
 </section>
@@ -226,7 +227,7 @@ function show(s){if(!loaders[s])s='overview';document.querySelectorAll('nav a').
 
 // ---------- overview ----------
 async function loadOverview(){
-  const d=await api('overview'), st=await api('stores');
+  const d=await api('overview'), st=await api('stores'); loadHidden();
   $('authOff').style.display=d.auth?'none':'';$('authOn').style.display=d.auth?'':'none';
   $('ver').textContent=d.version?`version ${d.version} · started ${ago(d.started)}`:'';
   const active=st.stores.filter(s=>s.enabled), paused=st.stores.filter(s=>s.paused), ok=active.filter(s=>s.last_ok&&!s.last_error);
@@ -242,6 +243,13 @@ async function loadOverview(){
   $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} offers · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Nothing yet.</li>';
 }
 
+async function loadHidden(){
+  const l=await api('hidden').catch(()=>[]); $('hidCard').style.display=l.length?'':'none';
+  $('hid').innerHTML=l.slice(0,50).map((h,i)=>`<li><span><a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${esc(h.title||h.url)}</a> <span class="mut">${esc(h.store)} · in “${esc(h.qn)}”</span></span><button class="ghost" data-i="${i}">Show again</button></li>`).join('')+(l.length>50?`<li class="mut">and ${l.length-50} more</li>`:'');
+  $('hid').onclick=async e=>{const b=e.target.closest('[data-i]');if(!b)return;const h=l[b.dataset.i];b.disabled=true;
+    const r=await fetch('api/unhide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:h.qn,url:h.url})});toast(r.ok?'The offer is shown again':'It did not work, try again');loadHidden()};
+}
+$('clearHid').onclick=async()=>{if(!confirm('Show all the offers you have hidden again?'))return;await api('hidden/clear',{method:'POST'});toast('Nothing is hidden any more');loadHidden()};
 $('clearHist').onclick=async()=>{if(!confirm('Delete all the searches made so far? Price history and watched products stay.'))return;await api('searches/clear',{method:'POST'});toast('Search history deleted');loadOverview()};
 
 // ---------- stores ----------

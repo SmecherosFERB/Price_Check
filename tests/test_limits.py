@@ -49,3 +49,39 @@ def test_limits_apply_before_the_per_store_limit():
     assert [o["price"] for o in d["offers"]] == [3100, 3200]
     assert d["summary"]["min"] == 3100
     assert d["hidden"]["counts"] == {"outside your price range": 3, "excluded word": 1, "over per-store limit": 1}
+
+
+def test_an_offer_hidden_by_the_user_stays_out_of_its_search_only():
+    from fastapi.testclient import TestClient
+    c = TestClient(appmod.app)
+    items = [_item("Canon EOS R50 body", 2000, 1), _item("Canon EOS R50 kit", 3000, 2)]
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30}
+
+    def prices(q):
+        return [o["price"] for o in appmod.aggregate(q, {"a": {"items": items}}, opts, db.DEFAULT_SETTINGS, {})["offers"]]
+    offer = {"q": "Canon EOS R50", "url": "https://a.ro/1", "title": "Canon EOS R50 body", "store": "A"}
+    assert c.post("/api/hide", json=offer).status_code == 200
+    assert prices("canon eos r50") == [3000] and prices("canon r50") == [2000, 3000]
+    exported = c.get("/api/admin/export").json()["hidden_offers"]
+    assert [h["url"] for h in exported] == ["https://a.ro/1"] and len(c.get("/api/admin/hidden").json()) == 1
+    assert c.post("/api/unhide", json=offer).status_code == 200
+    assert prices("canon eos r50") == [2000, 3000]
+    c.post("/api/admin/import", json={"hidden_offers": exported + ["x", {"url": 5}]})
+    assert prices("canon eos r50") == [3000]
+    c.post("/api/admin/hidden/clear")
+    assert prices("canon eos r50") == [2000, 3000]
+    for bad in ({}, {"q": "x"}, {"q": "canon", "url": "javascript:alert(1)"}):
+        assert c.post("/api/hide", json=bad).status_code == 400
+
+
+@pytest.mark.parametrize("title, tags", [
+    ("Telefon Samsung Galaxy S24 8GB RAM 256GB Negru", {"storage": "256 GB", "color": "Black"}),
+    ("iPhone 16 Pro 1TB Desert", {"storage": "1 TB"}),
+    ("iPhone 15 128GB / 256GB", {}),
+    ("Laptop Lenovo 16GB RAM SSD 512GB", {"storage": "512 GB"}),
+    ("Apple Watch Series 10 46mm Black", {"size": "46 mm", "color": "Black"}),
+    ("Obiectiv Canon RF 45mm", {}),
+])
+def test_variant_tags(title, tags):
+    from matching import variant_tags
+    assert variant_tags(title) == tags

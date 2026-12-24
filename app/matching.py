@@ -230,6 +230,28 @@ COLOR_GROUPS = [{"negru", "black", "neagra", "negri", "negre", "midnight", "onyx
                 {"turcoaz", "teal", "turquoise"}, {"ultramarin", "ultramarine"}, {"menta", "mint"},
                 {"coral"}, {"cyan"}, {"bronz", "bronze"}, {"lime"}, {"sage"}, {"lavanda"}]
 COLOR_OF = {w: g for g in COLOR_GROUPS for w in g}
+COLOR_NAMES = ("Black", "White", "Blue", "Red", "Green", "Yellow", "Gray", "Silver", "Gold", "Pink", "Purple", "Orange", "Brown", "Beige",
+               "Teal", "Ultramarine", "Mint", "Coral", "Cyan", "Bronze", "Lime", "Sage", "Lavender")
+_COLOR_NAME = {w: name for name, group in zip(COLOR_NAMES, COLOR_GROUPS, strict=True) for w in group}
+
+
+def variant_tags(title: str) -> dict[str, str]:
+    """What tells apart the offers of one product: {"storage": "256 GB", "color": "Black", "size": "46 mm"}."""
+    out, words = {}, norm(title)
+    # "8GB 256GB": the memory is the small one; "16GB 1TB" too
+    sizes = {int(n) * (1024 if u == "tb" else 1) for n, u in re.findall(r"\b(\d{1,4}) ?(gb|tb)\b", words)}
+    storage = [n for n in sizes if n >= 64 and n in {64, 120, 128, 240, 250, 256, 480, 500, 512, 960, 1000} or n and n % 1024 == 0 and n <= 32768]
+    if len(storage) == 1:  # several: the ad lists more versions, or two disks
+        out["storage"] = f"{storage[0] // 1024} TB" if storage[0] >= 1024 else f"{storage[0]} GB"
+    colors = {_COLOR_NAME[w] for w in words.split() if w in _COLOR_NAME}
+    if len(colors) == 1:
+        out["color"] = colors.pop()
+    mm = {n for n in re.findall(r"\b(3[89]|4[0-9]) ?mm\b", words)}
+    if len(mm) == 1 and re.search(r"\bwatch|ceas|smartwatch", words):
+        out["size"] = f"{mm.pop()} mm"
+    return out
+
+
 CONTROLLERS = {"controller", "controllere", "controler", "maneta", "manete", "gamepad", "joystick"}
 # the same accessory under its other names: "huse iphone 15" also finds "Husa ... iPhone 15"
 ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii", "protector"}, {"cablu", "cabluri", "cable"},
