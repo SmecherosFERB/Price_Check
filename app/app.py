@@ -576,7 +576,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     if not any(w in COLOR_OF for w in norm(q).split()):
         by_key, merged = {}, []
         for o in uniq:
-            key = (o["store_id"], o["price"], " ".join(w for w in norm(o["title"]).split() if w not in COLOR_OF))
+            key = (o["store_id"], o["price"], STRAP_SIZE.sub("", " ".join(w for w in norm(o["title"]).split() if w not in COLOR_OF)))
             first = by_key.get(key)
             if first is not None:
                 first["colors"] = first.get("colors", 1) + 1
@@ -655,6 +655,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     }
 
 
+STRAP_SIZE = re.compile(r" (?:s m|m l)\b")  # "Sport Band - S/M" and "- M/L": the same watch
 SEALED = re.compile(r"\bsigilat\w*|\bnou[aăe]?\b|\bnoi\b", re.I)
 SH_FAKE = re.compile(r"^\W*alternativ[aă]\b|\bc[aă][sșş]ti\b[^,]{0,20}\btip\s+(?:apple|samsung|airpods|jbl|sony|beats)\b|\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|model\s+compatibil\b|copie\b(?!\s+(?:dup|factur|bon|garan|act|ci\b|buletin))|"
                      r"fake|contraf[aă]cut\w*)\b", re.I)

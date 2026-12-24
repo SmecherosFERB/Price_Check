@@ -133,3 +133,12 @@ def test_one_expensive_store_does_not_make_a_new_one_suspect(monkeypatch, tmp_pa
                                            "olx": {"items": [_item("Ceas Amazfit GTR 4 nou, neutilizat", 500, "olx", 1), _item("Amazfit GTR 4 nou", 90, "olx", 2)]}},
                          opts, appmod.db.DEFAULT_SETTINGS, {})
     assert [o["price"] for o in d["offers"] if o["suspect"]] == [90]
+
+
+def test_strap_sizes_are_one_offer(monkeypatch, tmp_path):
+    import app as appmod
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": set()}
+    name = "Apple Watch SE 3 GPS 40mm Starlight Aluminium Case with Starlight Sport Band - "
+    items = [_item(name + "M/L", 1500, "a", 1), _item(name + "S/M", 1500, "a", 2), _item(name.replace("40mm", "44mm") + "S/M", 1500, "a", 3)]
+    d = appmod.aggregate("apple watch se", {"a": {"items": items}}, opts, appmod.db.DEFAULT_SETTINGS, {})
+    assert sorted(o.get("colors", 1) for o in d["offers"]) == [1, 2]
