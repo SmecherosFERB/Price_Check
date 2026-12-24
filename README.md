@@ -52,6 +52,8 @@ To update: in Dockge, press **Update** on the stack.
 - **Autocomplete** from the products seen, popular searches and ShopMania; "Did you mean…" when the model does not exist.
 - **Second hand:** its own switch and its own site selection (OLX, Publi24, Lajumate, Vinted, eBay…), separate from the stores.
   Each ad has a small **Description** drawer that loads the full ad text on demand (only from the configured second-hand sites).
+- **Every offer on one price line:** a dot for each offer, new and second hand on their own lanes, with the best one marked and the
+  median drawn; point at a dot to light up its row, click it to go there.
 - **New and used side by side:** when both are searched, stores and second hand each get their own best price and median;
   press one of them to see only those offers.
 - **Watched products (☆):** automatic re-check every few hours and a notification (ntfy, Discord, Telegram, Gotify) when the price
