@@ -120,12 +120,13 @@ _SAME_THING = [(re.compile(p, re.I), name) for p, name in (
     (r"\bhard[ -]?disk(?: drive)?\b", "hdd"), (r"\b(?:memorie|stick|flash|unitate|pen)(?: de)?(?: memorie)? ?-?(?:usb|flash|drive)\b(?: usb| flash| drive)*", "stick usb"),
     (r"\bf[aă]r[aă] fire?\b", "wireless"), (r"\bmicro ?sd[hx]c\b", "microsd"),
     (r"\bcombin[aă] frigo\w*", "combina frigorifica frigider"),
+    (r"\blad[aă] (?:frigorific[aă]|(?:de )?congelar?e?|congelator)\b", "lada congelator"),
     (r"\b(?:ap[aă] de toalet[aă]|eau de toilette)\b", "parfum edt"),
     (r"\bblack ?(?:&|\+|and|n) ?decker\b", "black decker"), (r"\bb ?& ?o\b(?= )", "bang olufsen"),
     (r"\bciocan (?:de )?lipit\b|\bpistol (?:de )?lipit\b(?! (?:la )?cald)", "letcon"))]
 # the other name, asked for when a store knows nothing under the one searched
 OTHER_NAMES = {"bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
-               "adidasi": "pantofi sport", "1440p": "QHD", "2160p": "4K", "1080p": "Full HD", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
+               "adidasi": "pantofi sport", "1440p": "QHD", "2160p": "4K", "1080p": "Full HD", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "congelator": "lada frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
 
 
 def other_name(q: str) -> str | None:
@@ -631,6 +632,19 @@ CARRIED_IN = {"husa", "huse", "geanta", "genti", "rucsac", "servieta", "sleeve",
 OTHER_FIRST = {"casca": {"bicicleta", "trotineta", "cagula", "viziera", "ochelari", "lampa", "far", "geanta", "interior", "role"},
                "scaun": {"covor", "husa", "perna", "roti", "roata", "piston", "masa", "birou"},
                "saltea": {"pat", "topper", "husa", "protectie", "cearsaf", "somiera"}}
+# what is only for the thing searched, when it is named before it: "Cap trimmer STIHL AutoCut pentru motocoasa"
+_BLADES = {"disc", "discuri", "cap", "fir", "angrenaj", "ham", "cutit", "lama", "lant", "tambur", "carburator", "bujie", "reductor", "ghidaj", "sina", "masca", "bobina", "stut", "aparatoare", "ulei", "mosor"}
+BEFORE_IT = {**{w: _BLADES for w in ("motocoasa", "trimmer", "drujba", "motofierastrau", "polizor", "coasa")},
+             **{w: {"rezerva", "rezerve", "batoane", "baton", "bagheta", "baghete", "duza", "vopsea", "varf", "varfuri", "suport"} for w in ("pistol", "letcon")},
+             "biberon": {"perie", "tetina", "tetine", "incalzitor", "sterilizator", "suport", "capac", "maner", "manere"},
+             "patut": {"saltea", "lenjerie", "protectie", "aparatori", "carusel", "cearsaf", "bumper", "baldachin", "set", "salteluta"},
+             "scaun": {"baza", "covor", "husa", "protectie", "perna"},
+             "gratar": {"aprinzator", "perie", "carbuni", "ustensile", "grila", "tava", "brichete", "cleste", "rotisor"},
+             "piscina": {"scara", "pompa", "filtru", "clor", "prelata", "folie", "covor", "acoperitoare", "robot", "aspirator", "skimmer"},
+             "cort": {"cuie", "covor", "bete", "arcuri", "pavilion", "folie"},
+             "acvariu": {"filtru", "pompa", "nisip", "plante"},
+             "imprimanta": {"cartus", "toner", "cerneala", "hartie", "tambur", "unitate"},
+             "aspirator": {"sac", "saci", "filtru", "furtun", "perie", "mop", "mopuri"}}
 MEASURED_IN_CM = {"tigaie", "tigai", "oala", "cratita", "tava", "cutit", "wok", "capac", "forma", "ventilator", "lampa", "plafoniera", "ghiveci"}
 MAY_COME_WITH = {"dispozitiv", "aparat", "sistem", "set", "pachet", "kit", "combo", "modul", "vand", "vind", "ofer", "produs", "lot", "ansamblu", "articol"}
 BOILER_PARTS = {"placa", "pompa", "vas", "vana", "schimbator", "senzor", "ventilator", "rezistenta", "anod", "termostat", "arzator", "presostat", "robinet"}
@@ -778,6 +792,11 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         words = words[3:]  # "Tigai si seturi Tigaie wok Tefal": the category stands before the name
     if words[:1] and qn and qn[0] in OTHER_FIRST and words[0] in OTHER_FIRST[qn[0]] - qwords | ({"bicicleta", "trotineta"} & {words[0]} if qn[0] == "casca" else set()):
         return True
+    for thing in qwords & set(BEFORE_IT):
+        at = next((i for i, w in enumerate(words[:12]) if w.startswith(thing)), 0)
+        part = next((i for i, w in enumerate(words[:min(at, 3)]) if w in BEFORE_IT[thing]), None)
+        if part is not None and words[max(0, part - 1)] != "cu" and not any(w[:4] == p[:4] for w in qwords for p in BEFORE_IT[thing]):
+            return True
     if qwords & {"arduino", "esp32", "esp8266"} and "dezvoltare" in words[:4] and not {"expansiune", "shield"} & set(words):
         return False  # "Placa de dezvoltare compatibila cu Arduino UNO R3" is the board itself, made by somebody else
     if words[:1] and words[0] in KEEPSAKES - qwords and not (words[0] == "pin" and "usb" in words):
@@ -1141,6 +1160,12 @@ def missing_group(title: str, query: str) -> str | None:
     foreign = bool(makers) and brand not in makers  # "Amazfit Cheetah 2 Ultra" for "apple watch ultra 2"
     for group in groups:
         if not group_in_title(words, group, qwords):
+            liters = re.fullmatch(r"(\d{3})l", "".join(group))  # no two makers build a freezer of exactly 200 litres
+            if liters and qwords & {"frigider", "congelator", "combina", "lada", "boiler"} and any(
+                    abs(int(v) - int(liters[1])) <= int(liters[1]) * 0.05 for v in re.findall(r"(?<!\d)(\d{3}) ?l\b", " ".join(words))):
+                continue
+            if group == ["45cm"] and "vase" in qwords and "slim" in words:
+                continue
             screen = re.fullmatch(r"(1\d)p(\d)inch", "".join(group))  # a bag "for 15-16 inch" fits a laptop of 15.6
             if screen and qwords & CARRIED_IN and any(
                     re.fullmatch(r"1\d", a) and re.fullmatch(r"1\d(?:p\d)?inch", b) and float(a) <= float(f"{screen[1]}.{screen[2]}") <= float(b[:-4].replace("p", "."))

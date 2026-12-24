@@ -998,3 +998,17 @@ def test_ads_to_be_repaired():
     from app import sh_reject_reason
     assert sh_reject_reason("Trotinetă electrică Segway Ninebot D18 – pentru reparații") == "broken / for parts"
     assert sh_reject_reason("Trusa pentru reparatii auto") is None
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Stihl Disc motocoasa de umar 22T tip dalta", "motocoasa stihl", False), ("Cap trimmer STIHL AutoCut 40-2, pentru motocoasa", "motocoasa stihl", False),
+    ("Angrenaj unghiular (reductor) original motocoasa Stihl FS55", "motocoasa stihl", False), ("motocoasa Stihl fs55", "motocoasa stihl", True),
+    ("Stihl FS 55 motocoasa cu disc si fir", "motocoasa stihl", True), ("Rezerva Pistol De Lipit 6 buc 100 x 11 mm", "pistol de lipit", False),
+    ("Batoane silicon transparente, rezerve pistol lipit", "pistol de lipit", False), ("PHILIPS Avent tetină pentru biberon", "biberon philips avent", False), ("Baza cu Isofix Chipolino pentru Scaunele Auto Amore", "scaun auto isofix", False),
+    ("Saltea patut copii 60x120cm cu protectie", "patut copii", False), ("Lada frigorifica Beko CF200CWN, 198 l", "congelator 200l", True), ("Combina frigorifica Bosch 260 l", "frigider 200l", False),
+    ("Masina de spalat vase slim Beko, 10 seturi", "masina de spalat vase 45 cm", True),
+    ("HANDY Pistol de lipit 7mm alb", "pistol de lipit", True),
+    ("Aprinzator electric gratar, 800W", "gratar electric", False), ("Disc motocoasa Stihl 255 mm", "disc motocoasa stihl", True),
+])
+def test_blades_and_refills_named_before_the_tool(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
