@@ -5,7 +5,7 @@ is sent to every store: better one request too many than an offer missed."""
 import re
 from functools import lru_cache
 
-from matching import NOUNS, norm
+from matching import BRANDS, NOUNS, PRODUCT_LINES, norm
 
 # topic -> (name shown in the admin, words; a word ending in * matches its beginning)
 TOPICS = {
@@ -73,12 +73,33 @@ TOPICS = {
                   " carlig remorca bujii placute stopuri faruri incarcator redresoare lanturi prelata bare cutie"),
 }
 
+# makers and lines of products that say by themselves what is searched ("roborock s8"); the ones that make everything are left out
+MAKERS = {
+    "phones": "oppo vivo tecno infinix doogee ulefone blackview oukitel umidigi cubot fairphone garmin amazfit fitbit suunto coros polar smartwatch watch smartband",
+    "phone-parts": "spigen ringke nillkin techsuit easyglass baseus",
+    "computers": "asus acer msi gigabyte asrock zotac palit gainward inno3d kingston crucial corsair seagate synology qnap mikrotik ubiquiti archer deco benq aoc viewsonic "
+                 "brother epson rog legion ideapad vivobook zenbook victus omen predator alienware inspiron optiplex razer logitech keychron steelseries hyperx "
+                 "odyssey ultragear noctua arctic deepcool threadripper xeon epyc quadro",
+    "tv-audio": "jbl bose marshall sennheiser beats soundcore sonos denon yamaha edifier bravia audeze jabra shure focal klipsch onkyo wh-1000xm5 wh-1000xm4 wh-1000xm6 xm5 xm4 xm6",
+    "photo": "godox manfrotto peak nikkor lumix leica tamron viltrox osmo mavic hero",
+    "games": "dualsense dualshock joycon steam quest gta minecraft",
+    "appliances": "roborock dreame dyson karcher nespresso delonghi tefal rowenta krups beko arctic whirlpool gorenje electrolux indesit candy liebherr zanussi tineco "
+                  "narwal ecovacs irobot roomba heinner airwrap braun remington babyliss oral-b oneblade philips thermomix kitchenaid smeg",
+    "tools": "stihl husqvarna ryobi metabo hikoki parkside karcher bosch gardena stanley yato evotools ruris wiha knipex",
+    "baby": "chicco lorelli chipolino avent pampers huggies aptamil cybex kinderkraft",
+    "toys": "playmobil hasbro mattel clementoni ravensburger bruder",
+    "pets": "whiskas pedigree purina acana orijen",
+    "car": "castrol motul mobil varta michelin continental hankook nokian debica",
+    "fashion": "adidas nike puma reebok converse vans skechers casio seiko tissot citizen",
+    "beauty": "nivea loreal vichy cerave bioderma maybelline",
+}
+
 
 @lru_cache(1)
 def _patterns() -> dict:
     out = {}
     for key, (_, words) in TOPICS.items():
-        parts = [re.escape(norm(w.rstrip("*"))) + (r"\w*" if w.endswith("*") else "") for w in words.split()]
+        parts = [re.escape(norm(w.rstrip("*"))) + (r"\w*" if w.endswith("*") else "") for w in (words + " " + MAKERS.get(key, "")).split()]
         out[key] = re.compile(r"(?<!\w)(?:" + "|".join(p for p in parts if p) + r")(?!\w)")
     return out
 
@@ -100,7 +121,7 @@ def sells(store: dict, query: str) -> bool:
     if not only:
         return True
     found = about(query)
-    if not found and "books" in only and NOUNS & set(norm(query).split()):
+    if not found and "books" in only and (NOUNS | BRANDS | PRODUCT_LINES) & set(norm(query).split()):
         return False  # "miere", "topor": things, not titles of books
     return not found or bool(found & set(only))
 

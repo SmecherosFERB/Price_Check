@@ -1062,3 +1062,14 @@ def test_cable_versions_and_words_that_only_begin_alike(title, query, ok):
 ])
 def test_what_a_thing_really_is_stands_at_the_end(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("EasyGlass Samsung Galaxy A55 5G", "samsung a55", False), ("SAMSUNG ET-SOL30SPEGEU Galaxy Watch7 curea sport S/M roz", "galaxy watch 7", False),
+    ("[Pachet 2x] Rama protectie, bezel Apple Watch Ultra 2 + folie sticla Spigen", "apple watch ultra 2", False),
+    ("Tastatura Laptop Lenovo LEGION 5 15ARH7 (2020) iluminata", "lenovo legion 5", False), ("Tastatura Laptop Lenovo LEGION 5 15ARH7", "tastatura lenovo legion 5", True),
+    ("Tastatura Asus ROG Strix Scope RX", "asus rog strix", True), ("Laptop Gaming Lenovo Legion 5 tastatura iluminata", "lenovo legion 5", True),
+    ("[NOU] iPhone 13 128GB", "iphone 13", True), ("Curea Samsung ET-SFR30MBEGEU Galaxy Watch7", "curea galaxy watch 7", True),
+])
+def test_laptop_parts_and_samsung_extras(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

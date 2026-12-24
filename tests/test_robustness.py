@@ -125,3 +125,14 @@ def test_font_and_icons_come_from_the_app_itself(client):
     for page in ("/", "/admin"):
         html = client.get(page).text
         assert "url(figtree.woff2)" in html and "fonts.googleapis" not in html
+
+
+def test_what_a_built_in_store_sells_follows_the_update(client):
+    import db
+    import stores
+    db.x("UPDATE stores SET sells='games' WHERE id='jocurinoi'")
+    db.seed_stores(stores.BUILTIN_STORES, stores.FIXED_TEMPLATES)
+    assert db.store("jocurinoi")["sells"] == "games,tv-audio"
+    db.update_store("jocurinoi", {"sells": "toys"})  # chosen by the user: stays
+    db.seed_stores(stores.BUILTIN_STORES, stores.FIXED_TEMPLATES)
+    assert db.store("jocurinoi")["sells"] == "toys"

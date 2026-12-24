@@ -314,6 +314,9 @@ def seed_stores(builtin: list[dict], fixed: dict | None = None):
         if new and row and row[0]["search_url"] in old_urls:
             x("UPDATE stores SET search_url=?, platform=?, cooldown_until=0, fail_streak=0 WHERE id=?",
               (new["search_url"], new["platform"], sid))
+    for sid, before in {"jocurinoi": "games"}.items():  # it sells headphones too
+        if by_id.get(sid, {}).get("sells"):
+            x("UPDATE stores SET sells=? WHERE id=? AND sells=?", (by_id[sid]["sells"], sid, before))
     existing = {r["id"] for r in q("SELECT id FROM stores")}
     for s in builtin:
         if s["id"] in existing:

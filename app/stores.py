@@ -996,7 +996,7 @@ BUILTIN_STORES = [
     {"id": "optimusdigital", "name": "Optimus Digital", "platform": "prestashop", "color": "#1565C0", "verified": True, "sells": "modules",
      "search_url": "https://www.optimusdigital.ro/ro/cautare?controller=search&orderby=position&orderway=desc&search_query={q+}",
      "homepage": "https://www.optimusdigital.ro"},
-    {"id": "jocurinoi", "name": "JocuriNoi", "platform": "opencart", "color": "#C62828", "verified": True, "sells": "games",
+    {"id": "jocurinoi", "name": "JocuriNoi", "platform": "opencart", "color": "#C62828", "verified": True, "sells": "games,tv-audio",
      "search_url": "https://www.jocurinoi.ro/toate-jocurile?search={q+}", "homepage": "https://www.jocurinoi.ro"},
     {"id": "kitchenshop", "name": "KitchenShop", "platform": "generic", "color": "#6D4C41", "verified": True, "sells": "kitchen",
      "search_url": "https://www.kitchenshop.ro/filterSearch?q={q+}", "homepage": "https://www.kitchenshop.ro"},
@@ -1026,7 +1026,7 @@ BUILTIN_STORES = [
 # With "platform" the address is already known to work; the others are looked for on the site.
 SUGGESTED_STORES = [
     {"id": "ipon", "name": "iPon", "url": "https://ipon.ro/search?q={q+}", "platform": "generic", "color": "#F9A825"},
-    {"id": "senetic", "name": "Senetic", "url": "https://www.senetic.ro/search?q={q+}", "platform": "generic", "color": "#00838F", "sells": "computers"},
+    {"id": "senetic", "name": "Senetic", "url": "https://www.senetic.ro/search?q={q+}", "platform": "generic", "color": "#00838F", "sells": "computers,phones,tv-audio"},
     {"id": "laptopdirect", "name": "Laptop-Direct", "url": "https://laptop-direct.ro/catalogsearch/result/?q={q+}", "platform": "magento",
      "color": "#2E7D32", "sells": "computers"},
     {"id": "mobiup", "name": "MobiUp", "url": "https://www.mobiup.ro/catalogsearch/result/?q={q+}", "platform": "magento", "color": "#7B1FA2",

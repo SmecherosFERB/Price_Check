@@ -20,7 +20,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    # plurals and parts sold on their own
                    "baterii", "acumulatori", "battery", "batteries", "incarcatoare", "ventilatoare", "cauciuc", "cauciucuri",
                    "anvelopa", "anvelope", "amortizor", "portbagaj", "elice", "elici", "accesoriu", "accesorii", "licenta",
-                   "lentila", "alimentator", "parasolar"}
+                   "lentila", "alimentator", "parasolar", "easyglass", "hofi", "bezel"}
 # "Bormasina cu acumulator", "Aspirator fara cablu": here the word describes the product itself
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
 # "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
@@ -804,10 +804,14 @@ NOT_ACCESSORY = re.compile(r"\bskin (?=pro\b|i ?expert|expert)|\bcover (?=stitch
 _NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|suport (?:vertical|de incarcare|incarcare|perete|de perete|auto|birou)|statie (?:de )?incarcare"
                          r"|sticla (?:de )?protectie|sticla securizata|telecomanda pentru|protectie (?:ecran|obiectiv|lentila)|set (?:de )?(?:grip|butoane)|user guide|user manual"
                          r"|guide (?:for|to)|manual (?:the|for|de utilizare))\b")
+_LAPTOP_PART = re.compile(r"^(?:set )?(?:tastatura|cooler|baterie|acumulator|display|ecran|balama|balamale|incarcator|alimentator|carcasa|ventilator|mufa|touchpad|rama|capac|palmrest|placa de baza|placa baza"
+                          r"|radiator|cablu|panglica|difuzoare|boxe|webcam|taste|tasta) (?:\w+ )?(?:laptop|notebook)\b")
+_SAMSUNG_EXTRA = re.compile(r"\b(?:ET|EF|EP|GP|EJ|EE|EB|EI)-[A-Z0-9]{5,}")  # the codes of Samsung's straps, cases, chargers and pens
 _COMES_WITH = re.compile(r"\b(?:cu|plus|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
 
 
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
+    title = re.sub(r"^\s*\[[^\]]{1,30}\]\s*(?=\w)", "", title)  # "[Pachet 2x] Rama protectie, bezel Apple Watch"
     words = NOT_ACCESSORY.sub("", norm(title)).split()
     qn = norm(query).split()
     qwords = set(qn)
@@ -991,6 +995,10 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if words[0] in DEVICE_LEAD:
         return False
+    if (part := _LAPTOP_PART.match(" ".join(words))) and not set(part[0].split()[:2]) & (qwords | plural):
+        return True  # "Tastatura Laptop Lenovo LEGION 5" for "lenovo legion 5"
+    if "samsung" in words and _SAMSUNG_EXTRA.search(title) and {"galaxy", "tab", "watch"} & qwords and not (ACCESSORY_WORDS | set(ACCESSORY_NAMES)) & qwords:
+        return True  # "SAMSUNG ET-SOL30SPEGEU Galaxy Watch7 curea sport"
     # "KONIX Nintendo Switch/OLED rucsac Gaming", "SONY PlayStation 5 Slim suport vertical": what it really is stands at the end
     if ((PRODUCT_LINES | BRANDS | {"kindle"}) & qwords or names_a_model(query)) and _NAMED_LAST.search(own_part := norm(re.split(r",|;|\(|\s[+|]\s", title)[0])) \
             and not _NAMED_LAST.search(norm(query)) and not _COMES_WITH.search(own_part[:_NAMED_LAST.search(own_part).start()]):

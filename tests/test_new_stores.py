@@ -147,3 +147,11 @@ def test_a_highlighted_part_of_a_word_stays_in_the_word():
                        ('<a>Hota <span style="background-color: #ff0">Telescop</span>ica 60 cm</a>', "Hota Telescopica 60 cm"),
                        ("<a><b>Samsung</b>Galaxy</a>", "Samsung Galaxy"), ("<a><i class='icon'></i>drona</a>", "drona")):
         assert _words(BeautifulSoup(html, "lxml")) == text
+
+
+def test_a_maker_says_what_is_searched():
+    import topics
+    for query, topic, not_asked in (("roborock s8", "appliances", "toys"), ("jbl flip 6", "tv-audio", "tools"), ("sony wh-1000xm5", "tv-audio", "pets"),
+                                    ("tp-link archer ax55", "computers", "toys"), ("oral-b io9", "appliances", "modules"), ("stihl ms 170", "tools", "games")):
+        assert topic in topics.about(query) and topics.sells({"sells": topic}, query) and not topics.sells({"sells": not_asked}, query)
+    assert not topics.about("samsung s24")  # makes everything
