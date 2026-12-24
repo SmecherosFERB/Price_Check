@@ -110,7 +110,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .pill b{color:var(--txt);font-weight:550;font-variant-numeric:tabular-nums} .pill.ok::before{background:var(--good)}.pill.nil::before{background:var(--line2)}.pill.nil b{color:var(--mut)} .pill.err{color:var(--mut)} .pill.err::before{background:var(--bad)} .pill.err b{color:var(--bad);font-weight:500} .pill.wait{opacity:.55}
 .pill.stale::before{background:var(--warn)}
 .pill.more{border:0;padding:0;background:none;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
-.pill.more::before{display:none}
+.pill.more::before{display:none}.ehint{flex-basis:100%;font-size:12.5px;color:var(--mut)}a.pill{text-decoration:none}a.pill .via{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 .errs{display:none;flex-basis:100%;flex-wrap:wrap;gap:4px 14px}.errs.open{display:flex}
 .dym{background:var(--acc-bg);border-radius:18px;padding:12px 18px;margin:10px 0;font-size:14px}
 .dym button{display:inline-flex;align-items:center;min-height:30px;margin:6px 6px 0 0;padding:4px 13px;text-align:left;line-height:1.3;max-width:100%;border-radius:16px;background:var(--panel);border:1px solid var(--line);cursor:pointer;text-decoration:none;font-size:13px;font-weight:600}
@@ -360,7 +360,7 @@ $('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
 
 // ---------- options ----------
 let STORES=[], SH=[], selected=new Set(LS.get('stores',[])), shSelected=new Set(LS.get('shStores',[]));
-const state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:'',kind:'all',tags:{},more:0,showErr:false,hf:''};
+const state={data:null,sort:LS.get('sort','price'),filter:'',pmin:'',pmax:'',kind:'all',tags:{},more:0,showErr:null,hf:''};
 function syncChips(){document.querySelectorAll('.chip[data-t]').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked));$('shChip').classList.toggle('on',$('sh').checked);$('storesChip').classList.toggle('on',$('shopsOn').checked)}
 async function loadConfig(){
   const [cfg,stores]=await Promise.all([api('api/config'),api('api/stores')]);
@@ -585,6 +585,8 @@ function pillHtml(st,shown){
 }
 /** The same model (by the code of its maker) at other stores: "Same model: Vexio 520.00, ITGalaxy 535.99". */
 const sameHtml=o=>o.same?`<span class="same">${o.same[0].price<o.price?'<b class="down">Same model, cheaper</b>':'Same model'}: ${o.same.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${esc(x.store.replace(' on ShopMania',''))} ${fmt(x.price)}</a>`).join(', ')}</span>`:'';
+/** A store that did not answer the app still answers a person: its search page, one click away. */
+const openHtml=st=>st.open?`<a class="pill err" href="${esc(st.open)}" target="_blank" rel="noopener noreferrer" title="${esc(st.error)}. Opens the search on the site of the store.">${esc(st.store)}: <b>${esc(short(st.error))}</b><span class="via">open</span></a>`:pillHtml(st,{});
 function rowHtml(o,d){
   const isBest=o.url===d.best_url, isTop=d.best?.[o.sh?'sh':'shop']?.url===o.url, dp=disc(o), h=o.history;
   const lowNow=h&&o.price<=h.min+0.01&&h.max>o.price, drop=h&&h.max>o.price?Math.round((1-o.price/h.max)*100):0;
@@ -678,7 +680,7 @@ function render(){
   const shownBy={}; d.offers.forEach(o=>shownBy[o.store_id]=(shownBy[o.store_id]||0)+1);
   const okS=d.stores.filter(st=>!st.error||st.found).sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&!st.found);
   part('rPills','<div class="pills">'+okS.map(st=>pillHtml(st,shownBy)).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} waiting…</span>`:'')+
-    (badS.length?`<button type="button" class="pill err more" id="moreErr" aria-expanded="${state.showErr}">${badS.length} unavailable</button><div class="errs ${state.showErr?'open':''}" id="errs">${badS.map(st=>pillHtml(st,shownBy)).join('')}</div>`:'')+'</div>');
+    (badS.length?`<button type="button" class="pill err more" id="moreErr" aria-expanded="${state.showErr??nothing}">${badS.length} unavailable</button><div class="errs ${state.showErr??nothing?'open':''}" id="errs">${badS.some(st=>st.open)?'<span class="ehint">These did not answer the app. Open the search on their own site:</span>':''}${badS.map(openHtml).join('')}</div>`:'')+'</div>');
   let dym='';
   const lm=d.limits||{}, asked=d.asked||d.query;
   if(lm.min||lm.max||lm.without?.length)dym+=`<div class="lims"><span>Only offers</span>${lm.min&&lm.max?`<b>${fmt0(lm.min)} – ${fmt0(lm.max)} RON</b>`:lm.max?`<b>up to ${fmt0(lm.max)} RON</b>`:lm.min?`<b>from ${fmt0(lm.min)} RON</b>`:''}${(lm.without||[]).map(w=>`<b>without “${esc(w)}”</b>`).join('')}<button type="button" class="hist" data-q="${esc(d.query)}">Remove the limits</button></div>`;
@@ -736,7 +738,7 @@ $('out').addEventListener('click',e=>{
   else if(b.dataset.exact){exactNext=true;pick(b.dataset.exact)}
   else if('retry' in b.dataset)run();
   else if('clr' in b.dataset||b.id==='clr'){Object.assign(state,{filter:'',pmin:'',pmax:'',kind:'all',tags:{},more:0});render();$('flt').focus()}
-  else if(b.id==='moreErr'){state.showErr=!state.showErr;$('errs').classList.toggle('open',state.showErr);b.setAttribute('aria-expanded',state.showErr)}
+  else if(b.id==='moreErr'){state.showErr=!$('errs').classList.contains('open');$('errs').classList.toggle('open',state.showErr);b.setAttribute('aria-expanded',state.showErr)}
   else if(b.id==='more'){state.more+=+$('lim').value;render()}
   else if(b.id==='watchBtn'){const a=state.data.asked;askWatch(a,WATCHES.find(w=>w.q.toLowerCase()===a.toLowerCase()))}
   else if(b.id==='csvBtn')downloadCsv();

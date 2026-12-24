@@ -93,3 +93,13 @@ def test_check_whether_a_saved_ad_is_still_there(monkeypatch):
     answer["is"] = (None, "blocked by anti-bot (403)")
     assert c.post("/api/saved/check", json={"url": url}).status_code == 502   # not known: nothing changes
     assert c.post("/api/saved/check", json={"url": "https://x.ro"}).status_code == 404
+
+
+def test_the_page_a_person_opens_when_a_store_does_not_answer():
+    from stores import BUILTIN_STORES, page_for_people
+    pages = {s["id"]: page_for_people(s["search_url"], "casti jbl") for s in BUILTIN_STORES}
+    assert pages["altex"] == "https://altex.ro/cauta/?q=casti+jbl" and pages["emag"] == "https://www.emag.ro/search/casti%20jbl"
+    assert pages["mediagalaxy"] == "https://mediagalaxy.ro/cauta/?q=casti+jbl"
+    assert all(p.startswith("https://") and "json" not in p and "/api/" not in p and "{" not in p for p in pages.values())
+    assert page_for_people("feed://x/{q}", "a", "javascript:alert(1)") is None and page_for_people("feed://x/{q}", "a") is None
+    assert page_for_people("feed://x/{q}", "a", "https://x.ro") == "https://x.ro"

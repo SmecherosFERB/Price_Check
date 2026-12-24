@@ -956,6 +956,22 @@ def host_of(url: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
+def page_for_people(template: str, q: str, homepage: str | None = None) -> str | None:
+    """The search page of a store, to open in the browser of the person: some addresses above answer with data, not with a page."""
+    host = host_of(template)
+    if template.startswith("feed://"):
+        return homepage if re.match(r"https?://", homepage or "") else None
+    if host == "fenrir.mediagalaxy.ro":
+        return build_url("https://mediagalaxy.ro/cauta/?q={q+}", q)
+    base = template.split("/search/suggest.json")[0].split("/api/catalog_system")[0]
+    if "/search/suggest.json" in template:
+        return build_url(base + "/search?type=product&q={q+}", q)
+    if "/api/catalog_system" in template:
+        return build_url(base + "/{q}?map=ft&_q={q}", q)
+    url = build_url(template, q)
+    return url if re.match(r"https?://", url) else None
+
+
 def build_url(template: str, q: str) -> str:
     template = FIXED_TEMPLATES.get(host_of(template), template)
     if "/api/catalog_system/" in template or "ft=" in template:  # VTEX answers "400" to these signs ("ds224+")

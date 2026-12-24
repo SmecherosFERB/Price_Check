@@ -30,7 +30,7 @@ from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_me
                       is_refurbished, lists_models, missing_group, model_name, names_a_model, often_copied, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, variant_tags, word_set)
 from units import add_unit_prices
-from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
+from stores import (page_for_people, BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers, stock_en)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -236,7 +236,7 @@ async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None =
     """Full search (no streaming), used by watched products."""
     chosen = choose_stores(",".join(store_ids or []), bool(opts.get("sh")), ",".join(sh_ids or []),
                            opts.get("shops") is not False)
-    opts = {**opts, "sh_ids": {s["id"] for s in chosen if s.get("kind") == "sh"}}
+    opts = {**opts, "chosen": chosen, "sh_ids": {s["id"] for s in chosen if s.get("kind") == "sh"}}
     names = {s["id"]: s["name"] for s in chosen}
     res = await asyncio.gather(*(fetch_store(s, q, settings) for s in chosen))
     results = {s["id"]: r for s, r in zip(chosen, res)}
@@ -510,6 +510,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     by_user = db.hidden_urls(norm(q))
     offers, hidden, all_titles, status = [], [], [], []
     sh_ids = opts.get("sh_ids") or set()
+    pages = {s["id"]: (s["search_url"], VARIANT_OF_CODE.sub(r"\1", q), s.get("homepage")) for s in opts.get("chosen") or ()}
     for sid, res in results.items():
         matched = 0
         is_sh = sid in sh_ids
@@ -542,6 +543,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         status.append({"id": sid, "store": store_names.get(sid, sid), "found": len(res["items"]),
                        "matched": matched, "error": res.get("error"), "seconds": round(res.get("seconds") or 0, 1),
                        "source": res.get("source"), "age": round(res["age"]) if res.get("age") else None,
+                       "open": page_for_people(*pages[sid]) if res.get("error") and not res["items"] and sid in pages else None,
                        "relaxed": res.get("relaxed"), "via": res.get("via"), "sh": is_sh})
 
     # the suspect price is computed before de-duplication, so the credible offer is kept for the same title
@@ -813,6 +815,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     chosen = choose_stores(stores, sh, sh_stores, shops)
     if not chosen:
         raise HTTPException(400, "No store or second-hand site is selected.")
+    opts["chosen"] = chosen
     opts["sh_ids"] = {s["id"] for s in chosen if s.get("kind") == "sh"}
     names = {s["id"]: s["name"] for s in chosen}
 
