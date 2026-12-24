@@ -1050,3 +1050,15 @@ def test_names_with_an_apostrophe(title, query):
 ])
 def test_cable_versions_and_words_that_only_begin_alike(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("KONIX Nintendo Switch/OLED rucsac Gaming NARUTO Naruto", "nintendo switch oled", False), ("SONY PlayStation 5 Slim suport vertical", "ps5 slim", False),
+    ("ROLLIN ACCPRO LCD Sticlă de protecție - Canon EOS R50", "canon r50", False), ("Kindle Paperwhite User Guide: An Easy-And-Quick-To-Use", "kindle paperwhite", False),
+    ("GoPro The Remote Telecomanda pentru HERO9 Black/HERO12", "gopro hero 12", False), ("Cameră de acțiune GoPro – Lit Hero, 12 MP, neagră", "gopro hero 12", False),
+    ("GoPro Hero 12 Black Camera de Actiune 5.3K 27MP", "gopro hero 12", True), ("Nintendo Switch OLED, geanta, jocuri", "nintendo switch oled", True),
+    ("Nintendo Switch OLED cu geanta transport", "nintendo switch oled", True), ("Geanta Nintendo Switch OLED", "geanta nintendo switch oled", True),
+    ("Rucsac laptop Asus ROG 17", "rucsac asus rog", True), ("Laptop Lenovo IdeaPad 3 + geanta", "lenovo ideapad 3", True),
+])
+def test_what_a_thing_really_is_stands_at_the_end(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

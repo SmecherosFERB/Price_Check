@@ -540,8 +540,11 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
         acc = ""
         for j in range(i, len(words)):
             acc += words[j]
-            if acc == target or (with_number and target[-1].isdigit() and re.fullmatch(re.escape(target) + unit, acc)):
+            if acc == target or (with_number and target[-1].isdigit() and re.fullmatch(re.escape(target) + unit, acc)
+                                 and not (len(group) > 1 and acc.endswith("mp"))):  # "GoPro Lit Hero, 12 MP" is not a Hero 12
                 nxt = words[j + 1] if j + 1 < len(words) else None
+                if nxt in {"mp", "megapixeli"} and len(group) > 1:
+                    break
                 if nxt == "m" and words[j + 2:j + 3] == ["2"]:
                     return True  # "990 PRO M.2": the slot, not a variant
                 if nxt == "active" and "jabra" in qwords and target.endswith("8"):
@@ -798,6 +801,12 @@ NOT_ACCESSORY = re.compile(r"\bskin (?=pro\b|i ?expert|expert)|\bcover (?=stitch
                            r"|\bacoper(?:ire|a) (?=\d|crom|pana|suprafat|suprafet|camer|incaper)")
 
 
+_NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|suport (?:vertical|de incarcare|incarcare|perete|de perete|auto|birou)|statie (?:de )?incarcare"
+                         r"|sticla (?:de )?protectie|sticla securizata|telecomanda pentru|protectie (?:ecran|obiectiv|lentila)|set (?:de )?(?:grip|butoane)|user guide|user manual"
+                         r"|guide (?:for|to)|manual (?:the|for|de utilizare))\b")
+_COMES_WITH = re.compile(r"\b(?:cu|plus|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
+
+
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
     words = NOT_ACCESSORY.sub("", norm(title)).split()
     qn = norm(query).split()
@@ -982,6 +991,10 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if words[0] in DEVICE_LEAD:
         return False
+    # "KONIX Nintendo Switch/OLED rucsac Gaming", "SONY PlayStation 5 Slim suport vertical": what it really is stands at the end
+    if ((PRODUCT_LINES | BRANDS | {"kindle"}) & qwords or names_a_model(query)) and _NAMED_LAST.search(own_part := norm(re.split(r",|;|\(|\s[+|]\s", title)[0])) \
+            and not _NAMED_LAST.search(norm(query)) and not _COMES_WITH.search(own_part[:_NAMED_LAST.search(own_part).start()]):
+        return True
     # "AirPods Pro Case", "Galaxy S24 Cover": cases/protectors named after the product (but not "charging case")
     # "Apple Watch Series 9 GPS 45mm Case Aluminium": the body of the watch
     watch_body = "watch" in words and CASE_MATERIALS & set(words) and re.search(r"\d\d ?mm\b", " ".join(words)) and {"gps", "cellular", "curea", "band", "strap"} & set(words)
