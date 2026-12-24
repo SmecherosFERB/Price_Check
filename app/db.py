@@ -125,6 +125,8 @@ def _migrate(c: sqlite3.Connection):
     CREATE INDEX IF NOT EXISTS results_ts ON results(ts);
     CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
     CREATE TABLE IF NOT EXISTS hidden_offers (qn TEXT, url TEXT, title TEXT, store TEXT, ts REAL, PRIMARY KEY (qn, url));
+    CREATE TABLE IF NOT EXISTS watch_ads (watch_id INTEGER, url TEXT, title TEXT, price REAL, store TEXT,
+                                          first REAL, last REAL, is_new INTEGER, PRIMARY KEY (watch_id, url));
     """)
     cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
     if "kind" not in cols:  # 'shop' = store, 'sh' = second hand (classified ads)
@@ -542,6 +544,9 @@ def clear_hidden():
 
 # ---------- watched products ----------
 
+NEW_AD_DAYS = 3  # how long an ad is shown as new
+
+
 def watches() -> list[dict]:
     out = []
     for r in q("SELECT * FROM watches ORDER BY created DESC"):
@@ -549,19 +554,50 @@ def watches() -> list[dict]:
         w["opts"] = json.loads(w["opts"] or "{}")
         w["points"] = [dict(p) for p in q("SELECT ts, best FROM watch_points WHERE watch_id=? ORDER BY ts DESC LIMIT 60",
                                           (w["id"],))][::-1]
+        w["new_ads"] = [dict(a) for a in q("SELECT url, title, price, store, first FROM watch_ads WHERE watch_id=? AND is_new=1 "
+                                           "AND first>? ORDER BY first DESC, price LIMIT 5", (w["id"], time.time() - NEW_AD_DAYS * 86400))]
         out.append(w)
     return out
 
 
 def add_watch(qtext: str, opts: dict, target: float | None) -> int:
-    row = q("SELECT id FROM watches WHERE lower(q)=lower(?)", (qtext,))
+    row = q("SELECT id, target FROM watches WHERE lower(q)=lower(?)", (qtext,))
     if row:
+        if row[0]["target"] != target:
+            forget_ads(row[0]["id"])
         x("UPDATE watches SET opts=?, target=?, notified=NULL WHERE id=?", (json.dumps(opts), target, row[0]["id"]))
         return row[0]["id"]
     return x("INSERT INTO watches(q, opts, target, created) VALUES(?,?,?,?)", (qtext, json.dumps(opts), target, time.time()))
 
 
+def set_watch_opts(watch_id: int, opts: dict):
+    x("UPDATE watches SET opts=? WHERE id=?", (json.dumps(opts), watch_id))
+
+
+def new_ads(watch_id: int, ads: list[dict], sites: set[str]) -> list[dict]:
+    """Remember the ads of a watched product and return those never seen before.
+    The first answer of each site only fills the list: those ads were there already."""
+    now, news = time.time(), []
+    known = {r["url"] for r in q("SELECT url FROM watch_ads WHERE watch_id=?", (watch_id,))}
+    for ad in ads:
+        fresh = ad["key"] not in known and f"site:{ad['store_id']}" in known
+        x("INSERT INTO watch_ads(watch_id, url, title, price, store, first, last, is_new) VALUES(?,?,?,?,?,?,?,?) "
+          "ON CONFLICT(watch_id, url) DO UPDATE SET last=excluded.last, price=excluded.price",
+          (watch_id, ad["key"], ad["title"], ad["price"], ad["store"], now, now, int(fresh)))
+        if fresh:
+            news.append(ad)
+    for site in sites:
+        x("INSERT INTO watch_ads(watch_id, url, first, last, is_new) VALUES(?,?,?,?,0) "
+          "ON CONFLICT(watch_id, url) DO UPDATE SET last=excluded.last", (watch_id, f"site:{site}", now, now))
+    return news
+
+
+def forget_ads(watch_id: int):
+    x("DELETE FROM watch_ads WHERE watch_id=?", (watch_id,))
+
+
 def delete_watch(watch_id: int):
+    forget_ads(watch_id)
     x("DELETE FROM watches WHERE id=?", (watch_id,))
     x("DELETE FROM watch_points WHERE watch_id=?", (watch_id,))
 
@@ -596,6 +632,7 @@ def cleanup(days: int):
     x("DELETE FROM prices WHERE day < ?", (day,))
     x("DELETE FROM searches WHERE ts < ?", (cutoff,))
     x("DELETE FROM watch_points WHERE ts < ?", (cutoff,))
+    x("DELETE FROM watch_ads WHERE last < ?", (cutoff,))
     x("DELETE FROM names WHERE last_seen < ? AND hits < 3", (cutoff,))
 
 

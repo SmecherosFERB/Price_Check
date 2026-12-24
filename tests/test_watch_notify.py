@@ -81,3 +81,43 @@ def test_back_in_stock_notification():
     assert not sent
     refresh([{"title": "Canon EOS R50 Body", "price": "3000.00", "url": "/products/r50", "available": True}])
     assert len(sent) == 1 and "available again" in sent[0].content.decode()
+
+
+def test_every_new_second_hand_ad_is_told_once(monkeypatch):
+    sent.clear()
+    setup(100)
+    db.x("DELETE FROM stores")
+    for sid in ("ads", "ads2"):
+        db.x("INSERT INTO stores(id,name,search_url,platform,color,enabled,kind) VALUES(?,?,?,'olx','#000',1,'sh')", (sid, sid, f"https://{sid}.test/{{q}}"))
+    db.save_settings({"notify_url": "https://ntfy.sh/pretradar-test", "notify_drop_percent": 90})
+    site = {"ads": [], "ads2": None}
+
+    async def fetch(s, q, settings, use_cache=True):
+        ads = site[s["id"]]
+        return {"error": "blocked" if ads is None else None, "seconds": 0, "items": [
+            {"title": f"Canon EOS R50 {n}", "url": f"https://{s['id']}.test/{n}?reason=x{len(sent)}", "price": p, "store": s["id"], "store_id": s["id"],
+             "color": "#000", "image": None, "stock": None, "old_price": None} for n, p in ads or []]}
+    monkeypatch.setattr(appmod, "fetch_store", fetch)
+    wid = db.add_watch("canon eos r50", {"sh": True, "new_ads": True}, 2500.0)
+
+    def refresh(**ads):
+        site.update(ads)
+        asyncio.run(appmod.refresh_watch(next(x for x in db.watches() if x["id"] == wid), db.settings()))
+        return next(x for x in db.watches() if x["id"] == wid)["new_ads"]
+
+    refresh(ads=[("alb", 2000), ("rosu", 2600)])
+    sent.clear()                                                 # the first check only learns what is there
+    assert refresh(ads=[("alb", 2000), ("rosu", 2600)]) == [] and not sent
+    new = refresh(ads=[("alb", 2000), ("rosu", 2600), ("nou", 2300), ("scump", 2900)])
+    assert [a["price"] for a in new] == [2300] and len(sent) == 1 and b"2300.00 RON" in sent[0].content and b"2900" not in sent[0].content
+    refresh()
+    assert len(sent) == 1                                        # told once
+    refresh(ads2=[("vechi", 2200)])                              # a site that answers for the first time: not news
+    assert len(sent) == 1
+    refresh(ads=[("alb", 2000), ("rosu", 2400), ("nou", 2300)])  # an ad that came down below the target
+    assert len(sent) == 2 and b"2400.00" in sent[1].content
+    asyncio.run(appmod.api_change_watch(wid, {"new_ads": False}))
+    refresh(ads=[("alb", 2000), ("altul", 2100)])
+    assert len(sent) == 2
+    db.delete_watch(wid)
+    assert not db.q("SELECT 1 FROM watch_ads WHERE watch_id=?", (wid,))

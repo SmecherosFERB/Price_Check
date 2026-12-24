@@ -270,7 +270,7 @@ def watch_opts(o) -> dict:
     """The options kept with a watched product, whatever was sent: one wrong value would break every later check."""
     o = o if isinstance(o, dict) else {}
     ids = {k: [i for i in o[k] if isinstance(i, str)][:200] for k in ("stores", "sh_stores") if isinstance(o.get(k), list)}
-    flags = {k: bool(o[k]) for k in ("accessories", "refurb", "sh", "shops") if o.get(k) is not None}
+    flags = {k: bool(o[k]) for k in ("accessories", "refurb", "sh", "shops", "new_ads") if o.get(k) is not None}
     try:
         per_store = {"per_store": int(o["per_store"])} if o.get("per_store") is not None else {}
     except (TypeError, ValueError, OverflowError):
@@ -278,7 +278,34 @@ def watch_opts(o) -> dict:
     return {**ids, **flags, **per_store}
 
 
+def ad_key(url: str) -> str:
+    """The address of an ad without the part that says how it was found (it changes from one search to the next)."""
+    return re.sub(r"[?&](?:search_)?reason=[^&#]*", "", url.split("#")[0])
+
+
+async def tell_new_ads(w: dict, data: dict, settings: dict, told: str | None):
+    """Second-hand ads never seen before for a watched product; with a target price, only those at or below it."""
+    target = w.get("target")
+    ads = [{**a, "key": ad_key(a["url"])} for a in data["_ads"] if not target or a["price"] <= target]
+    answered = {s["id"] for s in data["stores"] if s.get("sh") and not s["error"]}
+    news = sorted((a for a in db.new_ads(w["id"], ads, answered) if a["url"] != told), key=lambda a: a["price"])
+    if not news:
+        return
+    lines = [f"{a['price']:.2f} RON, {a['store']}: {a['title']}\n{a['url']}" for a in news[:5]]
+    if len(news) > 5:
+        lines.append(f"and {len(news) - 5} more")
+    await notify(settings, f"PretRadar: {len(news)} new ad{'s' if len(news) > 1 else ''} for {w['q']}", "\n".join(lines), news[0]["url"])
+
+
 async def refresh_watch(w: dict, settings: dict):
+    data, told = await check_price(w, settings)
+    o = watch_opts(w["opts"])
+    if o.get("new_ads") and o.get("sh"):
+        await tell_new_ads(w, data, settings, told)
+
+
+async def check_price(w: dict, settings: dict) -> tuple[dict, str | None]:
+    """Search again and record the price; also returns the address of the offer a notification was sent for."""
     o = watch_opts(w["opts"])
     opts = parse_opts(5, o.get("per_store"), o.get("accessories"), o.get("refurb"), True, settings)
     q, limits = split_limits(w["q"])
@@ -291,7 +318,7 @@ async def refresh_watch(w: dict, settings: dict):
     known = data["total"] > 0 or (w.get("best_store") not in silent and len(silent) * 2 < max(1, len(data["stores"])))
     db.update_watch(w["id"], best, data["total"] if known else None, ", ".join(silent))
     if not best:
-        return
+        return data, None
     if not best.get("price_from") and not best.get("via"):
         db.record_prices([best])
     price, target, notified = best["price"], w.get("target"), w.get("notified")
@@ -303,13 +330,15 @@ async def refresh_watch(w: dict, settings: dict):
     back = bool(w.get("last_run")) and w.get("offers") == 0  # at the previous check it was in stock nowhere
     # the cheapest store can be missing at one check and back at the next: the same price is not a new drop
     if notified and price >= notified * 0.999 and not back:
-        return
+        return data, None
     if hit_now or drop or back:
         db.watch_notified(w["id"], price)
         why = (f"reached your target of {target:.2f} RON" if hit_now else
                f"dropped from {old:.2f} RON" if drop else "is available again")
         await notify(settings, f"PretRadar: {w['q']}",
                      f"{w['q']}: {price:.2f} RON at {best['store']} ({why}).", best["url"])
+        return data, best["url"]
+    return data, None
 
 
 def local_hour() -> int:
@@ -415,7 +444,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         status.append({"id": sid, "store": store_names.get(sid, sid), "found": len(res["items"]),
                        "matched": matched, "error": res.get("error"), "seconds": round(res.get("seconds") or 0, 1),
                        "source": res.get("source"), "age": round(res["age"]) if res.get("age") else None,
-                       "relaxed": res.get("relaxed"), "via": res.get("via")})
+                       "relaxed": res.get("relaxed"), "via": res.get("via"), "sh": is_sh})
 
     # the suspect price is computed before de-duplication, so the credible offer is kept for the same title
     # (second-hand ads are naturally cheaper, so they stay out of this median)
@@ -451,6 +480,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             continue
         seen |= keys
         uniq.append(o)
+
+    ads = [o for o in uniq if o["sh"] and not o["out_of_stock"] and not o["suspect"]]
 
     # the same offer in other colors (same store and price): keep one, with "+N colors"
     if not any(w in COLOR_OF for w in norm(q).split()):
@@ -511,7 +542,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         "did_you_mean": [with_limits(n, limits) for n in did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300))]
         if final and not capped and not counts.get("outside your price range") else [],
         "broader": with_limits(broader, limits) if final and not capped and broader and not counts.get("outside your price range") else None,
-        "_all_titles": all_titles,
+        "_all_titles": all_titles, "_ads": ads,
     }
 
 
@@ -540,6 +571,7 @@ def finish(q: str, data: dict, opts: dict):
     """At the end: price history, names for autocomplete, search log."""
     words = [w for w in norm(q).split() if len(w) >= 3 and not w.isdigit()]
     # some stores answer with anything they have: names that share no word with the search are not worth suggesting
+    data.pop("_ads", None)
     titles = [t for t in data.pop("_all_titles", []) if any(w in norm(t) for w in words)]
     try:
         hist = db.price_history([o["url"] for o in data["offers"]])
@@ -662,6 +694,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     async def send_partial(results, remaining):
         data = aggregate(q, results, opts, settings, names, final=False)
         data.pop("_all_titles", None)
+        data.pop("_ads", None)
         data["hidden"]["items"] = []  # the full list comes at the end; only the counts here
         await queue.put({"type": "partial", "remaining": remaining, "total_stores": len(chosen), **data,
                          "corrected_from": corrected_from})
@@ -810,10 +843,17 @@ def target_price(value) -> float | None:
 
 @app.patch("/api/watches/{watch_id}")
 async def api_change_watch(watch_id: int, body: dict = Body(...)):
-    """Change only the target price; the stores are not asked again."""
-    if not any(w["id"] == watch_id for w in db.watches()):
+    """Change the target price or the alert about new ads; the stores are not asked again."""
+    w = next((w for w in db.watches() if w["id"] == watch_id), None)
+    if not w:
         raise HTTPException(404, "Not found")
-    db.set_target(watch_id, target_price(body.get("target")))
+    target = target_price(body.get("target")) if "target" in body else w["target"]
+    if target != w["target"]:
+        db.set_target(watch_id, target)
+    if "new_ads" in body:
+        db.set_watch_opts(watch_id, {**watch_opts(w["opts"]), "new_ads": bool(body["new_ads"])})
+    if target != w["target"] or not body.get("new_ads", True):
+        db.forget_ads(watch_id)  # the ads already there under another limit are not news: start again
     return next(w for w in db.watches() if w["id"] == watch_id)
 
 

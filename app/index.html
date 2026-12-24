@@ -109,6 +109,8 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .snack button{border:0;background:none;color:inherit;font-weight:650;text-decoration:underline;cursor:pointer;padding:2px}
 .tags{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
 .tags button{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--txt);font:inherit;font-size:12px;cursor:pointer}.tags button i{font-style:normal;color:var(--faint)}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
+.nads{display:grid;gap:3px;font-size:12.5px;min-width:0}.nads span{color:var(--sh);font-weight:600}.nads a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);text-decoration:none}.nads a:hover{text-decoration:underline}
+.ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mut);cursor:pointer}.ck input{width:15px;height:15px;min-height:0;margin:2px 0 0;flex:none}
 .lims{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;color:var(--mut);font-size:13px}.lims b{color:var(--txt);font-weight:550;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 9px}
 .dym button:hover{border-color:var(--line2)}
 .also{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0 0;font-size:12.5px;color:var(--mut)}
@@ -752,7 +754,8 @@ function renderWatches(){
       <span class="meta" style="margin:0">${w.offers===0?'not on sale at the last check · ':''}${w.best_store?esc(w.best_store)+' · ':''}${w.target?'target '+fmt(w.target)+' RON · ':''}${w.lowest?'lowest '+fmt(w.lowest)+' · ':''}checked ${ago(w.last_run)}</span>
       ${silent.length?`<span class="meta" style="margin:0" title="${esc(silent.join(', '))}">${pl(silent.length,'store','stores')} did not answer</span>`:''}
       ${spark(w.points)}
-      <div class="acts">${w.best_url?`<a class="ghost" href="${esc(w.best_url)}" target="_blank" rel="noopener noreferrer">Offer</a>`:''}<button type="button" class="ghost" data-t="${w.id}">${w.target?'Change target':'Set target'}</button><button type="button" class="ghost" data-r="${w.id}">Check now</button><button type="button" class="ghost" data-d="${w.id}" title="Stop watching" aria-label="Stop watching ${esc(w.q)}">✕</button></div></div>`}).join('')+'</div>';
+      ${w.new_ads?.length?`<div class="nads"><span>New ads</span>${w.new_ads.slice(0,3).map(a=>`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" title="${esc(a.title)}"><b>${fmt0(a.price)} RON</b> ${esc(a.title)}</a>`).join('')}</div>`:''}
+      <div class="acts">${w.best_url?`<a class="ghost" href="${esc(w.best_url)}" target="_blank" rel="noopener noreferrer">Offer</a>`:''}<button type="button" class="ghost" data-t="${w.id}">${w.opts?.sh?'Alerts':w.target?'Change target':'Set target'}</button><button type="button" class="ghost" data-r="${w.id}">Check now</button><button type="button" class="ghost" data-d="${w.id}" title="Stop watching" aria-label="Stop watching ${esc(w.q)}">✕</button></div></div>`}).join('')+'</div>';
 }
 $('watch').onclick=async e=>{
   const b=e.target.closest('button'); if(!b)return;
@@ -766,15 +769,17 @@ $('watch').onclick=async e=>{
     await loadWatches();
   }catch(err){b.disabled=false;b.textContent='Failed, try again';b.title=err.message}
 };
+const adsBox=on=>`<label class="ck"><input type="checkbox" id="wn"${on?' checked':''}> Also tell me about every new second-hand ad (with a target: only ads at or below it)</label>`;
 function askTarget(w){
   if(!w)return;
   openModal('Target price: '+w.q,`<form id="wf"><label for="wt" style="display:block;color:var(--mut);margin:0 0 8px">You are told when the price reaches this amount, in RON. Leave it empty for no target.</label>
     <input id="wt" type="text" inputmode="decimal" autocomplete="off" placeholder="${w.best!=null?'now '+fmt(w.best):''}" value="${w.target??''}" style="width:100%">
+    ${w.opts?.sh?adsBox(w.opts.new_ads):''}
     <p class="werr" id="we" role="alert"></p>
     <div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="wsave">Save</button><button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
   $('wt').focus(); $('wt').select(); $('wcancel').onclick=closeModal;
   $('wf').onsubmit=async e=>{e.preventDefault();$('wsave').disabled=true;$('we').textContent='';
-    try{await api('api/watches/'+w.id,{...post({target:$('wt').value.trim()}),method:'PATCH'});closeModal();await loadWatches();$('watch').querySelector(`[data-t="${w.id}"]`)?.focus()}
+    try{await api('api/watches/'+w.id,{...post({target:$('wt').value.trim(),...($('wn')?{new_ads:$('wn').checked}:{})}),method:'PATCH'});closeModal();await loadWatches();$('watch').querySelector(`[data-t="${w.id}"]`)?.focus()}
     catch(err){$('we').textContent=err.message;$('wsave').disabled=false}};
 }
 function askWatch(q,existing){
@@ -782,13 +787,14 @@ function askWatch(q,existing){
   openModal('Watch price: '+q,`<p style="color:var(--mut)">The app searches again automatically every few hours and shows the best price here and how much it changed. The current filters are used (stores, accessories, refurbished).</p>
     <form id="wf"><label for="wt" style="display:block;font-weight:600;margin:10px 0 5px">Target price in RON (optional)</label>
     <input id="wt" type="text" inputmode="decimal" autocomplete="off" placeholder="${best?'e.g. '+Math.floor(best*0.9):''}" value="${existing?.target??''}" style="width:100%">
+    ${$('sh').checked?adsBox(existing?.opts?.new_ads):''}
     <p class="werr" id="we" role="alert"></p>
     <div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="wsave">${existing?'Save':'Watch'}</button>
     ${existing?`<button type="button" class="ghost" id="wdel">Stop watching</button>`:''}<button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
   $('wt').focus(); $('wcancel').onclick=closeModal;
   const act=async(b,busy,f)=>{const t=b.textContent;b.disabled=true;b.textContent=busy;$('we').textContent='';
     try{await f();await loadWatches();render();closeModal()}catch(e){$('we').textContent=e.message;b.disabled=false;b.textContent=t}};
-  $('wf').onsubmit=e=>{e.preventDefault();act($('wsave'),'Checking the price now…',()=>api('api/watches',post({q,exact:true,target:$('wt').value.trim(),stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,sh:$('sh').checked,sh_stores:[...shSelected],shops:$('shopsOn').checked})))};
+  $('wf').onsubmit=e=>{e.preventDefault();act($('wsave'),'Checking the price now…',()=>api('api/watches',post({q,exact:true,target:$('wt').value.trim(),stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,sh:$('sh').checked,sh_stores:[...shSelected],shops:$('shopsOn').checked,new_ads:!!$('wn')?.checked})))};
   if(existing)$('wdel').onclick=()=>act($('wdel'),'Removing…',()=>api('api/watches/'+existing.id,{method:'DELETE'}));
 }
 
