@@ -85,3 +85,20 @@ def test_an_offer_hidden_by_the_user_stays_out_of_its_search_only():
 def test_variant_tags(title, tags):
     from matching import variant_tags
     assert variant_tags(title) == tags
+
+
+def test_price_trend_of_a_search(monkeypatch):
+    items = [_item("Canon EOS R7 body", 5000, 1), _item("Canon EOS R7 kit", 6000, 2)]
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30}
+
+    def search(price, day, **limits):
+        monkeypatch.setattr(db, "local_time", lambda ts=None, fmt="%Y-%m-%d": day if ts is None else "2026-01-01")
+        items[0]["price"] = price
+        return appmod.finish("Canon EOS R7", appmod.aggregate("Canon EOS R7", {"a": {"items": items}}, {**opts, "limits": limits}, db.DEFAULT_SETTINGS, {}), opts)
+
+    assert search(5000, "2026-05-01")["trend"] == {}
+    assert search(4500, "2026-05-02")["trend"] == {}
+    assert "trend" not in search(4500, "2026-05-02", min=5500)          # a search with limits says nothing about the product
+    assert search(4800, "2026-05-03")["trend"] == {"shop": {"low": 4500, "day": "2026-05-02", "store": "A", "days": 3}}
+    assert [p["price"] for p in db.best_points("canon eos r7")["shop"]] == [5000, 4500, 4800]
+    assert search(4700, "2026-05-03") and [p["price"] for p in db.best_points("canon eos r7")["shop"]][-1] == 4700

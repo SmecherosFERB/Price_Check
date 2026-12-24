@@ -318,6 +318,7 @@ async def check_price(w: dict, settings: dict) -> tuple[dict, str | None]:
     q, limits = split_limits(w["q"])
     data = await run_search(q, {**opts, "limits": limits, "sh": bool(o.get("sh")), "shops": o.get("shops")}, settings, set(o.get("stores") or []),
                             set(o.get("sh_stores") or []))
+    record_best(q, data, opts)
     best = next((x for x in data["offers"] if x["url"] == data["best_url"]), None)
     old = w.get("best")
     # stores that did not answer: "no offers" then says nothing about the product
@@ -574,6 +575,25 @@ def sh_reject_reason(title: str, url: str | None = None) -> str | None:
     return None
 
 
+def record_best(q: str, data: dict, opts: dict):
+    """Only complete searches count: limits, accessories or missing sites would write another product's price."""
+    if data.get("limits") or opts.get("accessories"):
+        return
+    stores = {o["url"]: o["store"] for o in data["offers"]}
+    db.record_best(norm(q), {kind: (b["price"], stores.get(b["url"], "")) for kind, b in (data.get("best") or {}).items()})
+
+
+def price_trend(q: str, best: dict) -> dict:
+    """How the best price of today stands among those of the last 90 days: {"shop": {"low", "day", "store", "days"}}."""
+    out = {}
+    for kind, points in db.best_points(norm(q)).items():
+        past = [p for p in points if p["day"] != db.local_time()]
+        if kind in best and len(past) >= 2:
+            low = min(past, key=lambda p: (p["price"], p["day"]))
+            out[kind] = {"low": low["price"], "day": low["day"], "store": low["store"], "days": len(points)}
+    return out
+
+
 def finish(q: str, data: dict, opts: dict):
     """At the end: price history, names for autocomplete, search log."""
     words = [w for w in norm(q).split() if len(w) >= 3 and not w.isdigit()]
@@ -591,6 +611,9 @@ def finish(q: str, data: dict, opts: dict):
                  if not is_accessory(t, q)]
         db.remember_names([(norm(n), n) for n in names if len(norm(n)) >= 4])
         db.log_search(q, norm(q), data["total"])
+        record_best(q, data, opts)
+        if not data.get("limits"):
+            data["trend"] = price_trend(q, data.get("best") or {})
         db.record_useful({s["id"]: s["matched"] > 0 for s in data["stores"] if not s["error"]})
     except Exception:  # noqa: BLE001 - history must never break the search
         pass
@@ -952,6 +975,12 @@ async def api_ad(request: Request, url: str):
 @app.get("/api/history")
 async def api_history(url: str):
     return {"url": url, "points": db.history_points(url)}
+
+
+@app.get("/api/trend")
+async def api_trend(q: str = Query(..., max_length=120)):
+    """The best price of each day for a search, in stores and second hand."""
+    return {"query": q, "points": db.best_points(norm(q))}
 
 
 @app.get("/api/stores")

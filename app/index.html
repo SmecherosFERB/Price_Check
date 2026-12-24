@@ -109,6 +109,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .snack button{border:0;background:none;color:inherit;font-weight:650;text-decoration:underline;cursor:pointer;padding:2px}
 .tags{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
 .tags button{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--txt);font:inherit;font-size:12px;cursor:pointer}.tags button i{font-style:normal;color:var(--faint)}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
+.lims .tr b{background:none;border:0;padding:0}.lims .tr b.down{color:var(--good)}.lims .tr+.tr{margin-left:10px}
 .nads{display:grid;gap:3px;font-size:12.5px;min-width:0}.nads span{color:var(--sh);font-weight:600}.nads a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);text-decoration:none}.nads a:hover{text-decoration:underline}
 .ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mut);cursor:pointer}.ck input{width:15px;height:15px;min-height:0;margin:2px 0 0;flex:none}
 .lims{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;color:var(--mut);font-size:13px}.lims b{color:var(--txt);font-weight:550;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 9px}
@@ -255,7 +256,7 @@ details.hidden .r a{text-decoration:none}
   <div class="progress" id="prog"><div></div></div>
   <div class="ptext" id="ptext" role="status"></div>
   <div id="out">
-    <div id="rNote"></div><div id="rStats"></div><div id="rPills"></div><div id="rDym"></div>
+    <div id="rNote"></div><div id="rStats"></div><div id="rTrend"></div><div id="rPills"></div><div id="rDym"></div>
     <div class="toolbar" id="bar" hidden><span class="cnt" id="cnt"></span>
       <button type="button" class="hist" id="clr" hidden>Clear filters</button>
       <button type="button" class="ghost phone" id="tbMore" aria-expanded="false">Filter and sort</button>
@@ -517,7 +518,7 @@ function priceRange(){
 const PARTS={};
 function part(id,html){if(PARTS[id]===html)return false;PARTS[id]=html;$(id).innerHTML=html;return true}
 const ROWS=new Map();  // offer url -> {html, el}
-function clearOut(){['rNote','rStats','rPills','rDym','rTags','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
+function clearOut(){['rNote','rStats','rTrend','rPills','rDym','rTags','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function visible(d){
   const range=priceRange(), words=plain(state.filter).split(/\s+/).filter(Boolean);
@@ -571,6 +572,13 @@ function renderList(list,d){
   for(const [u,row] of ROWS)if(!used.has(u)){row.el.remove();ROWS.delete(u)}
   box.hidden=!list.length;
 }
+/** "Lowest in stores: 1,999 RON on 3 Dec at Altex" once this search was made on a few days. */
+function trendHtml(d){
+  const t=['shop','sh'].filter(k=>d.trend?.[k]&&d.best?.[k]).map(k=>[k,d.trend[k]]); if(!t.length)return '';
+  const say=([k,x])=>{const now=d.best[k].price, where=k==='sh'?'second hand':'in stores', day=new Date(x.day+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+    return now<x.low?`<b class="down">New lowest price ${where}</b> (before: ${fmt(x.low)} RON on ${day})`:now===x.low?`<b class="down">At its lowest ${where}</b>`:`Lowest ${where} was <b>${fmt(x.low)} RON</b> on ${day}${x.store?' at '+esc(x.store):''}`};
+  return `<div class="lims">${t.map(x=>`<span class="tr">${say(x)}</span>`).join('')}<button type="button" class="hist" id="trendBtn">Price history</button></div>`;
+}
 let shownList=[];
 const TAG_NAMES={storage:'Storage',size:'Size',color:'Color'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
 /** Versions found among the offers ("128 GB 12 · 256 GB 7"), each with its lowest price in the tooltip; one press keeps only that version. */
@@ -595,6 +603,7 @@ function render(){
     <div class="stat"><span>Median price</span><b>${s.median!=null?fmt(s.median)+' RON':'—'}</b></div>`}
     <div class="stat"><span>Matching offers</span><b>${d.total}</b></div>
     <div class="stat"><span>Stores with offers</span><b>${s.stores_with_offers} / ${d.stores.length}</b></div></div>`);
+  part('rTrend',trendHtml(d));
   const shownBy={}; d.offers.forEach(o=>shownBy[o.store_id]=(shownBy[o.store_id]||0)+1);
   const okS=d.stores.filter(st=>!st.error||st.found).sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&!st.found);
   part('rPills','<div class="pills">'+okS.map(st=>pillHtml(st,shownBy)).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} waiting…</span>`:'')+
@@ -658,6 +667,7 @@ $('out').addEventListener('click',e=>{
   else if(b.id==='watchBtn'){const a=state.data.asked;askWatch(a,WATCHES.find(w=>w.q.toLowerCase()===a.toLowerCase()))}
   else if(b.id==='csvBtn')downloadCsv();
   else if(b.id==='linkBtn')copyLink();
+  else if(b.id==='trendBtn')showTrend(state.data.query);
   else if(b.dataset.tag){const {tag,v}=b.dataset;if(state.tags[tag]===v)delete state.tags[tag];else state.tags[tag]=v;state.more=0;render();[...$('rTags').querySelectorAll('button')].find(x=>x.dataset.v===v)?.focus()}
   else if(b.classList.contains('xbtn')&&o)hideOffer(o);
   else if(b.dataset.unhide){const h=state.data.hidden.items.find(x=>x.url===b.dataset.unhide);if(h)hideOffer(h,true)}
@@ -767,15 +777,23 @@ async function showOffers(url,title,q){
 async function showHistory(url,title){
   openModal(title,'Loading…');
   let d; try{d=await api('api/history?url='+encodeURIComponent(url))}catch(e){$('mc').innerHTML=`<p>${esc(e.message)}</p>`;return}
-  const pts=d.points; if(pts.length<2){$('mc').innerHTML='<p>Not enough data yet.</p>';return}
+  $('mc').innerHTML=priceChart(d.points);
+}
+async function showTrend(q){
+  openModal('Best price over time: '+q,'Loading…');
+  let d; try{d=await api('api/trend?q='+encodeURIComponent(q))}catch(e){$('mc').innerHTML=`<p>${esc(e.message)}</p>`;return}
+  $('mc').innerHTML=[['shop','In stores'],['sh','Second hand']].filter(([k])=>d.points[k]?.length>1).map(([k,t])=>`<h4 style="margin:14px 0 4px">${t}</h4>${priceChart(d.points[k])}`).join('')||'<p>Not enough data yet.</p>';
+}
+function priceChart(pts){
+  if(pts.length<2)return '<p>Not enough data yet.</p>';
   const W=580,H=220,L=64,P=28, ys=pts.map(p=>p.price), lo=Math.min(...ys), hi=Math.max(...ys), span=hi-lo||1;
   const ts=pts.map(p=>Date.parse(p.day)), T=ts.at(-1)-ts[0]||1;  // days without data keep their place on the axis
   const X=i=>L+(ts[i]-ts[0])/T*(W-L-P), Y=v=>H-P-(v-lo)/span*(H-2*P);
   const path=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(p.price).toFixed(1)).join('');
-  $('mc').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Price from ${pts[0].day} to ${pts.at(-1).day}, between ${fmt(lo)} and ${fmt(hi)} RON">
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Price from ${pts[0].day} to ${pts.at(-1).day}, between ${fmt(lo)} and ${fmt(hi)} RON">
     ${[...new Set([lo,hi])].map(v=>`<path d="M${L},${Y(v)}H${W-P}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" font-size="11" fill="var(--mut)" text-anchor="end">${fmt(v)}</text>`).join('')}
     <path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2"/>
-    ${pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.price)}" r="3" fill="var(--acc)"/><circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="transparent"><title>${p.day}: ${fmt(p.price)} RON</title></circle>`).join('')}
+    ${pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.price)}" r="3" fill="var(--acc)"/><circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="transparent"><title>${p.day}: ${fmt(p.price)} RON${p.store?' at '+esc(p.store):''}</title></circle>`).join('')}
     <text x="${L}" y="${H-6}" font-size="11" fill="var(--mut)">${pts[0].day}</text><text x="${W-P}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="end">${pts.at(-1).day}</text></svg>
     <p style="color:var(--mut);font-size:13px">Lowest: <b>${fmt(lo)} RON</b> · Highest: <b>${fmt(hi)} RON</b> · ${pts.length} days recorded</p>`;
 }

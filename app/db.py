@@ -125,6 +125,7 @@ def _migrate(c: sqlite3.Connection):
     CREATE INDEX IF NOT EXISTS results_ts ON results(ts);
     CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
     CREATE TABLE IF NOT EXISTS hidden_offers (qn TEXT, url TEXT, title TEXT, store TEXT, ts REAL, PRIMARY KEY (qn, url));
+    CREATE TABLE IF NOT EXISTS best_prices (qn TEXT, kind TEXT, day TEXT, price REAL, store TEXT, PRIMARY KEY (qn, kind, day));
     CREATE TABLE IF NOT EXISTS watch_ads (watch_id INTEGER, url TEXT, title TEXT, price REAL, store TEXT,
                                           first REAL, last REAL, is_new INTEGER, PRIMARY KEY (watch_id, url));
     """)
@@ -478,6 +479,22 @@ def price_history(urls: list[str], days: int = 30) -> dict[str, dict]:
     return out
 
 
+def record_best(qn: str, best: dict[str, tuple[float, str]]):
+    """The best price of the day for a search: 'shop' (new) and 'sh' (second hand)."""
+    day = local_time()
+    with transaction() as c:
+        c.executemany("INSERT INTO best_prices(qn, kind, day, price, store) VALUES(?,?,?,?,?) "
+                      "ON CONFLICT(qn, kind, day) DO UPDATE SET store=CASE WHEN excluded.price<price THEN excluded.store ELSE store END, "
+                      "price=MIN(price, excluded.price)", [(qn, kind, day, p, store) for kind, (p, store) in best.items()])
+
+
+def best_points(qn: str, days: int = 90) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for r in q("SELECT kind, day, price, store FROM best_prices WHERE qn=? AND day>=? ORDER BY day", (qn, local_time(time.time() - days * 86400))):
+        out.setdefault(r["kind"], []).append({"day": r["day"], "price": r["price"], "store": r["store"]})
+    return out
+
+
 def title_of(url: str) -> str | None:
     row = q("SELECT title FROM prices WHERE url=? ORDER BY day DESC LIMIT 1", (url,))
     return row[0]["title"] if row else None
@@ -635,6 +652,7 @@ def cleanup(days: int):
     cutoff = time.time() - days * 86400
     day = local_time(cutoff)
     x("DELETE FROM prices WHERE day < ?", (day,))
+    x("DELETE FROM best_prices WHERE day < ?", (day,))
     x("DELETE FROM searches WHERE ts < ?", (cutoff,))
     x("DELETE FROM watch_points WHERE ts < ?", (cutoff,))
     x("DELETE FROM watch_ads WHERE last < ?", (cutoff,))
