@@ -1143,3 +1143,15 @@ def test_what_stands_on_a_desk_a_table_or_a_bed(title, query, ok):
 ])
 def test_an_oven_is_not_a_microwave(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Patura pat dublu", "pat dublu", False), ("Lenjerii pat dublu - NOI - bumbac", "pat dublu", False), ("Pat dublu Miami 140x200 cm stejar", "pat dublu", True),
+    ("Patut copii lemn masiv", "patut copii", True), ("Lampa Dulap Yeelight LED 40cm", "dulap", False), ("DIGITUS N-97617 19 coll dulap de rețea ghidaj cabluri", "dulap", False),
+    ("DIGITUS dulap de rețea 19 inch", "dulap retea", True), ("Dulap haine 3 usi alb", "dulap", True), ("Robinet flotor vas wc", "vas wc", False), ("Vas WC suspendat Ideal Standard Tesi", "vas wc", True),
+    ("Vand geamuri cabina dus", "cabina dus", False), ("Cabina dus cu hidromasaj, geam securizat", "cabina dus", True),
+    ("Bomboane cu miere si vitamina C Auchan, 125 g", "vitamina c", False), ("Vitamina C 1000 mg, 60 comprimate", "vitamina c", True), ("Solgar Ester-C Plus 500 mg vitamina C 50 capsule", "vitamina c", True),
+    ("Vand vitamine calciu si vitamina C", "vitamina c", True),
+])
+def test_bedding_fittings_and_food_with_vitamins(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

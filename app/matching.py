@@ -664,12 +664,13 @@ BEFORE_IT = {**{w: _BLADES for w in ("motocoasa", "trimmer", "drujba", "motofier
              "aspirator": {"sac", "saci", "filtru", "furtun", "perie", "mop", "mopuri"},
              "birou": {"lampa", "lampi", "veioza", "ventilator", "brat", "scaun", "scaune", "suport", "organizator", "covoras", "mapa", "mousepad", "calendar", "pad", "corp", "ceas"},
              "masa": {"fata", "lampa", "veioza", "ventilator", "fileu", "paleta", "palete", "mingi", "minge", "joc", "oglinda", "prosop", "naproane", "ceas", "robot"},
-             "pat": {"saltea", "lenjerie", "cearsaf", "noptiera", "noptiere", "cuvertura", "protectie", "somiera", "patura", "sertar", "perna", "perne", "masa"},
+             "cabina": {"geam", "geamuri", "sifon", "garnitura", "garnituri", "usa", "usi", "role", "rola", "maner"},
+             "pat": {"saltea", "lenjerie", "lenjerii", "cearsafuri", "paturi", "pilota", "cearsaf", "noptiera", "noptiere", "cuvertura", "protectie", "somiera", "patura", "sertar", "perna", "perne", "masa"},
              "canapea": {"husa", "perna", "perne", "cuvertura", "patura", "masuta"},
              "chiuveta": {"baterie", "robinet", "sifon", "dop", "sita", "masca", "suport"},
              "cada": {"paravan", "robinet", "baterie", "sifon", "covoras", "covor", "perna", "suport", "dop", "coloana"},
-             "wc": {"capac", "perie", "rezervor", "odorizant", "suport", "hartie", "covoras"},
-             "dulap": {"maner", "manere", "balama", "balamale", "organizator", "cutie"},
+             "wc": {"robinet", "flotor", "racord", "capac", "perie", "rezervor", "odorizant", "suport", "hartie", "covoras"},
+             "dulap": {"maner", "manere", "balama", "balamale", "organizator", "cutie", "lampa", "lampi", "banda"},
              "usa": {"maner", "manere", "yala", "broasca", "balama", "balamale", "opritor", "suport", "perdea"},
              "bicicleta": {"pompa", "casca", "suport", "anvelopa", "camera", "lant", "sa", "pedale", "pedala", "antifurt", "far", "scaun", "sonerie", "cos", "roata", "roti", "remorca"}}
 MEASURED_IN_CM = {"tigaie", "tigai", "oala", "cratita", "tava", "cutit", "wok", "capac", "forma", "ventilator", "lampa", "plafoniera", "ghiveci"}
@@ -839,7 +840,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     for thing in qwords & set(BEFORE_IT):
         skip = next((i for i, w in enumerate(words[:4]) if w not in LEAD_WORDS and w != "x" and not w.isdigit()), 0)
-        at = next((i for i, w in enumerate(words[:12]) if w.startswith(thing)), 0)
+        at = next((i for i, w in enumerate(words[:12]) if w.startswith(thing) and len(w) <= len(thing) + (3 if len(thing) > 3 else 2)), 0)  # not "patura" for "pat"
         if at > 1 and words[at - 1] == "de" and words[at - 2] not in LEAD_WORDS | {"set"}:
             skip = max(0, at - 3)  # "Brat reglabil de suport pentru monitor de birou"
             if words[at - 2] in COMPUTER_WORDS | {"monitor", "monitoare"} and thing == "birou":
@@ -1092,6 +1093,11 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
             return True
     if "cuptor" in asked and "microunde" not in asked and "microunde" in words[:4] and {"incorporabil", "electric", "gaz", "pizza"} & set(asked):
         return True
+    if "dulap" in asked and not {"retea", "distributie", "rack", "tablou"} & set(asked) and re.search(r"\bdulap (?:de )?(?:retea|distributie|aparent|rack)\b", text):
+        return True  # for network or electrical equipment
+    if asked[0] in {"vitamina", "vitamine", "colagen", "magneziu", "proteina", "creatina", "omega"} and asked[0][:7] not in {w[:7] for w in words[:4]} \
+            and not {"comprimate", "capsule", "tablete", "plicuri", "supliment"} & set(words):
+        return True  # "Bomboane cu miere si vitamina C"
     if words[:2] == ["bucatarie", "copii"] and "copii" not in asked:
         return True  # a toy with a "Robinet"
     want = [k for k in KINDS if k & set(asked)]
