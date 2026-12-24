@@ -198,6 +198,8 @@ def norm(text: str) -> str:
     if "aer cond" in text and "btu" not in text:
         text = re.sub(r"\b(9000|12000|18000|24000)\b", r"\1 btu", text)
     text = re.sub(r"\b(\d{1,2}w) (\d\d)\b", r"\1\2", text)  # "5W-40"
+    if "hdmi" in text or "displayport" in text:  # HDMI 2.1 is not HDMI 2.0
+        text = re.sub(r"\bv? ?([12])[.,]([0-4])[ab]?\b(?! ?(?:m|metri|metru)\b)", r" \1p\2 ", text)
     if "jant" in text:
         text = re.sub(r"\br ?(1[3-9]|2[0-3])\b", r"\1inch", text)  # "Jante R17"
     text = re.sub(r"\bframe (43|50|55|65|75|85)\b(?! ?inch)", r"frame \1inch", text)  # the sizes of the Samsung Frame TV
@@ -403,7 +405,7 @@ def query_groups(query: str) -> list[list[str]]:
             continue
         if tok in {"cu", "de"} and n and n + 1 < len(tokens):  # "cuptor cu microunde" = "Cuptor microunde", "Fier calcat"
             continue
-        if re.fullmatch(r"\d{1,2}w\d\d", tok):  # "ulei motor castrol 5w40": the grade stands anywhere in the title
+        if re.fullmatch(r"\d{1,2}w\d\d|[12]p[0-4]", tok):  # "ulei motor castrol 5w40": the grade stands anywhere in the title
             groups.append([tok])
             continue
         if "jante" in tokens and re.fullmatch(r"1[3-9]|2[0-3]", tok):  # "jante aliaj 17"
@@ -553,7 +555,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
         return any(re.fullmatch(target + r"\d{1,2}", w) for w in words)
     # a word without digits may be the start of a longer word ("enco" in "encobuds")
     if not with_number and len(target) >= 4:
-        return any(w.startswith(target) for w in words)
+        return any(w.startswith(target) and w[len(target):] not in {"ic", "ica", "ice", "ici"} for w in words)  # a "mop telescopic" is not a telescope
     return False
 
 
@@ -1106,7 +1108,7 @@ def names_a_model(query: str) -> bool:
         query = PAPER_SIZE.sub(" ", query)
     words = set(norm(query).split())
     return bool(PRODUCT_LINES & words and VARIANT_WORDS & words) or any(  # "airpods pro" is one product too
-        has_digit("".join(g)) and not is_spec("".join(g)) for g in query_groups(query))
+        has_digit("".join(g)) and not is_spec("".join(g)) and not re.fullmatch(r"[12]p[0-4]", g[0]) for g in query_groups(query))
 
 
 def missing_group(title: str, query: str) -> str | None:

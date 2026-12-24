@@ -137,3 +137,12 @@ def test_makers_are_not_typing_mistakes():
     seen = {"milk": 9, "pump": 9, "dome": 9, "switch": 9, "time": 9}
     for q in ("ciocolata milka", "adidasi puma", "sapun dove", "ceas swatch", "detergent tide"):
         assert correct_query(q, seen) == q
+
+
+def test_a_highlighted_part_of_a_word_stays_in_the_word():
+    from bs4 import BeautifulSoup
+    from stores import _words
+    for html, text in (("<a>Perie <b>Telescop</b>ica MNC</a>", "Perie Telescopica MNC"), ("<a><span>Nou</span><span>resigilat</span></a>", "Nou resigilat"),
+                       ('<a>micro<span class="highlight">scop</span> USB</a>', "microscop USB"), ("<p>1.299<sup>99</sup> <span>lei</span></p>", "1.299 99 lei"),
+                       ("<a><b>Samsung</b>Galaxy</a>", "Samsung Galaxy"), ("<a><i class='icon'></i>drona</a>", "drona")):
+        assert _words(BeautifulSoup(html, "lxml")) == text

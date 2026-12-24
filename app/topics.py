@@ -19,6 +19,7 @@ TOPICS = {
                  "homecinema hifi buds"
                   " televizoare proiectoare microfoane boxe"),
     "photo": ("Photo and video", "canon nikon obiectiv* mirrorless dslr aparat* foto trepied gopro drona drone dji blit fujifilm sigma tamron insta360 gimbal camera camere"
+                  " binoclu telescop* luneta microscop*"
                   " softbox stabilizator trepiede"),
     "games": ("Games and consoles", "joc jocuri game games ps5 ps4 ps3 playstation xbox nintendo switch controller gamepad console consola consolă volan gta fifa mario zelda pokemon"),
     "appliances": ("Home appliances", "frigider* combina congelator lada masina* uscator* cuptor* plita hota aragaz aspirator* robot* espressor* cafetiera fierbator "
@@ -99,7 +100,7 @@ def sells(store: dict, query: str) -> bool:
     if not only:
         return True
     found = about(query)
-    if not found and only == ["books"] and NOUNS & set(norm(query).split()):
+    if not found and "books" in only and NOUNS & set(norm(query).split()):
         return False  # "miere", "topor": things, not titles of books
     return not found or bool(found & set(only))
 

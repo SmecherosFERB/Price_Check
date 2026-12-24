@@ -1040,3 +1040,13 @@ def test_what_people_buy_is_not_a_typing_mistake():
 def test_names_with_an_apostrophe(title, query):
     from matching import clean_query
     assert reject_reason(title, clean_query(query), False) is None
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("VENTION HDMI 2.0 Cablu prelungitor negru 1m", "cablu hdmi 2.1", False), ("GEMBIRD HDMI 2.1 cablu Negru 2m", "cablu hdmi 2.1", True),
+    ("Cablu HDMI v2.1 8K 1.5m", "cablu hdmi 2.1", True), ("Cablu HDMI 1.4 Lungime 2.1 m", "cablu hdmi 2.1", False), ("Cablu HDMI 1.5 m", "cablu hdmi 1.5m", True),
+    ("Cablu HDMI 2.1 Ugreen 3 m", "cablu hdmi", True), ("Mop plat cu maner telescopic", "telescop", False), ("Telescopul Celestron AstroMaster", "telescop", True),
+    ("Lumea microscopica 3D", "microscop", False), ("Microscop digital USB", "microscop", True), ("Scara telescopica 2.9m", "scara telescopica", True),
+])
+def test_cable_versions_and_words_that_only_begin_alike(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

@@ -32,8 +32,30 @@ def _img(el, base: str = "") -> str | None:
     return None
 
 
+HIGHLIGHT = {"b", "em", "i", "mark", "strong", "font"}
+
+
+def _highlighted(a, b) -> bool:
+    """Is one of two neighbouring pieces of text a highlighted part of the element the other one is in?"""
+    return any(inner.name in HIGHLIGHT or "highlight" in " ".join(inner.get("class") or []) for inner, outer in ((a, b), (b, a)) if inner.parent is outer)
+
+
+def _words(el) -> str:
+    """The text of an element, with a space between its parts. Not inside a word, though: some stores highlight
+    the words searched ("<b>telescop</b>ica"), which is one word."""
+    out, last = "", None
+    for s in el.strings:
+        if out[-1:].isalpha() and s[:1].islower() and _highlighted(last.parent, s.parent):
+            out += s
+        else:
+            out += " " + s
+        if s.strip():
+            last = s
+    return " ".join(out.split())
+
+
 def _text(el) -> str | None:
-    return el.get_text(" ", strip=True) if el is not None else None
+    return _words(el) if el is not None else None
 
 
 # ---------- generic parser (JSON-LD + product-card recognition) ----------
@@ -58,7 +80,7 @@ def _price_element(node, stop=None):
     """Climb from the "lei"/"RON" text up to the element that holds a single whole price."""
     el = node.parent
     while el.parent is not None and el.parent is not stop:
-        txt = el.parent.get_text(" ", strip=True)
+        txt = _words(el.parent)
         if len(txt) > 40 or len(_CURRENCY_NODE.findall(txt)) > 1 or el.parent.find("a", href=True):
             break  # the price does not contain the product link: stop before the card
         el = el.parent
@@ -121,10 +143,10 @@ _PRICE_INSIDE = re.compile(r"\s*(?:\(\d+\)\s*)?\d[\d.\s]*(?:,\s?\d\d)?\s*(?:lei|
 
 
 def _link_title(a) -> str:
-    t = a.get_text(" ", strip=True)
+    t = _words(a)
     if len(t) > 24 and _CURRENCY_NODE.search(t):  # the whole card is one link: its name is the heading in it
         name = a.select_one("h2, h3, h4, [itemprop=name]:not(meta)") or a.select_one("[class*=name], [class*=title]")
-        inner = name.get_text(" ", strip=True) if name is not None else ""
+        inner = _words(name) if name is not None else ""
         if len(inner) < 8:
             inner = a.get("title") or (a.find("img") or {}).get("alt") or ""
         t = inner if len(inner) >= 8 else _PRICE_INSIDE.sub("", t) or t
@@ -142,8 +164,8 @@ def _from_microdata(s: BeautifulSoup, base: str) -> list[dict]:
         price = card.select_one("[itemprop=price]") or card.select_one("[itemprop=lowPrice]")
         if name is None or price is None:
             continue
-        title = (name.get("content") or name.get_text(" ", strip=True) or "").strip()
-        value = price.get("content") or price.get_text(" ", strip=True)
+        title = (name.get("content") or _words(name) or "").strip()
+        value = price.get("content") or _words(price)
         money = card.select_one("[itemprop=priceCurrency]")
         if money is not None and (money.get("content") or money.get_text(strip=True) or "RON").upper() not in ("RON", "LEI"):
             continue
@@ -230,8 +252,8 @@ def parse_generic(html: str, base: str) -> list[dict]:
         for pe in c.find_all(string=_CURRENCY_NODE):
             el = _price_element(pe, stop=c)
             v = price_from_element(el)
-            near = el.get_text(" ", strip=True)
-            around = el.parent.get_text(" ", strip=True) if el.parent is not None else ""
+            near = _words(el)
+            around = _words(el.parent) if el.parent is not None else ""
             if len(around) <= 60 and (el.parent is not c or len(_CURRENCY_NODE.findall(around)) < 2):
                 near = around
             if not v or _NOT_A_PRICE.search(near):
@@ -295,7 +317,7 @@ def parse_cel(html: str, base: str):
             continue
         stock = c.select_one(".info_stoc")
         seller = c.select_one(".oferte_alternative .specialColor")
-        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a.get("href", "")),
+        out.append({"title": _words(a), "url": urljoin(base, a.get("href", "")),
                     "price": parse_price(pr.get("content")) or price_from_element(pr),
                     "image": _img(c.select_one(".productListing-poza img"), base),
                     "stock": _text(stock).replace("Stoc:", "").strip() if stock else None,
@@ -311,7 +333,7 @@ def parse_shopmania(html: str, base: str):
         price = price_from_element(li.select_one(".prod-price"))
         if name is None or not price:
             continue
-        title = name.get_text(" ", strip=True)
+        title = _words(name)
         merchant = li.select_one(".prod-item-merchant-link")
         offers = _text(li.select_one("span.prod-offers"))
         shipping = _text(li.select_one(".prod-item-shipping"))
@@ -338,7 +360,7 @@ def parse_shopmania_offers(html: str, base: str) -> list[dict]:
         if not price or name is None:
             continue
         key = (r.select_one(".offer-site-img").get("alt") if r.select_one(".offer-site-img") else "",
-               name.get_text(" ", strip=True), price)
+               _words(name), price)
         if key in seen:  # the same offer also appears in the store's variants list
             continue
         seen.add(key)
@@ -348,7 +370,7 @@ def parse_shopmania_offers(html: str, base: str) -> list[dict]:
             shipping = 0.0
         else:
             shipping = parse_price(ship_txt) if re.search(r"\d", ship_txt) else None
-        out.append({"store": (logo.get("alt") if logo else None) or "?", "title": said_once(name.get_text(" ", strip=True)),
+        out.append({"store": (logo.get("alt") if logo else None) or "?", "title": said_once(_words(name)),
                     "price": price, "shipping": shipping,
                     "total": round(price + shipping, 2) if shipping is not None else None,
                     "stock": _text(r.select_one(".offer-availability")), "url": base})
@@ -370,7 +392,7 @@ def parse_itgalaxy(html: str, base: str):
         if not price:
             continue
         old = card.select_one(".old-price, del, s")
-        out.append({"title": a.get_text(" ", strip=True) or a.get("title"), "url": urljoin(base, a["href"]),
+        out.append({"title": _words(a) or a.get("title"), "url": urljoin(base, a["href"]),
                     "price": price, "old_price": parse_price(_text(old)) if old else None,
                     "image": _img(card.select_one("img"), base), "stock": _text(card.select_one(".availability"))})
     return out
@@ -387,7 +409,7 @@ def parse_merchantpro(html: str, base: str):
             continue
         old = c.select_one(".product__info--old-price-gross")
         stock = c.select_one("[class*=stock], [class*=availability]")
-        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+        out.append({"title": _words(a), "url": urljoin(base, a["href"]), "price": price,
                     "old_price": price_from_element(old) if old else None,
                     "image": _img(c.select_one("img"), base), "stock": _text(stock)})
     return out
@@ -409,7 +431,7 @@ def parse_magento(html: str, base: str):
         price = parse_price(fp.get("data-price-amount")) or price_from_element(fp)
         old = (parse_price(op.get("data-price-amount")) or price_from_element(op)) if op else None
         stock = c.select_one(".stock.unavailable, .out-of-stock, .stock, .text-availability")
-        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+        out.append({"title": _words(a), "url": urljoin(base, a["href"]), "price": price,
                     "old_price": old, "image": _img(c.select_one("img.product-image-photo, img"), base),
                     "stock": _text(stock)})
     return out
@@ -424,7 +446,7 @@ def parse_pcgarage(html: str, base: str):
         if a is None or not price:
             continue
         old = c.select_one(".product_box_price_container .old-price, .price_old, del")
-        out.append({"title": a.get("title") or a.get_text(" ", strip=True), "url": urljoin(base, a["href"]),
+        out.append({"title": a.get("title") or _words(a), "url": urljoin(base, a["href"]),
                     "price": price, "old_price": price_from_element(old) if old else None,
                     "image": _img(c.select_one(".product_box_image img, img"), base),
                     "stock": _text(c.select_one(".product_box_availability"))})
@@ -440,7 +462,7 @@ def parse_evomag(html: str, base: str):
         if a is None or not price:
             continue
         old = c.select_one(".old_price, del")
-        out.append({"title": a.get("title") or a.get_text(" ", strip=True), "url": urljoin(base, a["href"]),
+        out.append({"title": a.get("title") or _words(a), "url": urljoin(base, a["href"]),
                     "price": price, "old_price": price_from_element(old) if old else None,
                     "image": _img(c.select_one("img"), base),
                     "stock": _text(c.select_one(".stock_text, [class*=stock]"))})
@@ -616,7 +638,7 @@ def parse_prestashop(html: str, base: str):
         if a is None or not price:
             continue
         old = c.select_one(".regular-price")
-        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+        out.append({"title": _words(a), "url": urljoin(base, a["href"]), "price": price,
                     "old_price": price_from_element(old) if old else None,
                     "image": _img(c.select_one("img"), base),
                     "stock": _text(c.select_one(".product-availability, [class*=stock]"))})
@@ -637,7 +659,7 @@ def parse_opencart(html: str, base: str):
         if not price:
             continue
         old = c.select_one(".price-old")
-        out.append({"title": a.get_text(" ", strip=True), "url": urljoin(base, a["href"]), "price": price,
+        out.append({"title": _words(a), "url": urljoin(base, a["href"]), "price": price,
                     "old_price": price_from_element(old) if old else None,
                     "image": _img(c.select_one("img"), base), "stock": None})
     return out
@@ -733,15 +755,15 @@ def parse_publi24(html: str, base: str) -> list[dict]:
         price_el = art.select_one(".article-price .new-price") or art.select_one(".article-price")
         if not a or not price_el:
             continue
-        txt = price_el.get_text(" ", strip=True)
+        txt = _words(price_el)
         old_el = art.select_one(".article-price .old-price")
         img = art.select_one("img")
         loc = art.select_one(".article-location")
-        item = _sh_item(a.get_text(" ", strip=True), urljoin(base, a.get("href", "")), parse_price(txt),
+        item = _sh_item(_words(a), urljoin(base, a.get("href", "")), parse_price(txt),
                         "EUR" if re.search(r"EUR|€", txt) else "RON",
                         (img.get("data-src") or img.get("src")) if img else None,
-                        loc.get_text(" ", strip=True) if loc else None,
-                        old=parse_price(old_el.get_text(" ", strip=True)) if old_el else None)
+                        _words(loc) if loc else None,
+                        old=parse_price(_words(old_el)) if old_el else None)
         if item:
             out.append(item)
     return out
@@ -780,15 +802,15 @@ def parse_vinted(html: str, base: str) -> list[dict]:
         link = card.select_one(f'a[data-testid="{tid}--overlay-link"]')
         if not link:
             continue
-        label = link.get("title") or link.get_text(" ", strip=True)
+        label = link.get("title") or _words(link)
         title = re.split(r",\s*(?:brand|marc[aă]|stare|m[aă]rime)\s*:", label, maxsplit=1)[0].strip(" ,")
         total = card.select_one('[data-testid="total-combined-price"]')
         price_el = total or card.select_one(f'[data-testid="{tid}--price-text"]')
         sub = card.select_one(f'[data-testid="{tid}--description-subtitle"]')
         img = card.select_one("img")
         item = _sh_item(title or (img.get("alt") if img else None), urljoin(base, link.get("href", "")).split("?")[0],
-                        parse_price(price_el.get_text(" ", strip=True)) if price_el else None, "RON",
-                        img.get("src") if img else None, None, sub.get_text(" ", strip=True) if sub else None)
+                        parse_price(_words(price_el)) if price_el else None, "RON",
+                        img.get("src") if img else None, None, _words(sub) if sub else None)
         if item:
             out.append(item)
     return out
@@ -865,11 +887,11 @@ def parse_ebay(html: str, base: str) -> list[dict]:
             continue
         for junk in title_el.select(".clipped, .s-card__new-listing, .LIGHT_HIGHLIGHT"):
             junk.decompose()  # the hidden "New listing" prefix
-        title = " ".join(title_el.get_text(" ", strip=True).split())
+        title = " ".join(_words(title_el).split())
         href = link.get("href", "")
         if not title or title.lower().startswith("shop on ebay") or "/itm/" not in href:
             continue
-        txt = price_el.get_text(" ", strip=True)
+        txt = _words(price_el)
         m = re.search(r"(US\s*\$|\$|£|€|EUR|USD|GBP|RON|lei)\s*([\d.,\s]+\d)", txt, re.I)
         if not m:
             continue
@@ -877,16 +899,16 @@ def parse_ebay(html: str, base: str) -> list[dict]:
         cond_el = li.select_one(".SECONDARY_INFO, .s-card__subtitle")
         loc_el = li.select_one(".s-item__itemLocation, .s-item__location")
         if loc_el:
-            loc = re.sub(r"^(from|located in)\s+", "", loc_el.get_text(" ", strip=True), flags=re.I)
+            loc = re.sub(r"^(from|located in)\s+", "", _words(loc_el), flags=re.I)
         else:
-            loc = next((re.sub(r"^located in\s+", "", t.get_text(" ", strip=True), flags=re.I)
+            loc = next((re.sub(r"^located in\s+", "", _words(t), flags=re.I)
                         for t in li.select(".s-card__attribute-row, .su-styled-text")
-                        if re.match(r"(located in|from)\s", t.get_text(" ", strip=True), re.I)), None)
+                        if re.match(r"(located in|from)\s", _words(t), re.I)), None)
         img = li.select_one("img")
         image = (img.get("data-src") or img.get("src")) if img else None
         item = _sh_item(title, urljoin(base, href).split("?")[0], parse_price(m.group(2)),
                         "RON" if sym in ("RON", "LEI") else sym, image if image and image.startswith("http") else None,
-                        loc, cond_el.get_text(" ", strip=True) if cond_el else None)
+                        loc, _words(cond_el) if cond_el else None)
         if item:
             out.append(item)
     return out
