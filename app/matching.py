@@ -20,7 +20,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    # plurals and parts sold on their own
                    "baterii", "acumulatori", "battery", "batteries", "incarcatoare", "ventilatoare", "cauciuc", "cauciucuri",
                    "anvelopa", "anvelope", "amortizor", "portbagaj", "elice", "elici", "accesoriu", "accesorii", "licenta",
-                   "lentila", "alimentator", "parasolar", "easyglass", "hofi", "bezel"}
+                   "lentila", "alimentator", "parasolar", "easyglass", "hofi", "bezel", "skatez", "skates", "picioruse"}
 # "Bormasina cu acumulator", "Aspirator fara cablu": here the word describes the product itself
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
 # "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
@@ -695,6 +695,8 @@ def is_console_game(words: list[str], qn: list[str]) -> bool:
         return False
     first = next((i for i, w in enumerate(words) if w in CONSOLE_WORDS - {"one", "pro", "x", "s", "lite", "digital", "slim"}), 0)
     before = words[:first]
+    if words[:1] == ["nintendo"] and re.search(r"\bswitch 2? ?edition\b", " ".join(words)) and len(words) >= 6 and not CONSOLE_LEAD & set(words):
+        return True  # "NINTENDO Xenoblade Chronicles 2 Nintendo Switch 2 Edition"
     return not CONSOLE_LEAD & set(before) and len([w for w in before if w not in LEAD_WORDS and w not in COLOR_OF]) >= 2
 
 
@@ -970,6 +972,12 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         if any(w in {"battery", "acumulator"} and w not in qwords and words[i - 1] not in WITH_WORDS
                for i, w in enumerate(words) if i >= len(words) - 2):
             return True
+    if words[:1] == ["cooler"] and "cooler" not in qwords and {"ryzen", "intel", "core", "threadripper", "i3", "i5", "i7", "i9"} & qwords:
+        return True  # "Cooler original intel i5-14400F"
+    if re.search(r"\bmouse feet\b|\bpatine (?:pentru )?mouse\b", " ".join(words)) and not {"feet", "patine"} & qwords:
+        return True
+    if "cloud" in qwords and re.search(r"\bplaca de sunet\b|\bsound card\b", " ".join(words)) and not {"placa", "sound"} & qwords:
+        return True  # "Placa de Sunet Externa USB HyperX Cloud II"
     if words[:2] == ["tech", "protect"] and "protect" not in qwords:
         return True
     if "stand" not in qwords and STAND_RE.search(" ".join(words)):

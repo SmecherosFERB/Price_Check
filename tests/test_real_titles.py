@@ -1095,3 +1095,15 @@ def test_laptop_parts_and_samsung_extras(title, query, ok):
 ])
 def test_extras_for_consoles_drones_and_kitchen_machines(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("COREPAD Skatez Pro 280 Logitech G PRO X Superlight 2", "logitech g pro x superlight", False), ("Skates Logitech G900/G-PRO X Superlight", "logitech g pro x superlight", False),
+    ("Pachet 2 mouse feet Razer Deathadder Chroma picioruse mouse", "razer deathadder", False), ("Mouse Razer DeathAdder Essential Ergonomic Negru", "razer deathadder", True),
+    ("Cooler original intel i5-14400F", "intel i5 14400f", False), ("Procesor INTEL Core i5-14400F, Socket LGA1700 Tray, fara cooler", "intel i5 14400f", True),
+    ("Placă de Sunet Externă USB HyperX Cloud II Controler Audio 7.1 Surround", "hyperx cloud 2", False), ("HyperX 7.1 Surround USB Sound Card (Cloud II)", "hyperx cloud 2", False),
+    ("Casti hyperx cloud 2", "hyperx cloud 2", True), ("NINTENDO Xenoblade Chronicles 2 Nintendo Switch 2 Edition (Switch 2)", "nintendo switch 2", False),
+    ("Consola Nintendo Switch 2 Mario Kart World Edition", "nintendo switch 2", True), ("Nintendo Switch 2", "nintendo switch 2", True), ("Role si patine copii", "role copii", True),
+])
+def test_mouse_feet_coolers_and_sound_cards(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
