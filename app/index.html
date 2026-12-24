@@ -718,10 +718,13 @@ function renderSaved(){
     return `<div class="so" data-u="${esc(o.url)}"><div class="st"><a class="t" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>
       <span class="meta"><span>${esc(o.store)}</span><button type="button" class="hist" data-q="${esc(o.q)}">${esc(o.q)}</button>${o.seen?`<span>price seen ${new Date(o.seen+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span>`:''}</span>
       <input class="note" type="text" maxlength="300" placeholder="Add a note…" aria-label="Note for ${esc(o.title)}" value="${esc(o.note)}"></div>
-      <div class="sp"><b>${fmt(now)} RON</b>${ch<-.005?`<span class="down">▼ ${fmt(-ch)}</span>`:ch>.005?`<span class="up">▲ ${fmt(ch)}</span>`:''}<button type="button" class="xbtn" data-rm aria-label="Remove ${esc(o.title)}">Remove</button></div></div>`}).join('')+'</div>';
+      <div class="sp"><b>${fmt(now)} RON</b>${ch<-.005?`<span class="down">▼ ${fmt(-ch)}</span>`:ch>.005?`<span class="up">▲ ${fmt(ch)}</span>`:''}${o.gone?'<span class="up">Taken down</span>':''}${o.sh?`<button type="button" class="xbtn" data-chk title="Open the ad's page and see whether it is still for sale">Still there?</button>`:''}<button type="button" class="xbtn" data-rm aria-label="Remove ${esc(o.title)}">Remove</button></div></div>`}).join('')+'</div>';
 }
 $('saved').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)return pick(b.dataset.q);
   const o=SAVED.get(b.closest('.so').dataset.u);
+  if('chk' in b.dataset){b.disabled=true;b.textContent='Checking…';
+    try{const r=await api('api/saved/check',post({url:o.url}));await loadSaved();snack(r.gone?'The ad was taken down or has expired.':'The ad is still there.')}catch(err){b.disabled=false;b.textContent='Still there?';snack(err.message)}
+    return}
   try{await api('api/saved/remove',post({url:o.url}));await loadSaved();snack('Removed from the saved offers.','Undo',()=>api('api/saved',post(o)).then(loadSaved).catch(e=>snack(e.message)))}catch(err){snack(err.message)}};
 $('saved').onchange=async e=>{const o=SAVED.get(e.target.closest('.so').dataset.u);o.note=e.target.value.trim();
   try{await api('api/saved',post(o));snack('Note saved.')}catch(err){snack(err.message)}};

@@ -1038,6 +1038,26 @@ async def api_offers(request: Request, url: str, q: str = ""):
     return {"url": url, "offers": offers}
 
 
+AD_GONE = "The ad was taken down or has expired."
+
+
+@app.post("/api/saved/check")
+async def api_check_saved(request: Request, body: dict = Body(...)):
+    """Is a saved second-hand ad still there? Asked only when the button is pressed."""
+    url = str(body.get("url") or "")
+    if url not in {o["url"] for o in db.saved_offers()}:
+        raise HTTPException(404, "Not found")
+    try:
+        await api_ad(request, url)
+        gone = False
+    except HTTPException as e:
+        if e.detail != AD_GONE:
+            raise
+        gone = True
+    db.set_gone(url, gone)
+    return {"gone": gone}
+
+
 @app.get("/api/ad")
 async def api_ad(request: Request, url: str):
     """The full description of one second-hand ad, read from the ad page itself (drawer under each ad)."""
@@ -1050,6 +1070,8 @@ async def api_ad(request: Request, url: str):
         raise HTTPException(400, "Only ads from the configured second-hand sites")
 
     text, error = await fetcher.read_page(url, settings, parse_ad_description, allow=lambda u: host_of(u) in allowed)
+    if text is None and "no longer exists" in (error or "") or (text or "").startswith("Vinzi, cumperi, ne întâlnim la jumate"):
+        raise HTTPException(410, AD_GONE)  # Lajumate answers with its general page instead of "404"
     if text is None:
         raise HTTPException(502, f"The ad page could not be read: {error}.")
     return {"url": url, "description": text}

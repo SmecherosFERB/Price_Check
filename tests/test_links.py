@@ -71,3 +71,22 @@ def test_saved_offers_follow_the_price():
     assert [o["note"] for o in c.get("/api/saved").json()] == ["de sunat"]
     for bad in ({}, {**offer, "price": "x"}, {**offer, "url": "javascript:1"}):
         assert c.post("/api/saved", json=bad).status_code == 400
+
+
+def test_check_whether_a_saved_ad_is_still_there(monkeypatch):
+    c = TestClient(appmod.app)
+    url = "https://www.olx.ro/d/oferta/x-IDabc.html"
+    c.post("/api/saved", json={"q": "x y", "url": url, "title": "X", "store": "OLX", "price": 10, "sh": True})
+    answer = {}
+
+    async def page(u, settings, parser, timeout=None, allow=None):
+        return answer["is"]
+    monkeypatch.setattr(fetcher, "read_page", page)
+    gone = []
+    for a in ((None, "the page no longer exists (404)"), ("Vând", None), ("Vinzi, cumperi, ne întâlnim la jumate! Doar", None)):
+        answer["is"] = a
+        gone.append(c.post("/api/saved/check", json={"url": url}).json()["gone"])
+    assert gone == [True, False, True] and next(o for o in c.get("/api/saved").json() if o["url"] == url)["gone"]
+    answer["is"] = (None, "blocked by anti-bot (403)")
+    assert c.post("/api/saved/check", json={"url": url}).status_code == 502   # not known: nothing changes
+    assert c.post("/api/saved/check", json={"url": "https://x.ro"}).status_code == 404

@@ -132,6 +132,8 @@ def _migrate(c: sqlite3.Connection):
     CREATE TABLE IF NOT EXISTS watch_ads (watch_id INTEGER, url TEXT, title TEXT, price REAL, store TEXT,
                                           first REAL, last REAL, is_new INTEGER, PRIMARY KEY (watch_id, url));
     """)
+    if "gone" not in {r[1] for r in c.execute("PRAGMA table_info(saved_offers)")}:  # when the ad was found to be taken down
+        c.execute("ALTER TABLE saved_offers ADD COLUMN gone REAL")
     cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
     if "kind" not in cols:  # 'shop' = store, 'sh' = second hand (classified ads)
         c.execute("ALTER TABLE stores ADD COLUMN kind TEXT DEFAULT 'shop'")
@@ -572,6 +574,10 @@ MAX_SAVED = 500
 def save_offer(o: dict):
     x("INSERT INTO saved_offers(url, q, title, store, image, price, sh, note, ts) VALUES(:url,:q,:title,:store,:image,:price,:sh,:note,:ts) "
       "ON CONFLICT(url) DO UPDATE SET note=excluded.note", {**o, "ts": time.time()})
+
+
+def set_gone(url: str, gone: bool):
+    x("UPDATE saved_offers SET gone=? WHERE url=?", (time.time() if gone else None, url))
 
 
 def unsave_offer(url: str):
