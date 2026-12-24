@@ -579,7 +579,7 @@ function visible(d){
 const short=e=>/paused/.test(e)?'paused':/blocked/.test(e)?'blocked':/timed out|slow/.test(e)?'timeout':/404/.test(e)?'wrong address':/limit/.test(e)?'limit reached':'error';
 function pillHtml(st,shown){
   const bad=st.error&&!st.found, sh=shown[st.id]||0;
-  const tip=`${st.found} products found, ${st.matched} matching${st.matched>sh?`, ${sh} shown (per-store limit)`:''} · ${st.seconds}s${st.source==='cache'?' · from cache':''}${st.source==='stale'?' · older results':''}${st.via?` · the store did not answer; prices taken from ${st.via}`:''}${st.relaxed?' · searched as “'+st.relaxed+'”':''}${st.error?' · '+st.error:''}`;
+  const tip=`${st.found} products found, ${st.matched} matching${st.matched>sh?`, ${sh} shown (per-store limit)`:''} · ${st.seconds}s${st.source==='cache'?' · from cache':''}${st.source==='list'?` · from the product list of the store, read ${st.age<5400?'within the last hour or so':Math.round(st.age/3600)+' hours ago'}`:''}${st.source==='stale'?' · older results':''}${st.via?` · the store did not answer; prices taken from ${st.via}`:''}${st.relaxed?' · searched as “'+st.relaxed+'”':''}${st.error?' · '+st.error:''}`;
   return `<span class="pill ${bad?'err':st.source==='stale'?'stale':st.source==='comparator'?'comparator':st.matched?'ok':'nil'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):(st.matched>sh?`${sh}/${st.matched}`:st.matched)}</b>${st.source==='stale'?' (old)':''}${st.via?` <span class="via">via ${esc(st.via)}</span>`:''}</span>`;
 }
 function rowHtml(o,d){

@@ -20,6 +20,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 import db
 import detect
+import feeds
 import fetcher
 import fx
 from links import IS_LINK, name_from_link
@@ -81,7 +82,7 @@ async def lifespan(_app):
     db.forget_wrong_prices()
     fx.load()
     fetcher.load_cache(float(db.settings()["stale_ttl"]))
-    tasks = [asyncio.create_task(watch_loop()), asyncio.create_task(fx_loop())]
+    tasks = [asyncio.create_task(watch_loop()), asyncio.create_task(fx_loop()), asyncio.create_task(feeds.loop())]
     yield
     for t in tasks:
         t.cancel()
@@ -133,14 +134,16 @@ async def security_headers(request: Request, call_next):
 
 async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -> dict:
     """Search one store; if the full text finds nothing, retry with shorter variants (at most 2)."""
-    res = await fetcher.fetch(s, q, settings, use_cache=use_cache)
+    async def ask(text: str) -> dict:  # a store with a product list is searched there, not on its site
+        return await feeds.answer(s, text) or await fetcher.fetch(s, text, settings, use_cache=use_cache)
+    res = await ask(q)
     if not settings.get("relaxed_retry", True):
         return res
     seconds = res.get("seconds", 0)
     for short in fallback_queries(q):
-        if res.get("items") or res.get("error") or res.get("source") not in ("live", "cache"):
+        if res.get("items") or res.get("error") or res.get("source") not in ("live", "cache", "list"):
             break
-        again = await fetcher.fetch(s, short, settings, use_cache=use_cache)
+        again = await ask(short)
         seconds += again.get("seconds", 0)
         if again.get("items"):
             again["relaxed"] = short
@@ -1244,7 +1247,10 @@ def check_store_fields(body: dict, new: bool):
         body["name"] = str(body.get("name") or "").strip()[:60]
         if not body["name"]:
             raise HTTPException(400, "The store must have a name")
-    if new or "search_url" in body:
+    if str(body.get("search_url") or "").startswith("feed://") and body.get("platform") == "feed":
+        if not re.fullmatch(r"feed://[\w.-]{1,80}/\{q\}", body["search_url"]):
+            raise HTTPException(400, "Not a product list")
+    elif new or "search_url" in body:
         url = detect.normalize_search_url(str(body.get("search_url") or "")) or ""
         if not url.startswith(("https://", "http://")) or "{q" not in url:
             raise HTTPException(400, "Paste the address of a search, e.g. https://store.ro/search?q=samsung "
@@ -1372,6 +1378,8 @@ async def admin_update_store(store_id: str, body: dict = Body(...)):
 @app.delete("/api/admin/stores/{store_id}", dependencies=[Depends(require_admin)])
 async def admin_delete_store(store_id: str):
     db.delete_store(store_id)
+    if not db.store(store_id):
+        feeds.detach(store_id)
     fetcher.forget_store(store_id)
     return {"ok": True}
 
@@ -1382,6 +1390,10 @@ async def admin_test_store(store_id: str, body: dict = Body(default={})):
     if not s:
         raise HTTPException(404, "Store not found")
     q = str(body.get("q") or "samsung").strip()[:120]
+    res = await feeds.answer(s, q)
+    if res:
+        return {"found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2), "list": True,
+                "sample": [{k: i.get(k) for k in ("title", "price", "old_price", "stock", "url")} for i in res["items"][:5]]}
     res = await fetcher.probe(s, q, db.settings())
     if res["items"]:
         db.update_store(store_id, {"verified": True})
@@ -1395,6 +1407,92 @@ async def admin_test_store(store_id: str, body: dict = Body(default={})):
 @app.post("/api/admin/stores/{store_id}/reset", dependencies=[Depends(require_admin)])
 async def admin_reset_store(store_id: str):
     db.reset_store(store_id)
+    return {"ok": True}
+
+
+# ---------- product lists (CSV / XML published by the stores) ----------
+
+def feed_info(f: dict) -> dict:
+    return {k: f.get(k) for k in ("store_id", "name", "color", "url", "count", "tried", "updated", "error")} | {"busy": feeds.busy(f["store_id"])}
+
+
+def feed_address(value) -> str | None:
+    url = str(value or "").strip()
+    if not url:
+        return None
+    if len(url) > 2000 or not re.match(r"https?://[^\s/]+", url):
+        raise HTTPException(400, "The address of the list should start with https://")
+    return url
+
+
+_feed_tasks: set = set()
+
+
+def read_feed_soon(store_id: str):
+    task = asyncio.create_task(feeds.refresh(store_id))
+    _feed_tasks.add(task)
+    task.add_done_callback(_feed_tasks.discard)
+
+
+@app.get("/api/admin/feeds", dependencies=[Depends(require_admin)])
+async def admin_feeds():
+    return [feed_info(f) for f in feeds.everything()]
+
+
+@app.post("/api/admin/feeds", dependencies=[Depends(require_admin)])
+async def admin_add_feed(body: dict = Body(...)):
+    """A product list for a store that is already here (`store_id`) or for a new one (`name`)."""
+    url = feed_address(body.get("url"))
+    s = db.store(str(body.get("store_id") or ""))
+    if body.get("store_id") and not s:
+        raise HTTPException(404, "Store not found")
+    if not s:
+        name = str(body.get("name") or "").strip()[:60]
+        if not name:
+            raise HTTPException(400, "Write the name of the store")
+        s = next((x for x in db.stores() if merchant_key(x["name"]) == merchant_key(name) and x["kind"] != "sh"), None)
+    if not s:
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "store"
+        s = db.add_store({"name": name, "search_url": f"feed://{slug}/{{q}}", "platform": "feed", "verified": True})
+    feeds.attach(s["id"], url)
+    if url:
+        read_feed_soon(s["id"])
+    return {"store_id": s["id"], "name": s["name"]}
+
+
+def known_feed(store_id: str) -> dict:
+    f = feeds.get(store_id)
+    if not f:
+        raise HTTPException(404, "This store has no product list")
+    return f
+
+
+@app.post("/api/admin/feeds/{store_id}/refresh", dependencies=[Depends(require_admin)])
+async def admin_refresh_feed(store_id: str):
+    if not known_feed(store_id)["url"]:
+        raise HTTPException(400, "This list was uploaded from a file; upload it again to update it")
+    read_feed_soon(store_id)
+    return {"ok": True}
+
+
+@app.put("/api/admin/feeds/{store_id}/file", dependencies=[Depends(require_admin)])
+async def admin_upload_feed(store_id: str, request: Request):
+    known_feed(store_id)
+    try:
+        return {"count": await feeds.upload(store_id, request.stream())}
+    except feeds.FeedError as e:
+        db.x("UPDATE feeds SET error=? WHERE store_id=?", (str(e), store_id))
+        raise HTTPException(400, f"The list was not read: {e}") from None
+
+
+@app.delete("/api/admin/feeds/{store_id}", dependencies=[Depends(require_admin)])
+async def admin_delete_feed(store_id: str):
+    """Forget the list. A store that existed only through it goes too; any other is searched on its site again."""
+    known_feed(store_id)
+    feeds.detach(store_id)
+    fetcher.forget_store(store_id)
+    if (db.store(store_id) or {}).get("platform") == "feed":
+        db.delete_store(store_id)
     return {"ok": True}
 
 
@@ -1425,6 +1523,7 @@ def backup_data() -> dict:
     keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin",
             "kind", "verified", "delivery", "free_from")
     return {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
+            "feeds": [{"store_id": f["store_id"], "url": f["url"]} for f in feeds.everything()],
             "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()],
             "saved_offers": [{k: o[k] for k in ("q", "url", "title", "store", "image", "price", "sh", "note")} for o in db.saved_offers()],
             "hidden_offers": [{"q": h["qn"], **{k: h[k] for k in ("url", "title", "store")}} for h in db.hidden_offers(db.MAX_HIDDEN)]}
@@ -1484,7 +1583,7 @@ async def admin_export():
 
 @app.post("/api/admin/import", dependencies=[Depends(require_admin)])
 async def admin_import(body: dict = Body(...)):
-    for part in ("stores", "watches", "hidden_offers", "saved_offers"):
+    for part in ("stores", "watches", "hidden_offers", "saved_offers", "feeds"):
         if not isinstance(body.get(part) or [], list):
             raise HTTPException(400, f'The file is not a PretRadar export: "{part}" should be a list')
     if isinstance(body.get("settings"), dict):
@@ -1495,10 +1594,12 @@ async def admin_import(body: dict = Body(...)):
     added, skipped, watches = 0, 0, 0
     have = {s["id"] for s in db.stores()}
     same_url = {s["search_url"]: s["id"] for s in db.stores()}
+    ids = {sid: sid for sid in have}  # the id in the file -> the id here
     for s in body.get("stores") or []:
         try:
             if not isinstance(s, dict):
                 raise HTTPException(400, "Not a store")
+            was = str(s.get("id"))
             if s.get("id") not in have and s.get("search_url") in same_url:
                 s["id"] = same_url[s["search_url"]]  # already here under another id (the same file imported twice)
             check_store_fields(s, new=s.get("id") not in have)
@@ -1509,11 +1610,20 @@ async def admin_import(body: dict = Body(...)):
             s["platform"] = "generic"
         if s.get("id") in have:
             db.update_store(s["id"], s)
+            ids[was] = s["id"]
         else:
             new = db.add_store(s)
+            ids[was] = new["id"]
             if "enabled" in s:  # a store that was off stays off
                 db.update_store(new["id"], {"enabled": s["enabled"]})
             added += 1
+    for f in body.get("feeds") or []:
+        sid = ids.get(str(f.get("store_id"))) if isinstance(f, dict) else None
+        try:
+            if sid and not feeds.get(sid) and db.store(sid):
+                feeds.attach(sid, feed_address(f.get("url")))
+        except HTTPException:
+            continue
     for w in body.get("watches") or []:
         if isinstance(w, dict) and str(w.get("q") or "").strip() and len(db.watches()) < MAX_WATCHES:
             target = w.get("target")

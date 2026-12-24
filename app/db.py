@@ -48,6 +48,7 @@ DEFAULT_SETTINGS = {
     "comparator_fallback_pages": 3, # how many ShopMania product pages we open for this, per search
     "popular_cache_ttl": 3600,      # searches made 3+ times in 24h are reused for this many seconds
     "store_max_per_hour": 120,      # maximum requests per hour to the same site (0 = no limit)
+    "feed_refresh_hours": 12.0,     # how often the product lists of the stores are downloaded again
     "watch_hours": "",              # hours when watched products are re-checked, e.g. 1-7 (empty = any time)
     "keep_history_days": 180,       # how long we keep price and search history
 }
@@ -132,6 +133,12 @@ def _migrate(c: sqlite3.Connection):
     CREATE TABLE IF NOT EXISTS watch_ads (watch_id INTEGER, url TEXT, title TEXT, price REAL, store TEXT,
                                           first REAL, last REAL, is_new INTEGER, PRIMARY KEY (watch_id, url));
     """)
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS feeds (store_id TEXT PRIMARY KEY, url TEXT, gen INTEGER, count INTEGER DEFAULT 0, tried REAL,
+                                      updated REAL, error TEXT, etag TEXT, modified TEXT);
+    CREATE TABLE IF NOT EXISTS feed_items (store_id TEXT, gen INTEGER, words TEXT, data TEXT);
+    CREATE INDEX IF NOT EXISTS feed_items_store ON feed_items(store_id, gen);
+    """)
     if "gone" not in {r[1] for r in c.execute("PRAGMA table_info(saved_offers)")}:  # when the ad was found to be taken down
         c.execute("ALTER TABLE saved_offers ADD COLUMN gone REAL")
     cols = {r[1] for r in c.execute("PRAGMA table_info(stores)")}
@@ -187,7 +194,7 @@ SETTING_LIMITS = {
     "failures_before_cooldown": (1, 20), "default_limit": (1, 300), "default_per_store": (0, 100),
     "suspect_ratio": (0, 1), "api_rate_per_minute": (0, 1000), "watch_interval_hours": (0, 168), "summary_hour": (-1, 23),
     "notify_drop_percent": (0, 90), "keep_history_days": (7, 3650), "comparator_fallback_pages": (0, 6),
-    "popular_cache_ttl": (0, 7 * 86400), "store_max_per_hour": (0, 5000),
+    "popular_cache_ttl": (0, 7 * 86400), "store_max_per_hour": (0, 5000), "feed_refresh_hours": (1, 168),
 }
 
 

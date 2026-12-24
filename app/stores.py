@@ -860,6 +860,7 @@ PLATFORMS: dict[str, dict] = {
     "lajumate": {"parse": parse_lajumate, "label": "Lajumate (classified ads)"},
     "vinted": {"parse": parse_vinted, "label": "Vinted"},
     "ebay": {"parse": parse_ebay, "label": "eBay (listings)"},
+    "feed": {"parse": parse_generic, "label": "Product list (CSV / XML)"},
     "generic": {"parse": parse_generic, "label": "Generic (automatic detection)"},
 }
 

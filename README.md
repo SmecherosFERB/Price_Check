@@ -82,6 +82,19 @@ To update: in Dockge, press **Update** on the stack.
 - **Backup:** made by itself every day in `/data/backups` (the last 7 are kept, with a Restore button in the admin), plus JSON export/import with settings, stores, watched products, saved and hidden offers (the file name carries the date); on import, stores
   with invalid links are skipped and reported.
 
+### Product lists (for stores that refuse automated requests)
+
+Many stores publish a CSV or XML file with all their products and prices, for comparison sites and affiliates. Networks
+such as 2Performant or Profitshare give you its address after you sign up. In **Admin → Add stores → Product lists**
+write the store's name (an existing one, e.g. `eMAG`, or a new one) and paste the address, or upload the file.
+
+- The store is then searched in the list, on your server. Its site receives no request during a search.
+- The list is downloaded again every 12 hours (*Global settings → Read product lists again*). If a download fails, the
+  older list stays in use and the reason is shown.
+- Accepted: CSV with any separator, Google Merchant XML and similar, also `.gz` and `.zip`. Columns are recognised by name,
+  in English or Romanian; only prices **with** VAT are used.
+- The address usually holds your private key. It is shown only as a site name, but it is part of the exported backup.
+
 ## Use it from other apps
 
 The search page works over a small JSON API, open on your network like the page itself:

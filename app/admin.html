@@ -67,7 +67,7 @@ td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 50%,var(--panel))}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:middle;box-shadow:0 0 0 1px color-mix(in srgb,var(--txt) 12%,transparent)}
-.tag{font-size:12px;font-weight:600;padding:0 9px;line-height:21px;border-radius:99px;background:var(--panel2);color:var(--mut);white-space:nowrap;display:inline-block}
+#lists .tag.bad{white-space:normal;border-radius:11px}.tag{font-size:12px;font-weight:600;padding:0 9px;line-height:21px;border-radius:99px;background:var(--panel2);color:var(--mut);white-space:nowrap;display:inline-block}
 .tag.ok{background:var(--good-bg);color:var(--good)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.warn{background:var(--warn-bg);color:var(--warn)}
 .mut{color:var(--mut);font-size:13px}
 .sw{position:relative;width:34px;height:20px;display:inline-block;vertical-align:middle;margin-bottom:0!important;flex:none;margin-left:12px}
@@ -161,6 +161,16 @@ section{display:none}section.on{display:block}
     <div class="res" id="detRes"></div>
     <p class="mut">Tip: if the starting link is not recognised, search for something on the store's site and paste the link of the results page — the searched term automatically becomes {q}.</p>
   </div>
+  <div class="card" id="lists">
+    <h2>Product lists <span class="mut">(CSV or XML)</span></h2>
+    <p class="mut">Many stores publish a file with all their products and prices, for comparison sites and affiliates (networks such as 2Performant or Profitshare give the address after you sign up). A store with a list is searched <b>here, in the list</b>: its site is not asked anything, so it has nothing to block.</p>
+    <div class="form">
+      <div class="field"><label for="fName">Store</label><input type="text" id="fName" list="fStores" placeholder="eMAG, or a new name"><datalist id="fStores"></datalist></div>
+      <div class="field"><label for="fUrl">Address of the list</label><input type="text" inputmode="url" id="fUrl" placeholder="https://…/products.xml" autocomplete="off"></div>
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="fAdd">Add list</button><label class="ghost" style="cursor:pointer" tabindex="0">Upload a file instead<input type="file" id="fFile" accept=".csv,.xml,.txt,.tsv,.gz,.zip" style="display:none"></label><span class="mut" id="fInfo"></span></div>
+    <div class="res" id="fRes"></div>
+  </div>
   <div class="card">
     <h2>Suggested Romanian stores</h2>
     <p class="mut">Well-known Romanian retailers. Many of them block automated requests depending on where the server runs, so each one is tested <b>from this server</b> and added only if it returns products. A blocked store is reported and left out.</p>
@@ -222,7 +232,7 @@ const fmt=n=>n==null?'—':Number(n).toLocaleString('en-US',{minimumFractionDigi
 const ago=ts=>{if(!ts)return '—';const s=Date.now()/1000-ts;if(s<60)return 'just now';if(s<3600)return Math.round(s/60)+' min';if(s<86400)return Math.round(s/3600)+' h';return Math.round(s/86400)+' days'};
 const toast=(t,bad)=>{const el=$('toast');el.textContent=t;el.style.background=bad?'var(--bad)':'';el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600)};
 async function api(path,opt={}){
-  const r=await fetch('api/admin/'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})},body:opt.body&&typeof opt.body!=='string'?JSON.stringify(opt.body):opt.body});
+  const r=await fetch('api/admin/'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})},body:opt.raw||(opt.body&&typeof opt.body!=='string'?JSON.stringify(opt.body):opt.body)});
   if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{};throw new Error(m)}
   return r.headers.get('content-type')?.includes('json')?r.json():r.text();
 }
@@ -235,7 +245,7 @@ function openModal(){modalFrom=document.activeElement;$('modal').classList.add('
 function closeModal(){if(!$('modal').classList.contains('open'))return;$('modal').classList.remove('open');document.querySelector('.layout').inert=false;if(modalFrom?.isConnected)modalFrom.focus()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 addEventListener('unhandledrejection',e=>toast(e.reason?.message||'Something went wrong',true));  // a failed request is never silent
-const loaders={overview:()=>loadOverview(),stores:()=>loadStores(),add:()=>{loadPlatforms();loadSuggested()},settings:()=>loadSettings(),security:()=>{loadOverview();loadBackups()}};
+const loaders={overview:()=>loadOverview(),stores:()=>loadStores(),add:()=>{loadPlatforms();loadSuggested();loadFeeds()},settings:()=>loadSettings(),security:()=>{loadOverview();loadBackups()}};
 addEventListener('hashchange',()=>{closeModal();show(location.hash.slice(1))});
 function show(s){if(!loaders[s])s='overview';document.querySelectorAll('nav a').forEach(a=>{const on=a.dataset.s===s;a.classList.toggle('on',on);if(on)a.parentNode.scrollLeft=a.offsetLeft-60});document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));
   document.querySelector('nav a.on').setAttribute('aria-current','page');document.querySelectorAll('nav a:not(.on)').forEach(a=>a.removeAttribute('aria-current'));
@@ -278,7 +288,7 @@ $('clearHist').onclick=async()=>{if(!confirm('Delete all the searches made so fa
 // ---------- stores ----------
 let PLAT={}, STORES=[];
 async function loadPlatforms(){if(!Object.keys(PLAT).length){PLAT=(await api('stores')).platforms}
-  $('mPlat').innerHTML=Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k==='generic'?'selected':''}>${esc(v)}</option>`).join('')}
+  $('mPlat').innerHTML=Object.entries(PLAT).filter(([k])=>k!=='feed').map(([k,v])=>`<option value="${k}" ${k==='generic'?'selected':''}>${esc(v)}</option>`).join('')}
 function stateTag(s){
   if(!s.enabled)return '<span class="tag">off</span>';
   if(s.paused)return `<span class="tag warn" title="${esc(s.last_error)}">paused until ${new Date(s.cooldown_until*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>`;
@@ -300,7 +310,7 @@ function drawStores(){
   $('storeRows').innerHTML=list.map(s=>`<tr data-id="${esc(s.id)}">
     <td><label class="sw"><input type="checkbox" class="en" aria-label="Search ${esc(s.name)}" ${s.enabled?'checked':''}><span></span></label></td>
     <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">added</span>'}
-      <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
+      <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" ${s.platform==='feed'?'><a href="#add">product list</a>':`title="${esc(s.search_url)}">${esc(s.search_url)}`}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
     <td class="mut">${s.last_checked?ago(s.last_checked):'not tested yet'}${s.avg_seconds?', '+s.avg_seconds.toFixed(1)+'s':''}${s.ok_count+s.err_count?`<i class="br"></i>${s.ok_count} ok, ${pl(s.err_count,'error','errors')}`:''}${s.asked?`<i class="br"></i><span title="Searches in which this store really had the searched product"${s.asked>=20&&!s.useful?' style="color:var(--warn)"':''}>found it in ${s.useful} of ${s.asked}</span>`:''}</td>
@@ -321,10 +331,10 @@ async function testStore(id,btn){
     const s=STORES.find(x=>x.id===id);
     $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} products</span>`} <span class="mut">in ${r.seconds}s</span></p>
       ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} RON</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
-      <div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b>${r.protection?' · protection: <b>'+esc(r.protection)+'</b>':''} · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · page title: <i>${esc(r.page_title||'—')}</i><br>
-        <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>
+      ${r.list?`<p class="mut">Searched in the store's product list, not on its site.</p>`:`<div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b>${r.protection?' · protection: <b>'+esc(r.protection)+'</b>':''} · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · page title: <i>${esc(r.page_title||'—')}</i><br>
+        <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>`}
       ${r.hint?`<div class="alert">${esc(r.hint)}. It may work from your home server; if not, turn the store off — its offers often show up through ShopMania too.</div>`:''}
-      ${r.found?'':(r.hint?'':'<p class="mut">No products found. Check the search address (open the link above) or try the “Generic” platform.</p>')}
+      ${r.found||r.list?'':(r.hint?'':'<p class="mut">No products found. Check the search address (open the link above) or try the “Generic” platform.</p>')}
       <div class="actions" style="margin-top:12px"><button class="ghost" onclick="closeModal()">Close</button></div>`;
     openModal();
   }catch(e){toast(e.message,true)} finally{btn.disabled=false;btn.textContent='Test';loadStores()}
@@ -338,8 +348,8 @@ $('testAll').onclick=async()=>{
 function editStore(s){
   $('mBody').innerHTML=`<h2>Edit ${esc(s.name)}</h2><div class="form">
     <div class="field"><label>Name</label><input type="text" id="eName" value="${esc(s.name)}"></div>
-    <div class="field"><label>Platform</label><select id="ePlat">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
-    <div class="field full"><label>Search address</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">You can paste a search link directly (e.g. https://altex.ro/cauta/?q=SAMSUNG). {q+} = where the searched word goes.</div></div>
+    <div class="field"${s.platform==='feed'?' hidden':''}><label>Platform</label><select id="ePlat">${Object.entries(PLAT).filter(([k])=>k!=='feed'||s.platform==='feed').map(([k,v])=>`<option value="${k}" ${k===s.platform?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+    <div class="field full"${s.platform==='feed'?' hidden':''}><label>Search address</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">You can paste a search link directly (e.g. https://altex.ro/cauta/?q=SAMSUNG). {q+} = where the searched word goes.</div></div>
     <div class="field"><label>Color</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
     <div class="field"><label>Type</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>Store</option><option value="sh" ${s.kind==='sh'?'selected':''}>Second hand (classified ads)</option></select></div>
     <div class="field"><label for="eDel">Delivery cost (RON)</label><input type="text" inputmode="decimal" id="eDel" value="${esc(s.delivery??'')}" placeholder="not known"></div>
@@ -367,6 +377,37 @@ $('detect').onclick=async()=>{
 };
 $('mAdd').onclick=async()=>{try{await api('stores',{method:'POST',body:{name:$('mName').value,platform:$('mPlat').value,search_url:$('mUrl').value,color:$('mColor').value,comparator:$('mComp').checked,kind:$('mKind').value}});
   toast('Added');$('mName').value=$('mUrl').value='';}catch(e){toast(e.message,true)}};
+
+// ---------- product lists ----------
+let feedTimer=0;
+async function loadFeeds(){
+  clearTimeout(feedTimer);
+  const l=await api('feeds'); if(!STORES.length)STORES=(await api('stores')).stores;
+  $('fStores').innerHTML=STORES.filter(s=>s.kind!=='sh'&&s.platform!=='feed').map(s=>`<option value="${esc(s.name)}">`).join('');
+  $('fRes').innerHTML=l.map(f=>`<div class="r" data-id="${esc(f.store_id)}"><b>${esc(f.name)}</b>
+    ${f.busy?'<span class="tag">reading…</span>':f.count?`<span class="tag ok">${Number(f.count).toLocaleString('en-US')} products</span>`:''}
+    ${f.error&&!f.busy?`<span class="tag bad">${esc(f.error)}</span>`:''}
+    <span class="mut">${f.updated?`read ${ago(f.updated)==='just now'?'just now':ago(f.updated)+' ago'}`:f.busy?'':'not read yet'}${f.error&&f.count?', the older list is still used':''}</span>
+    <div class="mut">${f.url?esc(new URL(f.url).host):'uploaded from a file'}</div>
+    <div class="actions" style="margin-top:6px">${f.url?`<button class="ghost r1" ${f.busy?'disabled':''}>Read again now</button>`:`<label class="ghost" style="cursor:pointer" tabindex="0">Upload a newer file<input type="file" class="r2" accept=".csv,.xml,.txt,.tsv,.gz,.zip" style="display:none"></label>`}<button class="ghost red r3">Remove list</button></div></div>`).join('');
+  $('fRes').querySelectorAll('.r').forEach(el=>{const id=el.dataset.id,f=l.find(x=>x.store_id===id);
+    el.querySelector('.r1')?.addEventListener('click',async()=>{await api(`feeds/${id}/refresh`,{method:'POST'});setTimeout(loadFeeds,300)});
+    el.querySelector('.r2')?.addEventListener('change',e=>sendFile(id,e.target.files[0]));
+    el.querySelector('.r3').onclick=async()=>{if(!confirm(`Remove the product list of ${f.name}? A store added only through its list is removed too.`))return;await api('feeds/'+id,{method:'DELETE'});STORES=[];toast('The list was removed');loadFeeds()}});
+  if(l.some(f=>f.busy)&&location.hash==='#add')feedTimer=setTimeout(loadFeeds,2500);
+}
+async function sendFile(id,file){
+  if(!file)return; $('fInfo').textContent=`Reading ${file.name}…`;
+  try{const r=await api(`feeds/${id}/file`,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},raw:file});toast(`${r.count.toLocaleString('en-US')} products read`)}catch(e){toast(e.message,true)}
+  $('fInfo').textContent='';loadFeeds();
+}
+async function addFeed(url){const r=await api('feeds',{method:'POST',body:{name:$('fName').value,url}});STORES=[];$('fName').value=$('fUrl').value='';return r}
+$('fAdd').onclick=async()=>{if(!$('fUrl').value.trim())return toast('Paste the address of the list, or upload a file',true);
+  try{const r=await addFeed($('fUrl').value);toast(`Reading the list of ${r.name}…`);setTimeout(loadFeeds,300)}catch(e){toast(e.message,true)}};
+$('fFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  if(!$('fName').value.trim()){$('fName').focus();return toast('Write the name of the store first',true)}
+  try{await sendFile((await addFeed('')).store_id,file)}catch(err){toast(err.message,true)}};
+$('lists').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('label[tabindex]')){e.preventDefault();e.target.click()}});
 
 // ---------- suggested stores ----------
 let SUG=[];
@@ -420,13 +461,14 @@ const SET_META={
   comparator_fallback_pages:['ShopMania pages opened for this (per search)','More = finds more stores, but makes more requests. 0 = only what already shows in the results.'],
   popular_cache_ttl:['Cache for popular searches (seconds)','Searches made 3+ times in the last 24h are reused for this long. Fewer requests to the stores.'],
   store_max_per_hour:['Max requests per hour to the same store','Over the limit we use the results already saved. 0 = no limit.'],
+  feed_refresh_hours:['Read product lists again (hours)','How often the CSV / XML lists of the stores are downloaded. The stores update them a few times a day at most.'],
   summary_hour:['Daily summary at hour','One message a day with the price of every watched product, at this hour in Romania (0–23). -1 = no summary.'],
   watch_hours:['Hours for re-checking watched products','Range in Romanian time, e.g. 1-7 (at night). Empty = any time.'],
 };
 const SET_GROUPS=[
   ['Search results','What the search page shows when you open it. Each visitor can change these in the page.',['default_limit','default_per_store','include_refurbished','include_accessories','hide_out_of_stock','suspect_ratio','extra_accessory_words','blocked_words']],
   ['Smart search','Help with typing and with names the stores do not know.',['autocorrect','suggest_from_web','relaxed_retry','comparator_fallback','comparator_fallback_pages']],
-  ['Politeness towards stores','Fewer and slower requests mean fewer blocks.',['per_host_concurrency','per_host_interval','store_max_per_hour','retries','cooldown_minutes','cooldown_max_minutes','failures_before_cooldown']],
+  ['Politeness towards stores','Fewer and slower requests mean fewer blocks.',['per_host_concurrency','per_host_interval','store_max_per_hour','feed_refresh_hours','retries','cooldown_minutes','cooldown_max_minutes','failures_before_cooldown']],
   ['Speed and cache','',['store_timeout','search_deadline','cache_ttl','popular_cache_ttl','stale_ttl']],
   ['Watched products and notifications','',['watch_interval_hours','watch_hours','notify_drop_percent','summary_hour','notify_url']],
   ['Server','',['api_rate_per_minute','keep_history_days']]];
