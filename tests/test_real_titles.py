@@ -947,3 +947,16 @@ def test_a_loose_filter_with_the_brand_first():
     assert reject_reason("Tineco Filtru HEPA si Ansamblu Capac Albastru pentru Aspirator Vertical", q, False) == "accessory"
     assert reject_reason("VSGO Filtru HEPA pentru Aspirator si Suflanta", q, False) == "accessory"
     assert reject_reason("Tesla BG200R Aspirator cu Sac 800W Filtru Lavabil HEPA", q, False) is None
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Tigai si seturi Tigaie wok Tefal Cook Natural B5791902, 28 cm, invelis", "tigaie tefal 28", True),
+    ("Tigai si seturi Tigaie wok Tefal Cook Natural B5791902, 28 cm, invelis", "tigaie tefal 28cm", True),
+    ("Tigaie Tefal Renew 28cm", "tigaie tefal 28 cm", True), ("Tigaie Tefal Renew 24cm", "tigaie tefal 28 cm", False),
+    ("Tigaie Tefal Renew 24 cm B28", "tigaie tefal 28", False),
+    ("Placă de Dezvoltare Compatibilă cu Arduino UNO (ATmega328p și CH340)", "arduino uno", True),
+    ("Placă de Expansiune pentru Arduino UNO", "arduino uno", False), ("Shield CNC pentru Arduino UNO", "arduino uno", False),
+    ("Placă de Dezvoltare Compatibilă cu Arduino Nano", "arduino uno", False),
+])
+def test_pans_in_centimetres_and_boards_of_other_makers(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

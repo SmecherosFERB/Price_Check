@@ -612,6 +612,7 @@ KEEPSAKES = {"martisor", "brosa", "pin", "insigna", "figurina", "breloc", "trico
 FOR_A_PHONE = {"lampa", "minitrepied", "trepied", "casca", "microfon", "stabilizator", "gimbal", "lentila", "ventilator", "imprimanta", "priza", "cabina", "agenda"}
 IN_AQUARIUM = {"pietre", "piatra", "pietris", "planta", "plante", "pesti", "peste", "lampa", "lampi", "pompa", "filtru", "decor", "decoratiune", "nisip", "hrana",
                "incalzitor", "termometru", "sifon", "fundal", "alge", "melci", "creveti", "sol", "substrat", "curatare"}
+MEASURED_IN_CM = {"tigaie", "tigai", "oala", "cratita", "tava", "cutit", "wok", "capac", "forma", "ventilator", "lampa", "plafoniera", "ghiveci"}
 MAY_COME_WITH = {"dispozitiv", "aparat", "sistem", "set", "pachet", "kit", "combo", "modul", "vand", "vind", "ofer", "produs", "lot", "ansamblu", "articol"}
 BOILER_PARTS = {"placa", "pompa", "vas", "vana", "schimbator", "senzor", "ventilator", "rezistenta", "anod", "termostat", "arzator", "presostat", "robinet"}
 COMPONENT_LEAD = {"ssd", "memorie", "memorii", "ram", "placa", "procesor", "solid", "cooler", "kit"}
@@ -754,6 +755,10 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     words = NOT_ACCESSORY.sub("", norm(title)).split()
     qn = norm(query).split()
     qwords = set(qn)
+    if words[1:3] == ["si", "seturi"] and len(words) > 4:
+        words = words[3:]  # "Tigai si seturi Tigaie wok Tefal": the category stands before the name
+    if qwords & {"arduino", "esp32", "esp8266"} and "dezvoltare" in words[:4] and not {"expansiune", "shield"} & set(words):
+        return False  # "Placa de dezvoltare compatibila cu Arduino UNO R3" is the board itself, made by somebody else
     if words[:1] and words[0] in KEEPSAKES - qwords and not (words[0] == "pin" and "usb" in words):
         return True  # "Martisor Brosa Chitara Electrica"
     if "kvm" in words and "kvm" not in qwords and "monitor" in qwords:
@@ -1096,6 +1101,9 @@ def missing_group(title: str, query: str) -> str | None:
         while end < len(words) and end < at + 3 and words[end] in {"10", "11", "pro", "home"}:
             end += 1
         words = words[:at] + words[end:]
+    if re.search(r"\d ?cm\b", norm(query)):  # "28cm" and "28 cm" are the same
+        query = re.sub(r"(\d) ?cm\b", r"\1 cm", norm(query))
+        words = re.sub(r"(\d) ?cm\b", r"\1 cm", " ".join(words)).split()
     # "Kindle Paperwhite 2024 (12th Gen)": the year must not come between the name and its number
     words = [w for w in words if w in qwords or not YEAR_RE.fullmatch(w)]
     groups = query_groups(query)
@@ -1112,6 +1120,9 @@ def missing_group(title: str, query: str) -> str | None:
     foreign = bool(makers) and brand not in makers  # "Amazfit Cheetah 2 Ultra" for "apple watch ultra 2"
     for group in groups:
         if not group_in_title(words, group, qwords):
+            if len(group) == 2 and group[0] in words and re.fullmatch(r"[1-9]\d", group[1]) and qwords & MEASURED_IN_CM \
+                    and re.search(rf"(?<![\d.,]){group[1]}(?:/\d\d)* ?cm\b", " ".join(words)):
+                continue  # "tigaie tefal 28": "Tigaie wok Tefal Cook Natural, 28 cm"
             if group == ["card"] and "microsd" in qwords:  # "Sandisk Ultra microSDXC 128GB"
                 continue
             # the brand may be missing from the title ("iPhone 16" for "apple iphone 16") if it is not another brand
