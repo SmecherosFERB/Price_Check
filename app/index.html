@@ -499,7 +499,7 @@ async function run({push=true,quiet=false}={}){
   if(q.length>120&&!/^(https?:\/\/|www\.)\S+$/i.test(q)){$('q').value=q.slice(0,120).trim();return run({push})}
   acReq++; clearTimeout(acTimer); closeAc();
   if(/^(https?:\/\/|www\.)\S+$/i.test(q)){  // the link of a product: search for the product
-    try{const r=await api('api/link?'+new URLSearchParams({url:q,title:pageTitle,price:pagePrice})); $('q').value=r.q; pageTitle=pagePrice=''; state.seen=r.price?{q:r.q,url:q,site:r.site,price:r.price,version:r.version}:null}
+    try{const r=await api('api/link?'+new URLSearchParams({url:q,title:pageTitle,price:pagePrice})); $('q').value=r.q; pageTitle=pagePrice=''; state.seen=r.price?{q:r.q,url:/^http/i.test(q)?q:"https://"+q,site:r.site,price:r.price,version:r.version}:null}
     catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('drops').innerHTML='';$('basket').innerHTML='';$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
     return run({push})}
   if(/^\d[\d -]{6,16}\d$/.test(q)&&[8,12,13].includes(q.replace(/\D/g,'').length)){  // a barcode: search for its product
@@ -1113,7 +1113,7 @@ function bookmark(base){
     for(const k in o)if(!/^(isRelatedTo|isSimilarTo|itemListElement|isAccessoryOrSparePartFor)$/.test(k))walk(o[k])};
   d.querySelectorAll('script[type="application/ld+json"]').forEach(s=>{try{walk(JSON.parse(s.textContent))}catch(e){}});
   if(!price){const m=d.querySelector('meta[property="product:price:amount"],[itemprop=price]'), c=d.querySelector('meta[property="product:price:currency"],[itemprop=priceCurrency]');price=m?m.content||m.textContent.trim():'';cur=c?c.content||c.textContent:''}
-  if(!/^(RON|LEI|)$/i.test(cur.trim()))price='';
+  if(!/^(RON|LEI|)$/i.test(String(cur).trim()))price='';
   open(base+'?link='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(name||d.title)+(price?'&price='+encodeURIComponent(price):''));
 }
 $('bm').href='javascript:'+encodeURIComponent(`(${bookmark.toString().replace(/\n\s*/g,' ').replace(/\/\*\*.*?\*\//g,'')})(${JSON.stringify(location.origin+location.pathname)})`);

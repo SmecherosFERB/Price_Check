@@ -573,9 +573,14 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     # what the product costs new; with one or two stores, the lowest of them
     new_price = (med or (ref and min(p for _, p in ref)) or None) if names_a_model(q) and not searched_accessory(q) else None
     sh_usual = statistics.median([p for _, p in sh_ref]) if len(sh_ref) >= 3 else None
+    # one litre of oil next to cans of five: there the price of a litre is compared, not that of the can
+    packs = [dict(o) for o in offers if not o["sh"] and not o["out_of_stock"] and not o.get("price_from")]
+    add_unit_prices(packs)
+    per_unit = {o["url"]: o["unit"]["price"] for o in packs if o.get("unit")}
+    unit_med = statistics.median(per_unit.values()) if len(per_unit) >= 3 else None
     for o in offers:
         m = sh_med if o["sh"] else med
-        o["suspect"] = bool(m and o["price"] < m * ratio)
+        o["suspect"] = bool(m and o["price"] < m * ratio) and not (unit_med and per_unit.get(o["url"], 0) >= unit_med * ratio)
         # copies: "AirPods Pro 3" at 90 RON when stores ask 1190. The ads around it are just as false, so stores decide.
         # A used product may be cheap, a sealed one is not
         if o["sh"] and new_price and o["price"] < new_price * ((0.25 if med else 0.15) if SEALED.search(o["title"]) else floor):

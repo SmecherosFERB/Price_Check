@@ -154,3 +154,13 @@ def test_comparator_does_not_repeat_the_store_itself(monkeypatch, tmp_path):
             "chosen": [{"id": i, "comparator": i == "cmp", "search_url": f"https://{i}.ro/?q={{q}}", "homepage": f"https://{i}.ro"} for i in ("cmp", "b", "c")]}
     d = appmod.aggregate("canon eos r50", results, opts, db.settings(), {"cmp": "Cmp", "b": "B", "c": "C"})
     assert sorted((o["store_id"], o["price"]) for o in d["offers"]) == [("b", 2950), ("c", 2950), ("cmp", 2900)]
+
+
+def test_a_small_can_is_not_suspect_next_to_big_ones(monkeypatch, tmp_path):
+    """Seen live: one litre of 5W30 at 60 RON among cans of five litres at 190-250."""
+    import app as appmod
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": set()}
+    items = [_item("Ulei motor Elf 5W30, 1L", 60, "a", 1), _item("Ulei motor Olipes 5W30, 5L", 190, "a", 2), _item("Ulei motor Castrol 5W30, 5L", 250, "a", 3),
+             _item("Ulei motor Motul 5W30, 5L", 240, "a", 4), _item("Ulei motor Mobil 5W30, 5L", 20, "a", 5)]
+    d = appmod.aggregate("ulei motor 5w30", {"a": {"items": items}}, opts, appmod.db.DEFAULT_SETTINGS, {})
+    assert [o["price"] for o in d["offers"] if o["suspect"]] == [20]
