@@ -917,7 +917,7 @@ def missing_group(title: str, query: str) -> str | None:
         return "is a drying rack"
     if "tableta" in qwords and not {"grafica", "desen", "scris"} & qwords and {"grafica", "desen", "scris", "creativa"} & set(words[:5]):
         return "is a drawing tablet"
-    if {"xbox", "series"} <= qwords and "xbox one" in " ".join(words) and "xbox series" not in " ".join(words):
+    if {"xbox", "series"} <= qwords and "xbox one" in " ".join(words) and "xbox series" not in " ".join(words).split("xbox one")[0]:
         return "is an older console"
     if "momentum" in qwords and not {"earbuds", "true"} & qwords and ("earbuds" in words or "true wireless" in " ".join(words)):
         return "is the in-ear model"

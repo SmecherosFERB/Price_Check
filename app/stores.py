@@ -98,14 +98,16 @@ def _product_links(el) -> list:
     return [a for a in el.find_all("a", href=True) if not _SKIP_LINK.search(a["href"])]
 
 
-TWICE = re.compile(r"(\S.{3,60}?) \1(?= \S)", re.I)
-
-
 def said_once(title: str) -> str:
-    """Some stores put the category before a name that already starts with it: "Smartwatch Smartwatch Garmin"."""
-    title = " ".join(title.split())
-    twice = TWICE.match(title)
-    return title[twice.end(1) + 1:] if twice else title
+    """Some stores put the category before a name that already starts with it: "Smartwatch Smartwatch Garmin",
+    "Consola Consolă Xbox"."""
+    words = title.split()
+    plain = ["".join(c for c in unicodedata.normalize("NFKD", w.lower()) if not unicodedata.combining(c)) for w in words[:14]]
+    for n in range(1, 7):
+        if len(words) > 2 * n and plain[:n] == plain[n:2 * n] and len("".join(plain[:n])) >= 4:
+            words = words[n:]
+            break
+    return " ".join(words)
 
 
 def _link_title(a) -> str:

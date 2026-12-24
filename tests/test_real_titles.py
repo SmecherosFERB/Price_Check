@@ -568,6 +568,7 @@ def test_a_category_said_twice_is_shown_once():
     first = lambda name: stores.parse_store("generic", page(name), "https://x.ro/")[0]["title"]
     assert first("Smartwatch Smartwatch Garmin Fenix 8") == "Smartwatch Garmin Fenix 8"
     assert first("Friteuza cu aer cald Friteuza cu aer cald Philips XXL") == "Friteuza cu aer cald Philips XXL"
+    assert first("Consola Consolă Microsoft Xbox Series S") == "Consolă Microsoft Xbox Series S"
     assert first("Smart Smartwatch Garmin") == "Smart Smartwatch Garmin"
 
 
@@ -617,3 +618,8 @@ def test_a_pack_pasted_as_a_link():
     assert name_from_link("https://www.x.ro/masina-de-spalat-rufe-samsung-ww90t-9-kg/pd/X/").startswith("samsung ww90t")
     assert reject_reason("Scutece Pampers Active Baby Nr 4, 9-14 kg, 132 de bucati", "pampers active baby marimea 4", False) is None
     assert reject_reason("Scutece Pampers Active Baby Nr 5, 11-16 kg", "pampers active baby marimea 4", False)
+
+
+def test_an_xbox_one_with_a_newer_controller_is_an_xbox_one():
+    assert reject_reason("Vând consolă Xbox One S 781 GB + Controller Xbox Series", "xbox series s", False)
+    assert reject_reason("Consola Xbox Series S 512GB, compatibila Xbox One", "xbox series s", False) is None
