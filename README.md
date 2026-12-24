@@ -21,7 +21,8 @@ To update: in Dockge, press **Update** on the stack.
   (a word with `-` in front is left out, together with its synonyms: `-negru` also removes "black").
 - **Paste a product link** from any store: the app reads the name from the address and searches for it everywhere else.
 - **Quick filters** above the list: storage, size, color, condition and new ads, each with its number of offers.
-- **Save / Hide on every offer:** saved offers stay on the first page with a note and the price change since then; hidden ones
+- **Save / Hide on every offer:** saved offers stay on the first page with a note, the price change since then and, for ads, a
+  "Still there?" button that tells whether the ad was taken down; hidden ones
   never come back in that search (undo from the hidden list or from Admin → Overview).
 - **New ad** badge on second-hand ads that were not there when you searched for the product on an earlier day.
 - **Near you:** write your city in the Second hand list; ads from there are always shown, even over the per-store limit, and have
@@ -69,6 +70,32 @@ To update: in Dockge, press **Update** on the stack.
 - **Version:** at the bottom of the admin menu (and in `/api/health`) the code fingerprint appears; after Update in Dockge it must change.
 - **Backup:** JSON export/import with settings, stores, watched products, saved and hidden offers (the file name carries the date); on import, stores
   with invalid links are skipped and reported.
+
+## Use it from other apps
+
+The search page works over a small JSON API, open on your network like the page itself:
+
+| Address | What it gives |
+| --- | --- |
+| `GET /api/search?q=iphone+15+sub+2000+lei&sh=1` | the offers, the best price in stores (`best.shop`) and second hand (`best.sh`) |
+| `GET /api/watches` | the watched products: `best`, `best_store`, `best_url`, `target`, `lowest`, `new_ads` |
+| `GET /api/trend?q=iphone+15` | the best price of each day |
+| `GET /api/saved` | the saved offers |
+
+For example, the best price of the first watched product as a Home Assistant sensor:
+
+```yaml
+sensor:
+  - platform: rest
+    name: Watched product
+    resource: http://SERVER-IP:8180/api/watches
+    value_template: "{{ value_json[0].best }}"
+    unit_of_measurement: RON
+    scan_interval: 1800
+```
+
+`/api/watches` only reads what is already saved, so it can be read as often as you like; `/api/search` asks the stores (or their
+recent answers), so use it sparingly.
 
 ## Protections, so the stores do not limit us
 
