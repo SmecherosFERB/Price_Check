@@ -539,7 +539,7 @@ const disc=o=>o.old_price&&o.old_price>o.price?(1-o.price/o.old_price)*100:0;
 /** What delivery adds to an offer: null when the cost of that store is not filled in (Admin > Stores > Edit). */
 let DELIV={};
 const delivery=o=>{const s=DELIV[o.store_id];return !s?null:s.free_from!=null&&o.price>=s.free_from?0:s.delivery};
-const PER={pc:'piece',kg:'kg',l:'litre'};
+const PER={pc:'piece',roll:'roll',wash:'wash',kg:'kg',l:'litre'};
 const SORTS={
   unit:(a,b)=>a.out_of_stock-b.out_of_stock||(a.unit?.price??1e9)-(b.unit?.price??1e9)||a.price-b.price,
   total:(a,b)=>a.out_of_stock-b.out_of_stock||(a.price+(delivery(a)||0))-(b.price+(delivery(b)||0)),
@@ -599,7 +599,7 @@ function rowHtml(o,d){
           ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>${esc(o.seller)}</span>`:''}<span class="ract">${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn sv" aria-pressed="${SAVED.has(o.url)}" title="Keep this offer on the first page">${SAVED.has(o.url)?'Saved':'Save'}</button><button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></span></div></div>
       <div class="price"><div>${o.price_from?'<span class="from">from</span>':''}<b>${fmt(o.price)}</b><small>RON</small>
         ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
-        ${o.unit?`<div class="old${o.unit.price===d.unitLow?' ulow':''}" title="${fmt(o.price)} RON for ${o.unit.size} ${o.unit.per==='pc'?'pieces':o.unit.per}">${fmt(o.unit.price)} / ${PER[o.unit.per]}</div>`:''}
+        ${o.unit?`<div class="old${o.unit.price===d.unitLow?' ulow':''}" title="${fmt(o.price)} RON for ${o.unit.size} ${{pc:'pieces',roll:'rolls',wash:'washes'}[o.unit.per]||o.unit.per}">${fmt(o.unit.price)} / ${PER[o.unit.per]}</div>`:''}
         ${delivery(o)!=null?`<div class="old">${delivery(o)?`${fmt(o.price+delivery(o))} with delivery`:'free delivery'}</div>`:''}
         ${h?`<button type="button" class="hist">30 days: ${fmt(h.min)} – ${fmt(h.max)}</button>`:''}
         ${o.price_from&&/shopmania\.ro\/.+\/p-/.test(o.url)?`<button type="button" class="hist offs">See ${esc((o.seller||'').replace(' on ShopMania',''))||'the offers'}</button>`:''}</div>

@@ -20,6 +20,10 @@ from units import add_unit_prices, pack_size
     ("Masina de spalat Samsung 9 kg", None),
     ("Espressor cafea Philips 1.8 l", None),
     ("Detergent Ariel 40 spalari, 2 buc", None),  # two different sizes: not certain
+    ("Detergent de rufe capsule Persil 4in1 Discs Color, 2x42 buc, 84 spalari", (84, "wash")),
+    ("Detergent Capsule Ariel All in 1 PODS, 12 buc", (12, "wash")),
+    ("Hartie igienica Zewa Deluxe, 3 straturi, 8 role", (8, "roll")),
+    ("Hartie igienica umeda Zewa, 42 bucati", (42, "pc")),
     ("Apple iPhone 16 128GB", None),
     ("Folie iPhone 16, 1 buc", None),
 ])

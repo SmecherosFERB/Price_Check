@@ -2,7 +2,8 @@
 import re
 import unicodedata
 
-PIECES = r"(?:buc(?:ati|ata|\.)?|bc|pcs|pc\(s\)|pieces|capsule|tablete|comprimate|pastile|pliculete|plicuri|doze|role|spalari|scutece)"
+PIECES = r"(buc(?:ati|ata|\.)?|bc|pcs|pc\(s\)|pieces|capsule|tablete|comprimate|pastile|pliculete|plicuri|doze|role|spalari|scutece)"
+KIND = {"role": "roll", "spalari": "wash"}  # 8 rolls and 42 wet wipes are not the same kind of piece
 NUMBER = r"(\d{1,4}(?:[.,]\d{1,3})?)"
 _PIECES = re.compile(rf"(?<![\d.,-])(?:(\d{{1,2}}) ?[x*] ?)?(\d{{1,4}}) ?(?:de )?{PIECES}(?![a-z0-9])")
 _AMOUNT = re.compile(rf"(?<![\d.,-])(?:(\d{{1,2}}) ?[x*] ?)?{NUMBER} ?(kg|g|gr|grame|l|litri|litru|ml)(?![a-z0-9/])")
@@ -17,9 +18,14 @@ TO_BASE = {"kg": ("kg", 1), "g": ("kg", 0.001), "gr": ("kg", 0.001), "grame": ("
 def pack_size(title: str) -> tuple[float, str] | None:
     """"Scutece Pampers, 62 bucati" -> (62, "pc"); "Cafea boabe 2 x 500 g" -> (1, "kg")."""
     text = unicodedata.normalize("NFKD", title.replace("×", "x")).encode("ascii", "ignore").decode().lower()
-    sizes = {int(m[1] or 1) * int(m[2]) for m in _PIECES.finditer(text)}
-    if sizes:  # "4 x 80 buc (320 buc)" says it twice; two different sizes say nothing certain
-        return (sizes.pop(), "pc") if len(sizes) == 1 and max(sizes) > 1 else None
+    said = [(int(m[1] or 1) * int(m[2]), KIND.get(m[3], "pc")) for m in _PIECES.finditer(text)]
+    if said:  # "2 x 42 buc, 84 spalari" says it twice; two different sizes say nothing certain
+        if len({n for n, _ in said}) > 1 or said[0][0] < 2:
+            return None
+        kind = next((k for _, k in said if k != "pc"), "pc")
+        if kind == "pc" and "detergent" in text and re.search(r"capsule|pods|discs", text):
+            kind = "wash"  # one capsule = one wash
+        return said[0][0], kind
     if not SOLD_BY_AMOUNT.search(text) or NOT_BY_AMOUNT.search(text):
         return None
     found = set()
