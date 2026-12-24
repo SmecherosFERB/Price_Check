@@ -42,6 +42,7 @@ DEFAULT_SETTINGS = {
     "api_rate_per_minute": 30,
     "watch_interval_hours": 6.0,    # how often watched products are re-checked, in hours (0 = off)
     "notify_url": "",               # ntfy.sh/<topic>, Discord webhook or any URL that accepts POST
+    "summary_hour": -1,             # one message a day with all the watched products, at this hour in Romania (-1 = off)
     "notify_drop_percent": 5.0,     # also notify when the price drops by at least this much (%)
     "comparator_fallback": True,    # blocked store -> its price from ShopMania (marked "via ShopMania")
     "comparator_fallback_pages": 3, # how many ShopMania product pages we open for this, per search
@@ -177,7 +178,7 @@ SETTING_LIMITS = {
     "per_host_concurrency": (1, 8), "per_host_interval": (0, 10), "retries": (0, 3), "cooldown_minutes": (1, 1440),
     "cooldown_max_minutes": (1, 7 * 1440),
     "failures_before_cooldown": (1, 20), "default_limit": (1, 300), "default_per_store": (0, 100),
-    "suspect_ratio": (0, 1), "api_rate_per_minute": (0, 1000), "watch_interval_hours": (0, 168),
+    "suspect_ratio": (0, 1), "api_rate_per_minute": (0, 1000), "watch_interval_hours": (0, 168), "summary_hour": (-1, 23),
     "notify_drop_percent": (0, 90), "keep_history_days": (7, 3650), "comparator_fallback_pages": (0, 6),
     "popular_cache_ttl": (0, 7 * 86400), "store_max_per_hour": (0, 5000),
 }

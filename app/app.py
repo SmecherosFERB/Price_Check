@@ -360,6 +360,32 @@ async def fx_loop():
         await asyncio.sleep(3600)
 
 
+def daily_summary(watches: list[dict], now: float) -> str:
+    """One line for each watched product: the best price and how it moved since the day before."""
+    lines = []
+    for w in watches:
+        if w.get("best") is None or not w.get("last_run"):
+            lines.append(f"{w['q']}: no offer yet")
+            continue
+        before = next((p["best"] for p in reversed(w["points"]) if p["ts"] <= now - 20 * 3600), None)
+        change = w["best"] - before if before else 0
+        lines.append(f"{w['q']}: " + (f"{w['best']:.2f} RON at {w['best_store']}" if w.get("offers") != 0 else f"not on sale now (last {w['best']:.2f} RON)")
+                     + (f" ({'down' if change < 0 else 'up'} {abs(change):.2f})" if abs(change) >= 0.01 else "")
+                     + (" - target reached" if w.get("target") and w["best"] <= w["target"] and w.get("offers") != 0 else ""))
+    return "\n".join(lines[:40] + ([f"and {len(lines) - 40} more"] if len(lines) > 40 else []))
+
+
+async def send_summary(settings: dict):
+    """Once a day, at the chosen hour."""
+    today = db.local_time()
+    if settings["summary_hour"] != local_hour() or not settings.get("notify_url") or db.get_value("summary_sent") == today:
+        return
+    watches = db.watches()
+    if watches:
+        db.set_value("summary_sent", today)  # before sending: a failed message is not repeated all hour long
+        await notify(settings, "PretRadar: your watched products", daily_summary(watches, time.time()))
+
+
 async def watch_loop():
     """In the background: re-check watched products one at a time, with pauses (polite to the stores)."""
     await asyncio.sleep(30)
@@ -368,6 +394,7 @@ async def watch_loop():
             settings = db.settings()
             hours = float(settings["watch_interval_hours"])
             db.cleanup(int(settings["keep_history_days"]))
+            await send_summary(settings)
             if hours > 0 and db.hour_allowed(settings.get("watch_hours", ""), local_hour()):
                 for w in db.watches():
                     if time.time() - (w["last_run"] or 0) >= hours * 3600:

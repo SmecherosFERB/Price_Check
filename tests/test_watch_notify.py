@@ -121,3 +121,25 @@ def test_every_new_second_hand_ad_is_told_once(monkeypatch):
     assert len(sent) == 2
     db.delete_watch(wid)
     assert not db.q("SELECT 1 FROM watch_ads WHERE watch_id=?", (wid,))
+
+
+def test_daily_summary_once_a_day(monkeypatch):
+    sent.clear()
+    setup(100)
+    db.x("DELETE FROM watches")
+    now = 1_800_000_000
+    a, b = db.add_watch("canon r50", {}, 2000.0), db.add_watch("sony a7", {}, None)
+    db.x("UPDATE watches SET best=1900, best_store='F64', last_run=?, offers=3 WHERE id=?", (now, a))
+    for ts, price in ((now - 30 * 3600, 2100), (now - 3600, 1900)):
+        db.x("INSERT INTO watch_points(watch_id, ts, best) VALUES(?,?,?)", (a, ts, price))
+    lines = appmod.daily_summary(db.watches(), now).splitlines()
+    assert sorted(lines) == ["canon r50: 1900.00 RON at F64 (down 200.00) - target reached", "sony a7: no offer yet"]
+    monkeypatch.setattr(appmod, "local_hour", lambda: 9)
+    db.save_settings({"notify_url": "https://ntfy.sh/t", "summary_hour": 8})
+    asyncio.run(appmod.send_summary(db.settings()))
+    assert not sent
+    db.save_settings({"summary_hour": 9})
+    for _ in range(3):
+        asyncio.run(appmod.send_summary(db.settings()))
+    assert len(sent) == 1 and b"canon r50" in sent[0].content
+    db.delete_watch(a), db.delete_watch(b)

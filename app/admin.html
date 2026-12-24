@@ -395,6 +395,7 @@ const SET_META={
   comparator_fallback_pages:['ShopMania pages opened for this (per search)','More = finds more stores, but makes more requests. 0 = only what already shows in the results.'],
   popular_cache_ttl:['Cache for popular searches (seconds)','Searches made 3+ times in the last 24h are reused for this long. Fewer requests to the stores.'],
   store_max_per_hour:['Max requests per hour to the same store','Over the limit we use the results already saved. 0 = no limit.'],
+  summary_hour:['Daily summary at hour','One message a day with the price of every watched product, at this hour in Romania (0–23). -1 = no summary.'],
   watch_hours:['Hours for re-checking watched products','Range in Romanian time, e.g. 1-7 (at night). Empty = any time.'],
 };
 const SET_GROUPS=[
@@ -402,7 +403,7 @@ const SET_GROUPS=[
   ['Smart search','Help with typing and with names the stores do not know.',['autocorrect','suggest_from_web','relaxed_retry','comparator_fallback','comparator_fallback_pages']],
   ['Politeness towards stores','Fewer and slower requests mean fewer blocks.',['per_host_concurrency','per_host_interval','store_max_per_hour','retries','cooldown_minutes','cooldown_max_minutes','failures_before_cooldown']],
   ['Speed and cache','',['store_timeout','search_deadline','cache_ttl','popular_cache_ttl','stale_ttl']],
-  ['Watched products and notifications','',['watch_interval_hours','watch_hours','notify_drop_percent','notify_url']],
+  ['Watched products and notifications','',['watch_interval_hours','watch_hours','notify_drop_percent','summary_hour','notify_url']],
   ['Server','',['api_rate_per_minute','keep_history_days']]];
 let SAVED={}, SET_INFO=null;
 const setVal=i=>i.type==='checkbox'?i.checked:i.type==='number'?+i.value:i.value;
