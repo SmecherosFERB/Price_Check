@@ -98,8 +98,9 @@ BY_EAR = ((re.compile(r"\b(?:a?if+on|iphon|ipone|ihpone|iphne|iphome|aiphone|ajf
           (re.compile(r"\b(?:samsug|samung|samsumg|samsng|sansung|sumsung|samsun)\b", re.I), "samsung"),
           (re.compile(r"\b(?:xiaomy|xiomi|xaomi|siaomi|xiami|shaomi)\b", re.I), "xiaomi"),
           (re.compile(r"\b(?:huawey|huwei|hauwei|huavei|huawai)\b", re.I), "huawei"),
-          (re.compile(r"\bleptop\b", re.I), "laptop"))
-_EAR_HINT = re.compile(r"fon|pho|ipo|pod|por|ple|play|sam|sum|san|xi|xa|si|sha|hu|ha|lept", re.I)
+          (re.compile(r"\bleptop\b", re.I), "laptop"), (re.compile(r"\b(?:bosh|boch)\b", re.I), "bosch"),
+          (re.compile(r"\b(?:deloghi|delongi|dilonghi)\b", re.I), "delonghi"))
+_EAR_HINT = re.compile(r"fon|pho|ipo|pod|por|ple|play|sam|sum|san|xi|xa|si|sha|hu|ha|lept|bo[sc]h|elo|ilo", re.I)
 
 
 def by_ear(text: str) -> str:
@@ -115,17 +116,22 @@ _SAME_THING = [(re.compile(p, re.I), name) for p, name in (
     (r"\b(?:moto|electro)?-?fer[aă]str[aă]u cu lan[tț]\b|\bmoto-?fi?er[aă]str[aă]u\b", "drujba"),
     (r"\busc[aă]toa?re? (?:de |pentru )?p[aă]r\b", "foen"),
     (r"\bpantofi sport\b|\bpantofi (?:de |pentru )?alergare\b|\badida[sș]i\b", "sneakers"),
+    (r"\bhard[ -]?disk(?: drive)?\b", "hdd"), (r"\b(?:memorie|stick|flash|unitate|pen)(?: de)?(?: memorie)? ?-?(?:usb|flash|drive)\b(?: usb| flash| drive)*", "stick usb"),
+    (r"\bf[aă]r[aă] fire?\b", "wireless"), (r"\bmicro ?sd[hx]c\b", "microsd"),
+    (r"\bcombin[aă] frigo\w*", "combina frigorifica frigider"),
+    (r"\b(?:ap[aă] de toalet[aă]|eau de toilette)\b", "parfum edt"),
+    (r"\bblack ?(?:&|\+|and|n) ?decker\b", "black decker"), (r"\bb ?& ?o\b(?= )", "bang olufsen"),
     (r"\bciocan (?:de )?lipit\b|\bpistol (?:de )?lipit\b(?! (?:la )?cald)", "letcon"))]
 # the other name, asked for when a store knows nothing under the one searched
 OTHER_NAMES = {"bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
-               "adidasi": "pantofi sport", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "airfryer": "friteuza cu aer cald"}
+               "adidasi": "pantofi sport", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
 
 
 def other_name(q: str) -> str | None:
     """"bormasina bosch" -> "masina de gaurit bosch"."""
     words = q.split()
     for i, w in enumerate(words):
-        if w.lower() in OTHER_NAMES:
+        if w.lower() in OTHER_NAMES and (w.lower() != "stick" or "usb" in q.lower()):  # not a "selfie stick"
             return " ".join(words[:i] + [OTHER_NAMES[w.lower()]] + words[i + 1:])
     return None
 
@@ -1017,6 +1023,8 @@ def missing_group(title: str, query: str) -> str | None:
     foreign = bool(makers) and brand not in makers  # "Amazfit Cheetah 2 Ultra" for "apple watch ultra 2"
     for group in groups:
         if not group_in_title(words, group, qwords):
+            if group == ["card"] and "microsd" in qwords:  # "Sandisk Ultra microSDXC 128GB"
+                continue
             # the brand may be missing from the title ("iPhone 16" for "apple iphone 16") if it is not another brand
             # and the rest of the search (the model) matches
             # ("Jaluzele Van Gogh V15" is not a "dyson v15": such a short number says nothing without the brand)

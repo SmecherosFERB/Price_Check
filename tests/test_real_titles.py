@@ -738,3 +738,23 @@ def test_furniture(title, query, ok):
 ])
 def test_two_names_for_the_same_thing(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Black+Decker BDCDC18", "black and decker", True),
+    ("B&O Beoplay H95", "bang olufsen beoplay", True),
+    ("Sandisk Ultra 128 GB microSDXC", "card microsd 128gb", True),
+    ("Memorie USB Kingston DataTraveler 64GB", "stick usb 64gb", True),
+    ("Flash Drive Sandisk 64GB", "stick usb 64gb", True),
+    ("Hard disk extern WD 2TB", "hdd extern 2tb", True),
+    ("Mouse fara fir Logitech M185", "mouse wireless logitech", True),
+    ("Casti fără fir JBL Tune", "casti wireless jbl", True),
+    ("Combina frigorifica Beko RCNA366", "frigider beko", True),
+    ("Frigider cu doua usi Beko", "combina frigorifica beko", False),
+    ("Apa de toaleta Hugo Boss Bottled 100ml", "parfum hugo boss", True),
+    ("Memorie RAM Kingston 64GB", "stick usb 64gb", False),
+    ("Aspirator fara fir Bosch Unlimited", "aspirator bosch unlimited", True),
+    ("Bormasina bosh", "bormasina bosch", True),
+])
+def test_more_names_for_the_same_thing(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

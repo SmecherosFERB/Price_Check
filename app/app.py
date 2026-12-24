@@ -946,13 +946,13 @@ async def correct_online(q: str, settings: dict) -> str:
     if fixed == q or not settings.get("suggest_from_web", True):
         return fixed
     real = set(db.get_value("real_words") or [])
-    for w in [w for w in norm(q).split() if len(w) >= 4 and w not in norm(fixed).split() and w not in real][:2]:
-        try:
-            found = await is_real_word(w, settings)
-        except Exception:  # noqa: BLE001 - only a hint, the search goes on without it
-            found = None
+    words = [w for w in norm(q).split() if len(w) >= 4 and w not in norm(fixed).split() and w not in real][:2]
+    if words:
+        tasks = {w: asyncio.ensure_future(is_real_word(w, settings)) for w in words}
+        await asyncio.wait(tasks.values(), timeout=2.5)  # a slow answer does not hold the search; it is known next time
+        found = {w for w, t in tasks.items() if t.done() and not t.cancelled() and not t.exception() and t.result()}
         if found:
-            real.add(w)
+            real |= found
             db.set_value("real_words", sorted(real)[-3000:])
     return correct_query(q, {**known, **{w: 1 for w in real}}) if real else fixed
 
