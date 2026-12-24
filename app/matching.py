@@ -200,6 +200,9 @@ def norm(text: str) -> str:
     text = re.sub(r"\bactive noise cancell?(?:ing|ation)\b", "anc", re.sub(r"\bnuc(?=\d)", "nuc ", text))
     text = re.sub(r"\bmagnificas\b", "magnifica s", re.sub(r"\bde\W?longhi\b", "delonghi", text))
     text = re.sub(r"\b([dhtu][a-z]{2}\d{3})(?:z[a-z]{0,2}|r[a-z]{1,2})\b", r"\1", text)  # Makita "DDF485Z": the same tool, without batteries
+    if not re.search(r"\d ?mm\b|\bobiectiv|\bcanon\b|\bsigma\b", text):  # "1.5 m" is not "5m" (the "2.8L" of a lens stays as it is)
+        text = re.sub(r"\b(\d{1,3})[.,](\d{1,2}) ?(m|l|kg|ah)\b", lambda m: m[1] + (f"p{m[2]}" if m[2].strip("0") else "") + m[3], text)
+        text = re.sub(r"\b(\d{1,3}) (m|kg|ah)\b", r"\1\2", text)
     if re.search(r"\b(?:saltea|saltele|pat|paturi|topper|lenjerie|cearsaf|husa)\b", text):  # "160 / 200", "160x 200", "200x160" -> "160x200"
         text = re.sub(r"\b(\d{2,3}) ?[x/] ?(\d{2,3})\b(?! ?x)", lambda m: "x".join(sorted(m.groups(), key=int)) if 180 <= max(int(m[1]), int(m[2])) <= 220 and 60 <= min(int(m[1]), int(m[2])) else m[0], text)
     if "xiaomi" in text and re.search(r"\bscooter\b|\btrotinet", text):  # "Xiaomi Electric Scooter 4 Pro", "Trotineta Xiaomi Mi 4 Pro"
@@ -373,7 +376,7 @@ SCREEN_WORDS = {"tv", "televizor", "televizoare", "monitor", "oled", "qled", "qn
 
 
 VALUE_UNITS = {"btu", "mah", "rpm", "dpi", "lumeni", "ansi", "pa", "va", "litri", "wati"}
-VALUE_RE = re.compile(r"\d+(?:btu|mah|rpm|dpi|va|porturi)")
+VALUE_RE = re.compile(r"\d+(?:p\d+)?(?:ah|btu|mah|rpm|dpi|va|porturi)")
 YEAR_RE = re.compile(r"20[12]\d")
 
 
@@ -590,6 +593,8 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
             return True
     if "saltea" in qwords and not {"pat", "topper"} & qwords and {"pat", "topper", "protectie", "cearceaf", "somiera"} & set(words[:2]):
         return True
+    if words[:2] == ["sistem", "electronic"] or re.search(r"\b(?:soft|carrying|hard|travel) case\b", " ".join(words)) and not {"case", "husa", "geanta"} & qwords and "cu" not in words:
+        return True  # "Sistem electronic trotineta Ninebot", "Tableta grafica Wacom Soft Case Medium"
     if words[:2] == ["screen", "guard"] or words[:4] == ["b", "and", "w", "typ"]:  # B&W cases: "B-AND-W Typ 1000 GoPro Hero 12"
         return True
     if words[:1] and words[0] in {"ssd", "hdd"} and {"steam", "ps4", "ps5", "xbox"} & qwords and not {"ssd", "hdd"} & qwords:
@@ -1118,8 +1123,8 @@ def missing_group(title: str, query: str) -> str | None:
             end += 1
         words = words[:at] + words[end:]
     if re.search(r"\d ?cm\b", norm(query)):  # "28cm" and "28 cm" are the same
-        query = re.sub(r"(\d) ?cm\b", r"\1 cm", norm(query))
-        words = re.sub(r"(\d) ?cm\b", r"\1 cm", " ".join(words)).split()
+        query = re.sub(r"(\d) ?cm\b", r"\1cm", norm(query))
+        words = re.sub(r"(\d) ?cm\b", r"\1cm", " ".join(words)).split()
     # "Kindle Paperwhite 2024 (12th Gen)": the year must not come between the name and its number
     words = [w for w in words if w in qwords or not YEAR_RE.fullmatch(w)]
     groups = query_groups(query)

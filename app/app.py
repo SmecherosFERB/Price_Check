@@ -699,7 +699,7 @@ SH_WANTED = re.compile(r"^\W*(cump[aă]r(?:[aă]m)?|caut|achizi[tț]ion(?:ez|[a�
 NO_DEFECTS = re.compile(r"\b(?:f[aă]r[aă]|nu\s+are|niciun|nici\s+un|zero|0)\s+(?:\w+\s+){0,2}defect\w*|\b(?:mici|minore|mic|minor)\s+defect\w*|\bdefect\w*\s+(?:estetic|cosmetic|minor|mic)\w*", re.I)
 SH_BROKEN = re.compile(r"\b(pentru|pt\.?|doar pt\.?|doar pentru)\s+piese\b|\bdefect(?:[aăe]|i)?\b|\bspart[aă]?\b|\bavariat[aă]?\b|\bfisurat[aă]?\b|\bcr[aă]pat[aă]?\b|"
                        r"\brecarosar\w*|\bbypass\b|(?<!\d )\bpiese\s*$|(?<!\d )\bpiese\s+(?:originale|de\s+schimb)\b|(?<!\d )\bde\s+piese\b|\bde[zs]mem?br\w*|\bnu\s+(?:mai\s+)?(?:func[tțţ]ioneaz[aă]|afi[sșş]eaz[aă]|se\s+aprinde|[iî]ncarc[aă])\b|\bfreezing\b|icloud\s+blocat|blocat\s+(?:in\s+)?icloud|\bnu\s+porne[sș]te\b|"
-                       r"\bfor\s+parts\b|\bparts\s+only\b|\bnot\s+working\b|\bicloud\s+locked\b", re.I)
+                       r"\b(?:pentru|pt\.?|de)\s+repara(?:[tțţ]ii|t|[tțţ]ie)\s*$|\bfor\s+parts\b|\bparts\s+only\b|\bnot\s+working\b|\bicloud\s+locked\b", re.I)
 
 
 def sh_reject_reason(title: str, url: str | None = None) -> str | None:

@@ -980,3 +980,21 @@ def test_names_of_resolutions(title, query, ok):
 ])
 def test_bags_by_screen_size_and_mattresses(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Hota clasica Studio Casa Olymp 60 cm Wh 2 motoare", "hota 60 cm", True), ("Hota Clasica Ikea Inox 60cm", "hota 60 cm", True),
+    ("Hota Clasica Ikea Inox 90cm", "hota 60 cm", False), ("Prelungitor 1.5m alb", "prelungitor 5m", False), ("Prelungitor 5 m alb", "prelungitor 5m", True),
+    ("Prelungitor 1,5 m alb", "prelungitor 1.5m", True), ("Acumulator Makita 18V 5.0Ah", "acumulator makita 5ah", True),
+    ("Acumulator Makita 18V 1.5Ah", "acumulator makita 5ah", False), ("Tableta grafica Wacom Soft Case Medium", "tableta grafica wacom", False),
+    ("Sistem electronic trotineta electrica Ninebot Max G30", "trotineta electrica ninebot", False),
+    ("Canon RF 70-200mm f/2.8L IS USM", "canon rf 70-200 2.8", True), ("Masina de spalat LG 10.5 kg", "masina de spalat 10.5 kg", True),
+])
+def test_lengths_and_capacities_with_decimals(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_ads_to_be_repaired():
+    from app import sh_reject_reason
+    assert sh_reject_reason("Trotinetă electrică Segway Ninebot D18 – pentru reparații") == "broken / for parts"
+    assert sh_reject_reason("Trusa pentru reparatii auto") is None

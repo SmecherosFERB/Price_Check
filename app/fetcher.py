@@ -253,7 +253,7 @@ def protection(status: int | None, headers=None, body: str = "") -> str | None:
 
 _CHECK_TITLE = re.compile(r"<title[^>]*>[^<]*(just a moment|attention required|access denied|captcha|"
                           r"robot check|(?:not|are you) a robot|are you human|verify you are|security check|"
-                          r"[iî]nc[aă] pu[tțţ]in [sșş]i po[tțţ]i continua)", re.I)  # (the last one: CEL.ro)
+                          r"un moment,? v[aă] rog|[iî]nc[aă] pu[tțţ]in [sșş]i po[tțţ]i continua)", re.I)  # (the last one: CEL.ro)
 _CHECK_MARKS = ("captcha-delivery.com", "awswaf", "px-captcha", "_incapsula_resource", "cf-chl")
 
 

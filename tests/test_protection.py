@@ -29,3 +29,9 @@ def test_error_text_names_the_protection():
     assert fetcher.explain(403) == "blocked by anti-bot (403)"
     assert "DataDome" in fetcher.diagnose(403, "captcha-delivery.com", {})
     assert "Cloudflare" in fetcher.diagnose(403, "", {"cf-ray": "1"})
+
+
+def test_a_browser_check_in_romanian_is_a_block():
+    from fetcher import check_page
+    assert check_page(200, {}, "<html><head><title>Un moment, vă rog…</title></head><body>" + "x" * 12000)
+    assert not check_page(200, {}, "<html><head><title>Rezultate pentru: moment</title></head><body>" + "x" * 12000)
