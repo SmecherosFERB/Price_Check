@@ -1012,3 +1012,22 @@ def test_ads_to_be_repaired():
 ])
 def test_blades_and_refills_named_before_the_tool(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Ulei de motor Castrol EDGE Turbo Diesel 5W-40 1L", "ulei motor castrol 5w40", True), ("Ulei Motor CASTROL Magnatec 5W30 1L SAE: 5W-30", "ulei motor castrol 5w40", False),
+    ("Set 4 jante aliaj AGT 17 inch 5x114.3 ET40", "jante aliaj 17", True), ("Jante aliaj 17 zoll Kia Stonic", "jante aliaj 17", True),
+    ("Jante aliaj R17 5x112", "jante aliaj 17", True), ("Vand jante aliaj Skoda 17", "jante aliaj 17", True), ("Jante aliaj 18 inch 5x112", "jante aliaj 17", False),
+    ("Piulite Jante Aliaj M12x1.5 Toyota Hilux 17", "jante aliaj 17", False), ("Radiera minge de fotbal", "minge fotbal", False),
+    ("Minge Fotbal FIFA World Cup 26, Nr. 5", "minge fotbal", True),
+])
+def test_oil_grades_and_wheels(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_what_people_buy_is_not_a_typing_mistake():
+    from matching import correct_query
+    seen = {"pink": 9, "topo": 9, "nuki": 9, "mere": 9, "canale": 9, "baterii": 9}
+    for q in ("masa ping pong", "topor", "nuci", "miere", "canapele", "balerini"):
+        assert correct_query(q, seen) == q
+    assert correct_query("trambulna", seen) == "trambulina" and correct_query("cratta inox", seen) == "cratita inox"

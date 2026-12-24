@@ -88,7 +88,7 @@ TITLE_LEAD_WORDS = {"casti", "telefon", "mobil", "smartphone", "tableta", "lapto
 
 
 _SCREEN_RE = re.compile(r"(?<![\d.,])(1[0-8])[.,]((?<=10.)[14]|(?<=11.)6|(?<=13.)3|(?<=14.)1|(?<=15.)[46]|(?<=16.)1|(?<=17.)3)(?![\d.,]*\d| ?(?:mm|cm|kg|g|l|ml|m|w|kw|v|ah|mah|lei|ron|gb|tb|mp|x|mm2|bari?)\b)", re.I)
-_INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|inchi\b|inci\b|toli\b)", re.I)
+_INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|inchi\b|inci\b|toli\b|(?:zoll|tzoll?|coli)\b)", re.I)
 _SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", re.I)
 
 
@@ -195,6 +195,9 @@ def norm(text: str) -> str:
     text = re.sub(r"\bse(?=20\d\d\b)", "se ", text)  # "iPhone SE2022"
     if "aer cond" in text and "btu" not in text:
         text = re.sub(r"\b(9000|12000|18000|24000)\b", r"\1 btu", text)
+    text = re.sub(r"\b(\d{1,2}w) (\d\d)\b", r"\1\2", text)  # "5W-40"
+    if "jant" in text:
+        text = re.sub(r"\br ?(1[3-9]|2[0-3])\b", r"\1inch", text)  # "Jante R17"
     text = re.sub(r"\bframe (43|50|55|65|75|85)\b(?! ?inch)", r"frame \1inch", text)  # the sizes of the Samsung Frame TV
     text = re.sub(r"\b(?:qe|ue|gq|tq)?(43|50|55|65|75|85)(ls\d\d\w*)", r"\1inch \2", text)  # "QE55LS03HW"
     text = re.sub(r"\bsonicare (?:series )?(?:diamond ?clean )?(?:series )?(?=\d{4}\b)", "sonicare ", text)
@@ -397,6 +400,12 @@ def query_groups(query: str) -> list[list[str]]:
             continue
         if tok in {"cu", "de"} and n and n + 1 < len(tokens):  # "cuptor cu microunde" = "Cuptor microunde", "Fier calcat"
             continue
+        if re.fullmatch(r"\d{1,2}w\d\d", tok):  # "ulei motor castrol 5w40": the grade stands anywhere in the title
+            groups.append([tok])
+            continue
+        if "jante" in tokens and re.fullmatch(r"1[3-9]|2[0-3]", tok):  # "jante aliaj 17"
+            groups.append([tok + "inch"])
+            continue
         if YEAR_RE.fullmatch(tok):  # "samsung tv 2024": the year can be anywhere in the title
             groups.append([tok])
             continue
@@ -563,7 +572,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
               "asamblare", "asamblez", "garaj", "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
-LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
+LEADING_PARTS = {"radiera", "tubulare", "prezoane", "piulite", "furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
                  "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "cutit", "spuma", "lance", "covor", "covoras", "sine", "incalzire", "controler", "banc", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
@@ -960,7 +969,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and w not in plural
            and not (w in FOR_WORDS and (i and words[i - 1] in qwords | plural or named(i)) and nxt_word(words, i) in qwords | plural)  # "Hrana pentru caini"
            and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
-           and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 1:i + 2]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
+           and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 2 if nxt_word(words, i).isdigit() else i + 1:][:1]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
            for i, w in enumerate(words[:3])):
         return True
     # "Scaun Gaming Covor pentru scaun gaming": whatever stands before "for <the searched thing>" is made for it
@@ -1409,16 +1418,17 @@ carte cartus toner hartie cablu incarcator husa folie baterie acumulator suport 
 """.split())
 
 
-def _common_words() -> frozenset:
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "words.txt"), encoding="ascii") as f:
+def _common_words(name: str = "words.txt") -> frozenset:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="ascii") as f:
         return frozenset(f.read().split())
 
 
 # ordinary words from store titles ("gaming", "motor"): correct as they are, but never offered as a correction
-COMMON_WORDS = _common_words() | {w for _, key in KNOWN_PRODUCTS for w in key.split()}
+NOUNS = _common_words("nouns.txt")  # what people buy: "topor", "miere", "trambulina"; the long ones are also offered ("trambulna")
+COMMON_WORDS = _common_words() | NOUNS | {w for _, key in KNOWN_PRODUCTS for w in key.split()}
 
 
-PRODUCT_WORDS = {w for _, key in KNOWN_PRODUCTS for w in key.split() if len(w) >= 5 and w.isalpha()}
+PRODUCT_WORDS = {w for _, key in KNOWN_PRODUCTS for w in key.split() if len(w) >= 5 and w.isalpha()} | {w for w in NOUNS if len(w) >= 7}
 
 
 def _typos_apart(a: str, b: str) -> int:
