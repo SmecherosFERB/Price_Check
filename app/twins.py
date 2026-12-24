@@ -1,5 +1,6 @@
 """The same model at several stores: "Philips NA230/00" here and there, recognised by the code of the maker."""
 import re
+from functools import lru_cache
 
 from matching import KNOWN_WORDS, PRODUCT_WORDS, SYNONYMS, norm, title_makers, variant_tags
 
@@ -12,6 +13,7 @@ _PACK = re.compile(r"\+|\bpachet|\bset\b|\bkit\b|\bcombo\b|\bbundle\b", re.I)
 _COMPUTER = re.compile(r"\blaptop|\bnotebook|\bultrabook|\bdesktop|\bsistem|\bcalculator|\bpc\b", re.I)
 
 
+@lru_cache(maxsize=20000)  # the same titles come back every time another store answers
 def codes(title: str) -> dict[str, str]:
     """{"NA230": "00"}: the codes of the maker in a title, each with what follows the slash."""
     out = {}
@@ -34,6 +36,7 @@ def _memory(title: str) -> set[str]:
     return set(re.findall(r"\b\d+ ?(?:gb|tb)\b", norm(title)))
 
 
+@lru_cache(maxsize=20000)
 def search_for(title: str) -> str | None:
     """What to type to find only this model: "philips na230/00". None when the title does not name its code."""
     computer = bool(_COMPUTER.search(title))
@@ -45,17 +48,22 @@ def search_for(title: str) -> str | None:
     return None
 
 
+@lru_cache(maxsize=20000)
+def _facts(title: str) -> tuple:
+    tags = variant_tags(title)
+    return codes(title), bool(_PACK.search(title)), frozenset(_memory(title)), tags.get("storage"), tags.get("size"), frozenset(norm(title).split())
+
+
 def same(a: dict, b: dict) -> bool:
-    ca, cb = codes(a["title"]), codes(b["title"])
+    if not 1 / 3 < a["price"] / b["price"] < 3:
+        return False
+    ca, pa, ma, sa, za, wa = _facts(a["title"])
+    cb, pb, mb, sb, zb, wb = _facts(b["title"])
     if not any(c in cb and (not ca[c] or not cb[c] or ca[c] == cb[c]) for c in ca):
         return False
-    if bool(_PACK.search(a["title"])) != bool(_PACK.search(b["title"])) or not 1 / 3 < a["price"] / b["price"] < 3:
+    if pa != pb or ma and mb and not (ma <= mb or mb <= ma) or sa and sb and sa != sb or za and zb and za != zb:
         return False
-    ma, mb = _memory(a["title"]), _memory(b["title"])
-    ta, tb = variant_tags(a["title"]), variant_tags(b["title"])
-    if ma and mb and not (ma <= mb or mb <= ma) or any(ta[k] != tb[k] for k in ("storage", "size") if k in ta and k in tb):
-        return False
-    return len(set(norm(a["title"]).split()) & set(norm(b["title"]).split())) >= 2  # the code and at least the brand
+    return len(wa & wb) >= 2  # the code and at least the brand
 
 
 def mark(offers: list[dict], shown: list[dict]) -> None:
@@ -65,7 +73,7 @@ def mark(offers: list[dict], shown: list[dict]) -> None:
     for o in sorted(usable, key=lambda o: o["price"]):
         for c in codes(o["title"]):
             by_code.setdefault(c, []).append(o)
-    ok = {id(o) for o in usable}
+    ok = {id(o): _shop(o) for o in usable}
     for o in shown:
         o.pop("same", None)
         if model := search_for(o["title"]):
@@ -75,8 +83,8 @@ def mark(offers: list[dict], shown: list[dict]) -> None:
         found: dict[str, dict] = {}
         for c in codes(o["title"]):
             for x in by_code[c]:
-                key = _shop(x)
-                if x is not o and key != _shop(o) and key not in found and same(o, x):
+                key = ok[id(x)]
+                if len(found) < 4 and x is not o and key != ok[id(o)] and key not in found and same(o, x):
                     found[key] = {"store": x.get("seller") or x["store"], "price": x["price"], "url": x["url"], "title": x["title"]}
         if found:
             o["same"] = sorted(found.values(), key=lambda x: x["price"])[:4]
