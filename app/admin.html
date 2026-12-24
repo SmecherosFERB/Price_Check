@@ -456,6 +456,7 @@ const SET_META={
   extra_accessory_words:['Extra accessory words','Comma-separated. Titles starting with them are treated as accessories.'],
   api_rate_per_minute:['Searches per minute per IP','Protects the server from abuse. 0 = no limit.'],
   notify_url:['Notifications (URL)','ntfy: https://ntfy.sh/your-topic (the ntfy app on your phone) · Discord: the webhook link · Telegram: https://api.telegram.org/bot&lt;token&gt;/sendMessage?chat_id=&lt;your id&gt; · Gotify: https://your-server/message?token=&lt;app token&gt;. You get a message when a watched product reaches its target or drops.'],
+  delivery_guess:['Delivery cost assumed where it is not filled in (RON)','Used only by the shopping list. The real cost of a store is set in Stores → Edit.'],
   notify_drop_percent:['Notify of price drops of at least (%)',''],
   keep_history_days:['Keep history (days)','Older prices and searches are deleted automatically.'],
   watch_interval_hours:['Re-check watched products (hours)','How often watched products are searched again automatically. 0 = off.'],
@@ -473,6 +474,7 @@ const SET_GROUPS=[
   ['Smart search','Help with typing and with names the stores do not know.',['autocorrect','suggest_from_web','relaxed_retry','comparator_fallback','comparator_fallback_pages']],
   ['Politeness towards stores','Fewer and slower requests mean fewer blocks.',['per_host_concurrency','per_host_interval','store_max_per_hour','feed_refresh_hours','retries','cooldown_minutes','cooldown_max_minutes','failures_before_cooldown']],
   ['Speed and cache','',['store_timeout','search_deadline','cache_ttl','popular_cache_ttl','stale_ttl']],
+  ['Shopping list','',['delivery_guess']],
   ['Watched products and notifications','',['watch_interval_hours','watch_hours','notify_drop_percent','summary_hour','notify_url']],
   ['Server','',['api_rate_per_minute','keep_history_days']]];
 let SAVED={}, SET_INFO=null;

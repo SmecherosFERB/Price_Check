@@ -18,6 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
+import basket
 import db
 import detect
 import feeds
@@ -1071,6 +1072,105 @@ async def api_unsave(body: dict = Body(...)):
     return {"ok": True}
 
 
+# ---------- shopping list ----------
+
+def basket_answer() -> dict:
+    items = db.basket()
+    stores = {s["id"]: s for s in db.stores()}
+    for i in items:
+        i["offers"] = [o for o in i["offers"] if o["store_id"] in stores]  # a store removed since then
+    guess = float(db.settings()["delivery_guess"])
+    out = basket.plan(items, stores, guess)
+    return {"items": [{"id": i["id"], "q": i["q"], "qty": i["qty"], "ts": i["ts"], "stores": len({o["store_id"] for o in i["offers"]}),
+                       "best": min((o["price"] for o in i["offers"]), default=None), "silent": i["silent"] or ""} for i in items],
+            "guess": guess, **out}
+
+
+async def refresh_basket(item: dict, settings: dict):
+    """Search one product of the list again; keep the cheapest offer of each store that has it."""
+    o = item["opts"]
+    opts = parse_opts(300, 0, o.get("accessories"), o.get("refurb"), True, settings)
+    q, limits = split_limits(item["q"])
+    data = await run_search(q, {**opts, "limits": limits, "sh": False}, settings, set(o.get("stores") or []))
+    comparators = {s["id"] for s in db.stores() if s.get("comparator")}
+    offers = []
+    for o in sorted(data["offers"], key=lambda o: o["price"]):
+        if o["suspect"] or o["out_of_stock"] or o["store_id"] not in comparators and any(o["store_id"] == k["store_id"] for k in offers):
+            continue
+        seller = o.get("seller") if o["store_id"] in comparators and not o.get("price_from") else None
+        offers.append({**{k: o[k] for k in ("title", "url", "price", "store", "store_id")}, "comparator": o["store_id"] in comparators,
+                       "free": o.get("stock") == "Free delivery", **({"store": f"{seller} via {o['store']}"} if seller else {})})
+    silent = [s["store"] for s in data["stores"] if s["error"] and not s["found"]]
+    if not offers and item["offers"] and len(silent) * 2 >= max(1, len(data["stores"])):
+        return  # hardly any store answered: the prices known before stay
+    db.basket_offers(item["id"], offers[:60], ", ".join(silent))
+
+
+def quantity(value) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 99:
+        raise HTTPException(400, "The quantity must be between 1 and 99")
+    return value
+
+
+def basket_item(item_id: int) -> dict:
+    item = next((i for i in db.basket() if i["id"] == item_id), None)
+    if not item:
+        raise HTTPException(404, "Not found")
+    return item
+
+
+@app.get("/api/basket")
+async def api_basket():
+    return basket_answer()
+
+
+@app.post("/api/basket")
+async def api_basket_add(request: Request, body: dict = Body(...)):
+    check_watch_rate(request, "basket")
+    q, limits = split_limits(str(body.get("q") or "")[:200])
+    q = clean_query(q)[:120]
+    if len(q) < 2:
+        raise HTTPException(400, "Search is too short")
+    qty = quantity(body.get("qty", 1))
+    settings = db.settings()
+    if not body.get("exact") and settings.get("autocorrect", True):
+        q = await correct_online(q, settings)
+    q = with_limits(q, limits)
+    have = db.basket()
+    if len(have) >= db.MAX_BASKET and q.lower() not in {i["q"].lower() for i in have}:
+        raise HTTPException(400, f"At most {db.MAX_BASKET} products fit in the list. Remove one first.")
+    item = basket_item(db.basket_add(q, qty, {k: v for k, v in watch_opts(body).items() if k in ("stores", "accessories", "refurb")}))
+    if body.get("search", True):
+        await refresh_basket(item, settings)
+    return basket_answer()
+
+
+@app.post("/api/basket/{item_id}/refresh")
+async def api_basket_refresh(item_id: int, request: Request):
+    check_watch_rate(request, "basket")
+    await refresh_basket(basket_item(item_id), db.settings())
+    return basket_answer()
+
+
+@app.patch("/api/basket/{item_id}")
+async def api_basket_change(item_id: int, body: dict = Body(...)):
+    basket_item(item_id)
+    db.basket_qty(item_id, quantity(body.get("qty")))
+    return basket_answer()
+
+
+@app.delete("/api/basket/{item_id}")
+async def api_basket_remove(item_id: int):
+    db.basket_remove(item_id)
+    return basket_answer()
+
+
+@app.delete("/api/basket")
+async def api_basket_clear():
+    db.basket_remove()
+    return basket_answer()
+
+
 MAX_WATCHES = 200
 
 
@@ -1608,6 +1708,7 @@ def backup_data() -> dict:
     return {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
             "feeds": [{"store_id": f["store_id"], "url": f["url"]} for f in feeds.everything()],
             "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()],
+            "basket": [{k: i[k] for k in ("q", "qty", "opts")} for i in db.basket()],
             "saved_offers": [{k: o[k] for k in ("q", "url", "title", "store", "image", "price", "sh", "note")} for o in db.saved_offers()],
             "hidden_offers": [{"q": h["qn"], **{k: h[k] for k in ("url", "title", "store")}} for h in db.hidden_offers(db.MAX_HIDDEN)]}
 
@@ -1666,7 +1767,7 @@ async def admin_export():
 
 @app.post("/api/admin/import", dependencies=[Depends(require_admin)])
 async def admin_import(body: dict = Body(...)):
-    for part in ("stores", "watches", "hidden_offers", "saved_offers", "feeds"):
+    for part in ("stores", "watches", "hidden_offers", "saved_offers", "feeds", "basket"):
         if not isinstance(body.get(part) or [], list):
             raise HTTPException(400, f'The file is not a PretRadar export: "{part}" should be a list')
     if isinstance(body.get("settings"), dict):
@@ -1713,6 +1814,12 @@ async def admin_import(body: dict = Body(...)):
             db.add_watch(str(w["q"]).strip()[:120], watch_opts(w.get("opts")),
                          float(target) if isinstance(target, (int, float)) and 0 < target < math.inf else None)
             watches += 1
+    for i in (body.get("basket") or [])[:db.MAX_BASKET]:
+        if isinstance(i, dict) and len(str(i.get("q") or "").strip()) > 1 and len(db.basket()) < db.MAX_BASKET:
+            try:  # its prices are asked when the list is refreshed
+                db.basket_add(str(i["q"]).strip()[:120], quantity(i.get("qty", 1)), watch_opts(i.get("opts")))
+            except HTTPException:
+                continue
     for part, add, most in (("hidden_offers", api_hide, db.MAX_HIDDEN), ("saved_offers", api_save, db.MAX_SAVED)):
         for o in (body.get(part) or [])[:most]:
             try:

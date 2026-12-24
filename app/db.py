@@ -43,6 +43,7 @@ DEFAULT_SETTINGS = {
     "watch_interval_hours": 6.0,    # how often watched products are re-checked, in hours (0 = off)
     "notify_url": "",               # ntfy.sh/<topic>, Discord webhook or any URL that accepts POST
     "summary_hour": -1,             # one message a day with all the watched products, at this hour in Romania (-1 = off)
+    "delivery_guess": 20.0,         # shopping list: the delivery cost assumed for a store where it is not filled in (RON)
     "notify_drop_percent": 5.0,     # also notify when the price drops by at least this much (%)
     "comparator_fallback": True,    # blocked store -> its price from ShopMania (marked "via ShopMania")
     "comparator_fallback_pages": 3, # how many ShopMania product pages we open for this, per search
@@ -130,6 +131,7 @@ def _migrate(c: sqlite3.Connection):
     CREATE TABLE IF NOT EXISTS saved_offers (url TEXT PRIMARY KEY, q TEXT, title TEXT, store TEXT, image TEXT, price REAL, sh INTEGER,
                                              note TEXT, ts REAL);
     CREATE TABLE IF NOT EXISTS best_prices (qn TEXT, kind TEXT, day TEXT, price REAL, store TEXT, PRIMARY KEY (qn, kind, day));
+    CREATE TABLE IF NOT EXISTS basket (id INTEGER PRIMARY KEY, q TEXT NOT NULL, qty INTEGER DEFAULT 1, opts TEXT, ts REAL, offers TEXT, silent TEXT);
     CREATE TABLE IF NOT EXISTS watch_ads (watch_id INTEGER, url TEXT, title TEXT, price REAL, store TEXT,
                                           first REAL, last REAL, is_new INTEGER, PRIMARY KEY (watch_id, url));
     """)
@@ -195,7 +197,7 @@ SETTING_LIMITS = {
     "cooldown_max_minutes": (1, 7 * 1440),
     "failures_before_cooldown": (1, 20), "default_limit": (1, 300), "default_per_store": (0, 100),
     "suspect_ratio": (0, 1), "api_rate_per_minute": (0, 1000), "watch_interval_hours": (0, 168), "summary_hour": (-1, 23),
-    "notify_drop_percent": (0, 90), "keep_history_days": (7, 3650), "comparator_fallback_pages": (0, 6),
+    "notify_drop_percent": (0, 90), "delivery_guess": (0, 200), "keep_history_days": (7, 3650), "comparator_fallback_pages": (0, 6),
     "popular_cache_ttl": (0, 7 * 86400), "store_max_per_hour": (0, 5000), "feed_refresh_hours": (1, 168),
 }
 
@@ -619,6 +621,36 @@ def hidden_offers(limit: int = 500) -> list[dict]:
 
 def clear_hidden():
     x("DELETE FROM hidden_offers")
+
+
+# ---------- the shopping list ----------
+
+MAX_BASKET = 40
+
+
+def basket() -> list[dict]:
+    return [{**dict(r), "opts": json.loads(r["opts"] or "{}"), "offers": json.loads(r["offers"] or "[]")} for r in q("SELECT * FROM basket ORDER BY id")]
+
+
+def basket_add(text: str, qty: int, opts: dict) -> int:
+    row = q("SELECT id FROM basket WHERE lower(q)=lower(?)", (text,))
+    if row:
+        x("UPDATE basket SET qty=?, opts=? WHERE id=?", (qty, json.dumps(opts), row[0]["id"]))
+        return row[0]["id"]
+    x("INSERT INTO basket(q, qty, opts) VALUES(?,?,?)", (text, qty, json.dumps(opts)))
+    return q("SELECT id FROM basket WHERE lower(q)=lower(?)", (text,))[0]["id"]
+
+
+def basket_offers(item_id: int, offers: list[dict], silent: str):
+    x("UPDATE basket SET offers=?, silent=?, ts=? WHERE id=?", (json.dumps(offers, ensure_ascii=False), silent, time.time(), item_id))
+
+
+def basket_qty(item_id: int, qty: int):
+    x("UPDATE basket SET qty=? WHERE id=?", (qty, item_id))
+
+
+def basket_remove(item_id: int | None = None):
+    x("DELETE FROM basket") if item_id is None else x("DELETE FROM basket WHERE id=?", (item_id,))
 
 
 # ---------- watched products ----------

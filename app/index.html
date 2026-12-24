@@ -131,7 +131,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .dym button:hover{border-color:var(--line2)}
 #rEmpty:has(.empty)~#rMore .also{justify-content:center}.also{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0 0;font-size:12.5px;color:var(--mut)}
 .also button{height:32px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--txt);cursor:pointer;font-size:13px;font-weight:500}.also button:hover{border-color:var(--line2)}
-.toolbar.none>:not(#watchBtn){display:none!important}
+.toolbar.none>:not(#watchBtn):not(#listBtn){display:none!important}
 .toolbar{display:flex;gap:8px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
 .toolbar input{height:var(--h);padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--panel);width:92px;outline:none;font-size:13px}
 .toolbar input:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
@@ -221,6 +221,15 @@ details.hidden .r a{text-decoration:none}
 .wc .p{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;font-variant-numeric:tabular-nums}.wc .p b{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.7px}
 .down{color:var(--good);font-weight:600;font-size:12px}.up{color:var(--bad);font-weight:600;font-size:12px}
 .wc .acts{display:flex;gap:2px;margin:auto 0 0 -10px;padding-top:4px}.wc .acts .ghost{height:30px;font-size:13px;padding:0 10px}.wc .acts [data-d]{margin-left:auto}
+.bl .bi{display:grid;grid-template-columns:minmax(0,1fr) auto 150px 32px;gap:14px;align-items:center;padding:9px 12px 9px 20px;border-top:1px solid var(--line)}.bl .bi:first-child{border-top:0}
+.bi .q{border:0;padding:0;background:none;text-align:left;font-weight:600;font-size:14.5px;cursor:pointer;overflow-wrap:anywhere}.bi .q:hover{color:var(--acc)}.bi .meta{margin:2px 0 0}
+.bi .n{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}.bi .n small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;height:30px;font-size:13px;font-variant-numeric:tabular-nums}.qty button{border:0;background:none;width:28px;height:28px;border-radius:99px;cursor:pointer;color:var(--mut);font-size:15px;line-height:1}.qty button:hover:not(:disabled){color:var(--txt);background:var(--panel2)}.qty button:disabled{opacity:.35;cursor:default}.qty span{min-width:18px;text-align:center}
+.badd{display:flex;gap:8px;padding:9px 12px 9px 12px;border-top:1px solid var(--line)}.badd input{flex:1;min-width:0;height:34px;border:0;outline:none;background:var(--panel2);border-radius:99px;padding:0 14px;font-size:13.5px}.badd input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}.plan{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--soft);padding:16px 20px 18px}.plan:first-child{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+.plan h3{margin:0;font-size:13.5px;font-weight:600;color:var(--mut)}.plan .tot{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.25;font-variant-numeric:tabular-nums}.plan .tot+p{margin:0 0 6px;font-size:12.5px;color:var(--mut)}
+.plan dl{margin:0}.plan dt{display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line);font-weight:650;font-size:13.5px}.plan dd{margin:5px 0 0;display:flex;justify-content:space-between;gap:14px;font-size:13px;font-variant-numeric:tabular-nums}.plan dd a{text-decoration:none;overflow-wrap:anywhere}.plan dd a:hover{text-decoration:underline;text-underline-offset:3px}.plan dd span:last-child{white-space:nowrap}.plan dd.d{color:var(--mut)}
+@media(max-width:760px){.bl .bi{grid-template-columns:minmax(0,1fr) auto 32px;gap:4px 10px;padding:10px 8px 10px 16px}.bi .n{grid-row:2;grid-column:2/4;padding-right:8px}.bi>div:first-child{grid-row:1/3}}
 .hit{background:var(--good-bg);color:var(--good);font-size:12px;font-weight:600;padding:0 9px;border-radius:99px;line-height:21px}
 .star{height:var(--h);display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:0 13px;cursor:pointer;font-size:13px;font-weight:500;color:var(--mut);transition:border-color .15s,color .15s}#linkBtn,#csvBtn{width:var(--h);padding:0;justify-content:center}
 .star:hover{color:var(--txt);border-color:var(--line2)}
@@ -288,6 +297,7 @@ details.hidden .r a{text-decoration:none}
   </div>
 
   <div class="quick" id="quick"></div>
+  <div class="watch" id="basket"></div>
   <div class="watch" id="watch"></div>
   <div class="watch" id="saved"></div>
   <div class="progress" id="prog"><div></div></div>
@@ -306,6 +316,7 @@ details.hidden .r a{text-decoration:none}
         <option value="discount">discount</option><option value="store">store</option></select></label>
       <button type="button" class="star x" id="linkBtn" aria-label="Copy link" hidden title="Copy a link to this search, with its options and filters"><svg viewBox="0 0 16 16"><path d="M6.5 9.5 9.5 6.5M7 4.5l1.3-1.3a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.3 1.3a2.8 2.8 0 0 1-4-4L5 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="star x" id="csvBtn" aria-label="Download CSV" hidden title="Download the offers as a CSV file (Excel)"><svg viewBox="0 0 16 16"><path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="star" id="listBtn" hidden title="Add to the shopping list: it finds where several products cost the least together, with delivery"><svg viewBox="0 0 16 16"><path d="M2.500 4h7M2.500 8h7M2.500 12h4M12 8.500v5M9.500 11h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Add to list</span></button>
       <button type="button" class="star" id="watchBtn" hidden><svg viewBox="0 0 16 16"><path d="M8 2.2l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 10.9l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span id="watchTxt">Watch price</span></button></div>
     <div id="rTags"></div><div id="rEmpty"></div><div class="list" id="rList" hidden></div>
     <button type="button" class="star morebtn" id="more" hidden></button><div id="rMore"></div><div id="rHidden"></div>
@@ -476,7 +487,7 @@ const homeTitle=document.title;
 function searching(on){$('b').textContent=on?'Stop':'Search';$('b').classList.toggle('stop',on);document.body.classList.toggle('busy',on);$('b').title=on?'Stop and keep the offers found so far':''}
 /** Leave the results and go back to the first page. */
 function home(){
-  ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderWatches(); renderSaved(); loadQuick();
+  ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderBasket(); renderWatches(); renderSaved(); loadQuick();
 }
 function note(html){part('rNote',html)}
 /** quiet: the same search again, from what the stores already answered; the page changes only where something is different. */
@@ -487,7 +498,7 @@ async function run({push=true,quiet=false}={}){
   acReq++; clearTimeout(acTimer); closeAc();
   if(/^(https?:\/\/|www\.)\S+$/i.test(q)){  // the link of a product: search for the product
     try{$('q').value=(await api('api/link?'+new URLSearchParams({url:q,title:pageTitle}))).q; pageTitle=''}
-    catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
+    catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('basket').innerHTML='';$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
     return run({push})}
   if(!$('shopsOn').checked&&!$('sh').checked){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');note('<div class="empty">Stores and Second hand are both off. Turn on at least one of them to search.</div>');return}
   $('q').blur(); document.body.classList.add('results'); addRecent(q); document.title=`${q} — PretRadar`;
@@ -497,7 +508,7 @@ async function run({push=true,quiet=false}={}){
   quiet=quiet&&!!state.data&&q===state.q;
   if(!quiet)Object.assign(state,{q,data:null,more:0,hf:''});
   ctrl?.abort(); const mine=ctrl=new AbortController(); searching(true);
-  if(!quiet){$('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"><i></i><span><i></i><i></i></span><i></i></div>'.repeat(5)+'</div>');
+  if(!quiet){$('basket').innerHTML=''; $('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"><i></i><span><i></i><i></i></span><i></i></div>'.repeat(5)+'</div>');
   setProgress(0,1,'Starting the search…')}
   const p=new URLSearchParams({q,limit:300,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
@@ -701,7 +712,7 @@ function render(){
   const units=d.offers.filter(o=>o.unit&&!o.out_of_stock&&!o.suspect), byUnit=$('sort').querySelector('[value=unit]');
   byUnit.hidden=byUnit.disabled=!units.length; d.unitLow=Math.min(...units.map(o=>o.unit.price)); if(units.length)byUnit.textContent='price per '+PER[units[0].unit.per];
   $('sort').value=state.sort==='unit'&&!units.length?'price':state.sort;
-  $('csvBtn').hidden=d.type!=='final'||!all.length; $('linkBtn').hidden=d.type!=='final'; $('watchBtn').hidden=d.type!=='final';
+  $('csvBtn').hidden=d.type!=='final'||!all.length; $('linkBtn').hidden=d.type!=='final'; $('watchBtn').hidden=$('listBtn').hidden=d.type!=='final'; $('listBtn').classList.toggle('on',inBasket(d.asked)||inBasket(d.query)); $('listBtn').lastElementChild.textContent=$('listBtn').classList.contains('on')?'In list':'Add to list';
   $('watchBtn').classList.toggle('on',!!watched); $('watchTxt').textContent=watched?'Watching':'Watch price';
   part('rTags',tagsHtml(d));
   part('rEmpty',list.length||(dym.includes('No exact match')&&!filtered)?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:!okS.length&&d.stores.length?'None of the stores answered this time. Try again in a few minutes.':d.hidden?.counts?.['outside your price range']?`${pl(d.hidden.counts['outside your price range'],'offer is','offers are')} outside this price range. <button type="button" class="hist" data-q="${esc(d.query)}">Show without limits</button>`:d.did_you_mean?.length||d.broader?'No matching offers.':`No matching offers. Try a shorter name${Object.keys(d.hidden?.counts||{}).length?' or see below what was hidden':''}.`}</div>`);
@@ -912,6 +923,60 @@ let ALL='';  // text shown while all the watched products are checked
 /** Target reached first, then the ones that got cheaper, then the rest in their order. */
 const rankWatch=w=>w.best==null||w.offers===0?3:w.target&&aim(w)<=w.target?0:w.prev_best!=null&&w.best<w.prev_best?1:2;
 /** One after the other: the stores must not be asked for everything at once. */
+// ---------- shopping list ----------
+let BASKET={items:[]}, BBUSY='';
+const inBasket=q=>BASKET.items.some(i=>i.q.toLowerCase()===String(q||'').toLowerCase());
+async function loadBasket(){BASKET=await api('api/basket').catch(()=>BASKET);renderBasket()}
+function planHtml(p,title,extra){
+  return `<section class="plan"><h3>${title}</h3><div class="tot">${fmt(p.total)} RON</div><p>${fmt(p.products)} products + ${p.assumed?'about ':''}${fmt(p.delivery)} delivery${extra||''}</p>
+    ${p.missing.length?`<p style="margin:0 0 6px;font-size:12.5px;color:var(--bad)">Without ${p.missing.map(esc).join(', ')}</p>`:''}
+    <dl>${p.stores.map(g=>`<dt><span>${esc(g.store)}</span><span>${fmt(g.subtotal+g.delivery)}</span></dt>`+g.items.map(i=>`<dd><span>${i.qty>1?i.qty+' × ':''}<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a></span><span>${fmt(i.price*i.qty)}</span></dd>`).join('')+`<dd class="d"><span>Delivery${g.delivery_known?'':', assumed'}</span><span>${g.delivery?fmt(g.delivery):'free'}</span></dd>`).join('')}</dl></section>`;
+}
+function renderBasket(){
+  const b=BASKET, box=$('basket');
+  if(!b.items.length||state.data||ctrl){box.innerHTML='';return}
+  const typed=$('bq')?.value||'', focused=document.activeElement===$('bq'), old=b.items.map(i=>i.ts).filter(Boolean);
+  const c=b.cheapest, s=b.single, same=c&&s&&c.stores.length===1&&!s.missing.length&&c.stores[0].store===s.stores[0].store;
+  box.innerHTML=`<h2>Shopping list <span class="tag">${b.items.length}</span><button type="button" class="hist" data-check style="margin-left:auto" ${BBUSY?'disabled':''} title="${old.length?'Prices from '+ago(Math.min(...old)):''}">${esc(BBUSY)||'Check prices again'}</button></h2>
+    <div class="list bl">${b.items.map(i=>`<div class="bi" data-i="${i.id}"><div><button type="button" class="q" data-q="${esc(i.q)}">${esc(i.q)}</button><span class="meta">${i.best==null?`<span>${i.ts?'no offers found':'prices not checked yet'}</span>${i.ts&&i.silent?`<span title="${esc(i.silent)}">${pl(i.silent.split(', ').length,'store','stores')} did not answer</span>`:''}`:`<span>in ${pl(i.stores,'store','stores')}</span><span>checked ${ago(i.ts)}</span>`}</span></div>
+      <span class="qty" role="group" aria-label="Quantity of ${esc(i.q)}"><button type="button" data-n="${i.qty-1}" aria-label="One less" ${i.qty<2?'disabled':''}>−</button><span>${i.qty}</span><button type="button" data-n="${i.qty+1}" aria-label="One more" ${i.qty>98?'disabled':''}>+</button></span>
+      <span class="n">${i.best==null?'—':`${fmt(i.best*i.qty)} RON${i.qty>1?`<small>${fmt(i.best)} each</small>`:''}`}</span>
+      <button type="button" class="ghost" data-x aria-label="Remove ${esc(i.q)}" title="Remove" style="width:32px;padding:0;justify-content:center">✕</button></div>`).join('')}
+      <form class="badd"><input id="bq" type="text" maxlength="120" autocomplete="off" placeholder="Add another product…" aria-label="Add another product to the list" value="${esc(typed)}"><button class="star" ${BBUSY?'disabled':''}>Add</button></form></div>
+    ${c?`<div class="plans">${planHtml(c,c.stores.length>1?`Cheapest, from ${c.stores.length} stores`:'Cheapest, all from '+esc(c.stores[0].store))}${s&&!same?planHtml(s,(s.missing.length?'The most from one store: ':'All from one store: ')+esc(s.stores[0].store),!s.missing.length&&s.total>c.total?`, ${fmt(s.total-c.total)} RON more`:''):''}</div>`:''}
+    ${c?.assumed?`<p class="meta" style="margin:10px 4px 0">Where the delivery cost is not known, ${fmt0(b.guess)} RON is assumed. Fill in the real one in Admin, Stores, Edit.</p>`:''}`;
+  if(focused){$('bq').focus();$('bq').setSelectionRange(typed.length,typed.length)}
+}
+async function basketAdd(names){
+  let n=0;
+  try{for(const q of names){BBUSY=names.length>1?`Adding ${++n} of ${names.length}…`:'Searching the stores…';renderBasket();BASKET=await api('api/basket',post({q,stores:[...selected]}))}}
+  catch(e){snack(e.message);return false}
+  finally{BBUSY='';renderBasket()}
+  return true;
+}
+$('basket').onsubmit=async e=>{e.preventDefault();const q=$('bq').value.trim();if(q.length<2||BBUSY)return;$('bq').value='';if(!await basketAdd([q])&&$('bq'))$('bq').value=q;$('bq')?.focus()};
+// a list copied from somewhere else: each line is a product
+$('basket').addEventListener('paste',e=>{const l=(e.clipboardData?.getData('text')||'').split(/\r?\n/).map(s=>s.replace(/^\s*(?:[-*•]|\d+[.)])\s+/,'').trim().slice(0,120)).filter(s=>s.length>1);
+  if(l.length>1&&!BBUSY){e.preventDefault();basketAdd(l.slice(0,40))}});
+$('basket').onclick=async e=>{
+  const b=e.target.closest('button'), id=b?.closest('.bi')?.dataset.i; if(!b)return;
+  if(b.dataset.q)return pick(b.dataset.q);
+  try{
+    if('check' in b.dataset){let n=0;const ids=BASKET.items.map(i=>i.id);
+      try{for(const i of ids){BBUSY=`Checking ${++n} of ${ids.length}…`;renderBasket();BASKET=await api(`api/basket/${i}/refresh`,{method:'POST'})}}finally{BBUSY='';renderBasket()}
+      return}
+    if(b.dataset.n){const more=b.getAttribute('aria-label');BASKET=await api('api/basket/'+id,{...post({qty:+b.dataset.n}),method:'PATCH'});renderBasket();$('basket').querySelector(`[data-i="${id}"] [aria-label="${more}"]`)?.focus();return}
+    if('x' in b.dataset){const i=BASKET.items.find(i=>i.id==id);BASKET=await api('api/basket/'+id,{method:'DELETE'});renderBasket();
+      snack('Removed from the list.','Undo',()=>api('api/basket',post({q:i.q,qty:i.qty,exact:true})).then(r=>{BASKET=r;renderBasket()}).catch(e=>snack(e.message)))}
+  }catch(err){snack(err.message)}};
+$('listBtn').onclick=async()=>{
+  const q=state.data?.asked||state.data?.query, b=$('listBtn'); if(!q)return;
+  if(inBasket(q))return snack('It is already in the shopping list, on the first page.');
+  b.disabled=true;
+  try{BASKET=await api('api/basket',post({q,exact:true,stores:[...selected],accessories:$('acc').checked,refurb:$('refurb').checked}));render();snack(`Added to the shopping list (${pl(BASKET.items.length,'product','products')}).`,'Open the list',()=>{$('q').value='';history.pushState(null,'','./');home();$('basket').scrollIntoView({block:'start'})})}
+  catch(e){snack(e.message)}
+  b.disabled=false;
+};
 async function checkAll(){
   const ids=WATCHES.map(w=>w.id); let done=0;
   try{for(const id of ids){ALL=`Checking ${++done} of ${ids.length}…`;renderWatches();await api(`api/watches/${id}/refresh`,{method:'POST'});await loadWatches()}snack('All the watched products were checked.')}
@@ -1011,7 +1076,7 @@ $('bm').href=`javascript:void(open(${JSON.stringify(location.origin+location.pat
 $('bm').onclick=e=>{e.preventDefault();snack('Drag this button to the bookmarks bar, then press it on a product page.')};
 async function start(){
   try{await loadConfig()}catch(e){clearOut();note(`<div class="empty">${esc(e.message)}<br><button type="button" class="star" id="again" style="margin-top:12px">Try again</button></div>`);$('again').onclick=()=>{note('');start()};return}
-  loadWatches(); await loadSaved(); const link=sharedLink(), q=queryInUrl(); if(link){$('q').value=link;run({push:false})}else if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
+  loadBasket(); loadWatches(); await loadSaved(); const link=sharedLink(), q=queryInUrl(); if(link){$('q').value=link;run({push:false})}else if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
 }
 start();
 </script>
