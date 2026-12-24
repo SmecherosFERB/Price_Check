@@ -1055,6 +1055,9 @@ def missing_group(title: str, query: str) -> str | None:
         return "is a drawing tablet"
     if {"xbox", "series"} <= qwords and "xbox one" in " ".join(words) and "xbox series" not in " ".join(words).split("xbox one")[0]:
         return "is an older console"
+    chip = re.search(r"\bm[1-9]\b(?! (?:pro|max|ultra))", norm(query))  # "macbook pro m5" is not the dearer one with the M5 Pro chip
+    if chip and "macbook" in qwords and words.count("pro") >= 2 and re.search(chip[0] + r" pro\b", " ".join(words)):
+        return f"is {chip[0]} pro, not {chip[0]}"
     if "momentum" in qwords and not {"earbuds", "true"} & qwords and ("earbuds" in words or "true wireless" in " ".join(words)):
         return "is the in-ear model"
     if any(a == "stil" and b in qwords for a, b in zip(words, words[1:])):
