@@ -155,3 +155,24 @@ def test_ads_written_by_ear_are_found():
     assert matches("Vand ifon 13 pro 128gb", "iphone 13 pro", False) and matches("Vând iphon13", "iphone 13", False)
     assert not matches("Vand ifon 13 pro 128gb", "iphone 13", False)
     assert not matches("Microfon 13", "iphone 13", False) and not matches("Telefon 13", "iphone 13", False)
+
+
+def test_a_real_word_is_not_corrected(monkeypatch):
+    import asyncio
+
+    import app as appmod
+    import db
+    asked = []
+
+    async def names(w, _s):
+        asked.append(w)
+        return ["Zelotron A", "Zelotron B 2", "Lampa Zelotron"] if w == "zelotron" else ["Samsung Galaxy"]
+    monkeypatch.setattr(appmod, "web_suggestions", names)
+    monkeypatch.setattr(db, "vocabulary", lambda: {"celeron": 9, "zelatron": 9})
+    s = db.settings()
+    assert appmod.correct_query("zelotron x5", db.vocabulary()) == "zelatron x5"
+    assert asyncio.run(appmod.correct_online("zelotron x5", s)) == "zelotron x5"
+    assert asyncio.run(appmod.correct_online("televizr s24", s)) == "televizor s24"
+    asyncio.run(appmod.correct_online("televizr zelotron", s))
+    assert asked == ["zelotron", "televizr"]  # each word once
+    assert asyncio.run(appmod.correct_online("televizr", {**s, "suggest_from_web": False})) == "televizor" and len(asked) == 2

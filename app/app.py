@@ -784,7 +784,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     q = typed if exact else clean_query(q)
     settings = db.settings()
     if not exact and settings.get("autocorrect", True):
-        q = correct_query(q, db.vocabulary())
+        q = await correct_online(q, settings)
     corrected_from = with_limits(typed, limits) if q != typed else None
     ip = request.client.host if request.client else "?"
     if rate_limited(ip, int(settings["api_rate_per_minute"])):
@@ -914,6 +914,41 @@ async def web_suggestions(q: str, settings: dict) -> list[str] | None:
         found = found + (await fetcher.fetch_page(f"https://www.shopmania.ro/shopping?q={quote_plus(q)}", settings, titles,
                                                   timeout=3.5) or [])
     return found
+
+
+_real_words: dict[str, tuple[float, bool]] = {}
+
+
+async def is_real_word(w: str, settings: dict) -> bool | None:
+    """Several product names have exactly this word. None = no answer."""
+    asked = _real_words.get(w)
+    if not asked or time.time() - asked[0] > 86400:
+        names = await web_suggestions(w, settings)
+        if names is None:
+            return None
+        if len(_real_words) > 2000:
+            _real_words.clear()
+        asked = _real_words[w] = (time.time(), sum(w in norm(n).split() for n in names) >= 3)
+    return asked[1]
+
+
+async def correct_online(q: str, settings: dict) -> str:
+    """correct_query, but a word we have never seen is first looked up on ShopMania: "celestron" is a maker of telescopes,
+    not a misspelled "celeron". Each word is asked about once."""
+    known = db.vocabulary()
+    fixed = correct_query(q, known)
+    if fixed == q or not settings.get("suggest_from_web", True):
+        return fixed
+    real = set(db.get_value("real_words") or [])
+    for w in [w for w in norm(q).split() if len(w) >= 4 and w not in norm(fixed).split() and w not in real][:2]:
+        try:
+            found = await is_real_word(w, settings)
+        except Exception:  # noqa: BLE001 - only a hint, the search goes on without it
+            found = None
+        if found:
+            real.add(w)
+            db.set_value("real_words", sorted(real)[-3000:])
+    return correct_query(q, {**known, **{w: 1 for w in real}}) if real else fixed
 
 
 SITE_NAME = re.compile(r"\.(?:ro|com|eu)\b", re.I)  # "Laptop-direct.ro" among ShopMania's names
@@ -1057,8 +1092,9 @@ async def api_add_watch(request: Request, body: dict = Body(...)):
     q = clean_query(q)[:120]
     if len(q) < 2:
         raise HTTPException(400, "Search is too short")
-    if not body.get("exact") and db.settings().get("autocorrect", True):
-        q = correct_query(q, db.vocabulary())
+    settings = db.settings()
+    if not body.get("exact") and settings.get("autocorrect", True):
+        q = await correct_online(q, settings)
     q = with_limits(q, limits)
     target = target_price(body.get("target"))
     if len(db.watches()) >= MAX_WATCHES:

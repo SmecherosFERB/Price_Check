@@ -671,3 +671,20 @@ def test_a_drone_battery_is_not_the_drone():
 ])
 def test_what_searches_of_christmas_eve_showed(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("4 capete periuta de dinti Oral B iO", "periuta de dinti oral-b io", False),
+    ("Intinzator lant drujba compatibil Stihl MS 170/230/250 (OEM)", "drujba stihl ms 170", False),
+    ("Corzi Chitara Electrica Fender 250L", "chitara electrica fender", False),
+    ("Corzi Chitara Electrica Fender 250L", "corzi chitara electrica", True),
+    ("Amplificator chitara electrica Fender", "chitara electrica fender", False),
+    ("Chitara electrica Fender Squier Sonic Stratocaster", "chitara electrica fender", True),
+    ("Butuc cu cheie bicicleta electrica", "bicicleta electrica", False),
+    ("Vand doua umbrele carucior copii", "carucior copii", False),
+    ("pungi rola de vidat aparat de vidat", "aparat de vidat", False),
+    ("Motorola Moto Buds 600 Casti True Wireless ANC Negru", "casca moto", False),
+    ("Casca Moto W-TEC V531", "casca moto", True),
+])
+def test_parts_before_the_product(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

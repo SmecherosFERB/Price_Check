@@ -513,7 +513,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "usa", "ghidaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -741,6 +741,14 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if "dualsense" in qwords and not {"charging", "station", "statie", "stand", "dock", "piese", "suport"} & qwords and (re.search(r"\b(?:charging (?:station|dock|stand)|statie (?:de )?incarcare|(?:pillow |wall )?stand)\b", text) and not CONTROLLERS & set(words)
                                   or "piese" in words or "kituri" in words):
         return True  # "DualSense Charging Station", "Lot 19 kituri piese reparatii controller DualSense"
+    # "4 capete periuta Oral-B iO", "doua umbrele carucior"
+    at = 1 if len(words) > 1 and words[0] in {"vand", "vind", "ofer"} else 0
+    at += len(words) > at + 1 and bool(re.fullmatch(r"\d{1,2}|doua|trei|set|lot", words[at]))
+    if words[at:] and words[at] in LEADING_PARTS and words[at] not in qwords or words[:1] == ["amplificator"] and {"chitara", "bas"} & qwords and "amplificator" not in qwords \
+            or "carucior" in qwords and words[at:] and words[at].startswith("umbrel"):
+        return True
+    if "casca" in qwords and "moto" in qwords and not {"bluetooth", "intercom"} & qwords and {"casti", "earbuds", "buds", "motorola", "wireless"} & set(words):
+        return True  # a helmet, not the headphones of Motorola
     if words[:1] and words[0] in LEADING_PARTS and words[0] not in qwords or re.search(r"\(\s*(?:pentru\s+)?piese\s*\)", title, re.I):
         return True  # "Furtun Aquastop Beko Masina de spalat vase", "Masina de spalat Beko (piese)"
     if "dock" in words[:2] and "dock" not in qwords or "headshell" in words and "headshell" not in qwords or words[:1] == ["difuzor"] and "dyson" in qwords or words[:3] == ["bambu", "lab", "ams"] and "ams" not in qwords:
@@ -1200,6 +1208,9 @@ zanussi hansa miele neff grundig segway ninebot kugoo navee instax polaroid sigm
 soundcore soundbar subwoofer amplificator pickup mackie yamaha pioneer denon onkyo steam deck quest meta oculus
 fier calcat perie epilator placa ondulator toaster prajitor fierbator cantar aragaz plita hota congelator lada
 bormasina ciocan rotopercutor polizor flex ferastrau surubelnita compresor generator scaun birou ghiozdan rucsac
+celestron bresser vanguard bushnell fender squier gibson ibanez epiphone behringer focusrite shure audient presonus casio citizen tissot orient
+azur chicco lionelo joie maxi cosi cybex britax nuna bugaboo kinderkraft avent tommee medela oral ghd wahl moser rowenta polti ariete nespresso
+dolce gusto tassimo husqvarna oleomac stiga honda ducati nolan shoei scorpion thule decathlon salomon garett mibro haylou soundpeats edifier
 carte cartus toner hartie cablu incarcator husa folie baterie acumulator suport adaptor telecomanda antena
 """.split())
 
