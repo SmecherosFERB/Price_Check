@@ -119,6 +119,7 @@ def _migrate(c: sqlite3.Connection):
     CREATE INDEX IF NOT EXISTS searches_qn ON searches(qn);
     CREATE TABLE IF NOT EXISTS prices (url TEXT, day TEXT, store TEXT, title TEXT, price REAL,
                                        PRIMARY KEY (url, day));
+    CREATE INDEX IF NOT EXISTS prices_day ON prices(day);
     CREATE TABLE IF NOT EXISTS names (key TEXT PRIMARY KEY, name TEXT, hits INTEGER DEFAULT 1, last_seen REAL);
     CREATE TABLE IF NOT EXISTS watches (
         id INTEGER PRIMARY KEY, q TEXT NOT NULL, opts TEXT, target REAL, created REAL, last_run REAL,
@@ -498,6 +499,26 @@ def price_history(urls: list[str], days: int = 30) -> dict[str, dict]:
                    f"WHERE day>=? AND url IN ({marks}) GROUP BY url", (since, *chunk)):
             out[r["url"]] = {"min": r["lo"], "max": r["hi"], "days": r["days"]}
     return out
+
+
+def price_drops(percent: float = 8, days: int = 60, fresh_days: int = 3) -> list[dict]:
+    """What is now clearly cheaper than its usual price (the middle one of the earlier days), not than a crossed out one."""
+    now = time.time()
+    seen: dict[str, list] = {}
+    for r in q("SELECT url, day, price, title, store FROM prices WHERE day>=? AND url IN (SELECT url FROM prices WHERE day>=?) ORDER BY url, day",
+               (local_time(now - days * 86400), local_time(now - (fresh_days - 1) * 86400))):
+        seen.setdefault(r["url"], []).append(r)
+    out = []
+    for url, rows in seen.items():
+        last, before = rows[-1], sorted(r["price"] for r in rows[:-1])
+        if len(before) < 3:
+            continue
+        usual = before[len(before) // 2]
+        cut = (1 - last["price"] / usual) * 100
+        if percent <= cut < 65 and usual - last["price"] >= 5:  # a bigger one is most often another product at the same address
+            out.append({"url": url, "title": last["title"], "store": last["store"], "price": last["price"], "usual": usual,
+                        "lowest": last["price"] <= before[0], "days": len(rows), "percent": round(cut), "day": last["day"]})
+    return sorted(out, key=lambda o: -o["percent"])
 
 
 def record_best(qn: str, best: dict[str, tuple[float, str]]):

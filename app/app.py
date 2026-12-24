@@ -18,6 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
+import barcodes
 import basket
 import db
 import detect
@@ -387,7 +388,7 @@ async def check_price(w: dict, settings: dict) -> tuple[dict, str | None]:
     if not best:
         return data, None
     if not best.get("price_from") and not best.get("via"):
-        db.record_prices([best])
+        db.record_prices([best] + [o for o in data["offers"] if not o.get("price_from") and not o.get("via") and not o.get("suspect")])
     price, target, notified = best["price"], None if target_is_for_new(w) else w.get("target"), w.get("notified")
     if notified and price > notified * 1.01 and w.get("best_store") not in silent:
         notified = None  # the price really went up, so the next drop is news again
@@ -800,6 +801,36 @@ async def api_link(url: str = Query(..., max_length=2000), title: str = Query(""
     return {"q": clean_query(name)[:120]}
 
 
+_codes: dict[str, str | None] = {}
+
+
+async def barcode_name(code: str, settings: dict) -> str | None:
+    """The product of a barcode. Titles do not contain it, but ShopMania finds products by it: one request for each new code."""
+    if code not in _codes:
+        shop = db.store("shopmania")
+        if not shop:
+            return None
+        res = await fetcher.fetch(shop, code, settings)
+        if res.get("error"):
+            return None  # not remembered: it may answer later
+        if len(_codes) > 2000:
+            _codes.clear()
+        _codes[code] = barcodes.name_from([i["title"] for i in res["items"]])
+    return _codes[code]
+
+
+@app.get("/api/barcode")
+async def api_barcode(request: Request, code: str = Query(..., max_length=30)):
+    number = barcodes.read(code)
+    if not number:
+        raise HTTPException(400, "This is not a barcode")
+    check_watch_rate(request, "barcode")
+    name = await barcode_name(number, db.settings())
+    if not name:
+        raise HTTPException(404, "This barcode is not known. Type the product's name instead.")
+    return {"code": number, "q": name}
+
+
 @app.get("/api/search")
 async def api_search(request: Request, q: str = Query(..., min_length=2, max_length=120), limit: int | None = None,
                      per_store: int | None = None, accessories: bool | None = None, refurb: bool | None = None,
@@ -1133,7 +1164,10 @@ async def api_basket_add(request: Request, body: dict = Body(...)):
         raise HTTPException(400, "Search is too short")
     qty = quantity(body.get("qty", 1))
     settings = db.settings()
-    if not body.get("exact") and settings.get("autocorrect", True):
+    code = barcodes.read(q)
+    if code:
+        q = await barcode_name(code, settings) or q
+    elif not body.get("exact") and settings.get("autocorrect", True):
         q = await correct_online(q, settings)
     q = with_limits(q, limits)
     have = db.basket()
@@ -1307,6 +1341,20 @@ async def api_ad(request: Request, url: str):
     if text is None:
         raise HTTPException(502, f"The ad page could not be read: {error}.")
     return {"url": url, "description": text}
+
+
+@app.get("/api/drops")
+async def api_drops():
+    """Real price drops, from the prices this app has seen itself on different days."""
+    known = {s["name"]: s for s in db.stores()}
+    drops, titles = [], set()
+    for d in db.price_drops():
+        key = (d["store"], norm(d["title"]))
+        if d["store"] not in known or key in titles:
+            continue
+        titles.add(key)
+        drops.append({**d, "sh": known[d["store"]].get("kind") == "sh", "color": known[d["store"]]["color"]})
+    return drops[:40]
 
 
 @app.get("/api/history")

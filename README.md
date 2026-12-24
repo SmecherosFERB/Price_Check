@@ -20,10 +20,18 @@ To update: in Dockge, press **Update** on the stack.
 - **Limits written in the search:** `iphone 15 sub 2000 lei`, `laptop 3000-5000 lei`, `canon r50 peste 1000`, `ps5 -digital`
   (a word with `-` in front is left out, together with its synonyms: `-negru` also removes "black").
 - **Paste a product link** from any store: the app reads the name from the address and searches for it everywhere else.
+- **Type a barcode** (EAN or UPC, the number under the lines on the box): the app finds which product it is and searches for it by name.
+- **Cheaper than usual:** the first page lists offers that cost clearly less than their own usual price, from what the app has seen on
+  different days, not from the price a store crosses out. When a crossed out price was never seen here, the offer says so.
 - **"Find in PretRadar" button:** drag it from the first page to the bookmarks bar; pressed on a product page of any store, it
   searches for that product here. On a phone with the app installed (needs https), use Share → PretRadar.
 - **Price with delivery:** fill in the delivery cost of a store (and the amount from which it is free) in Admin → Stores → Edit; its
   offers then show the total, and the list can be sorted by it. Stores without a cost are sorted by the price alone.
+- **Shopping list:** press "Add to list" on a search, or paste several lines at once on the first page. The app finds from which stores to
+  buy so that everything together, with delivery, costs the least, and compares it with buying from a single store. Where the delivery cost
+  is not filled in, 20 RON is assumed and marked as such (the amount is in Admin → Settings).
+- **Stores that sell only certain things** (games, phone parts, kitchen…) are not asked for others; "N not asked" above the list
+  names them. The topics of a store are set in Admin → Stores → Edit → "Sells only".
 - **Quick filters** above the list: storage, size, color, condition and new ads, each with its number of offers.
 - **Save / Hide on every offer:** saved offers stay on the first page with a note, the price change since then and, for ads, a
   "Still there?" button that tells whether the ad was taken down; hidden ones

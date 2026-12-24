@@ -240,7 +240,7 @@ details.hidden .r a{text-decoration:none}
 @media(min-width:761px) and (max-width:1000px){.toolbar .cnt{flex:1 0 100%}.toolbar input.f{width:auto;flex:1 1 90px;min-width:0}.lane{grid-template-columns:200px 1fr}.axis{margin-left:220px}}
 @media(max-width:760px){.stats{padding:4px 6px 6px;border-radius:20px}.stats{grid-template-columns:1fr 1fr}.lane{display:contents}.lane:only-child .stat,.lane:nth-last-child(2):first-child .stat{grid-column:1/-1}.stat{grid-row:1;padding:8px 10px 4px 12px;min-width:0}.stat b{font-size:19px;letter-spacing:-.6px;white-space:nowrap}.stat small{font-size:12px;margin:0}.plot{grid-row:2;grid-column:1/-1;min-height:62px;margin:0 14px}.lane+.lane .plot{background:none;pointer-events:none}.pt{pointer-events:auto}.med{display:none}.axis{grid-column:1/-1;margin:0 14px;height:20px}
   .item{grid-template-columns:60px 1fr;gap:10px 14px;padding:14px;align-items:start}.drawer{margin-left:0}.thumb{width:60px;height:60px;border-radius:14px}.price{grid-column:1/-1;text-align:left;grid-template-columns:1fr auto;padding-left:74px;white-space:normal}.hero{padding:22px 0 0}.hero h1{font-size:30px;letter-spacing:-1px}.hero p{font-size:15px;margin-bottom:20px}.search svg.mag{left:18px}.search input{padding-left:40px;font-size:16px}.btn{padding:0 18px}.wgrid{grid-template-columns:minmax(0,1fr)}.watch{margin-top:30px}body.results .hero{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body.results .wrap{padding-top:10px}.toolbar input.f{width:100%}.opts .div{display:none}
-  .phone{display:inline-flex}.opts:not(.open) .x,.toolbar:not(.open) .x{display:none}
+  .phone{display:inline-flex}#listBtn{width:var(--h);padding:0;justify-content:center}#listBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.opts:not(.open) .x,.toolbar:not(.open) .x{display:none}
   .opts{gap:8px 6px}.chip.tg{font-size:12.5px}.chip.tg .sw{padding:0 8px 0 9px;gap:6px}.chip.tg .sites{padding:0 9px 0 7px;gap:4px}.sites .w{display:none}#optMore{width:var(--h);padding:0;justify-content:center;display:inline-flex}#optMore[aria-expanded=true]{background:var(--panel2);color:var(--txt)}
   .opts:not(.open):has(.x input:checked) #optMore{color:var(--acc);border-color:var(--acc)}
   .pills:not(:has(.errs.open)){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px 0 10px}
@@ -273,7 +273,7 @@ details.hidden .r a{text-decoration:none}
   <form class="search" id="f" autocomplete="off">
     <div class="box">
       <svg class="mag" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="ac" aria-autocomplete="list" maxlength="2000" aria-label="Search for a product, or paste its link" autocomplete="off" enterkeyhint="search" placeholder="e.g. iPhone 16 128GB, Galaxy S24 sub 2000 lei, PS5 -digital" autofocus spellcheck="false">
+      <input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="ac" aria-autocomplete="list" maxlength="2000" aria-label="Search for a product, or paste its link" autocomplete="off" enterkeyhint="search" placeholder="e.g. iPhone 16 128GB, Galaxy S24 sub 2000 lei, a link or a barcode" autofocus spellcheck="false">
       <div class="ac" id="ac" role="listbox" aria-label="Suggestions"></div>
     </div>
     <button class="btn" id="b">Search</button>
@@ -300,6 +300,7 @@ details.hidden .r a{text-decoration:none}
   <div class="watch" id="basket"></div>
   <div class="watch" id="watch"></div>
   <div class="watch" id="saved"></div>
+  <div class="watch" id="drops"></div>
   <div class="progress" id="prog"><div></div></div>
   <div class="ptext" id="ptext" role="status"></div>
   <div id="out">
@@ -487,7 +488,7 @@ const homeTitle=document.title;
 function searching(on){$('b').textContent=on?'Stop':'Search';$('b').classList.toggle('stop',on);document.body.classList.toggle('busy',on);$('b').title=on?'Stop and keep the offers found so far':''}
 /** Leave the results and go back to the first page. */
 function home(){
-  ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderBasket(); renderWatches(); renderSaved(); loadQuick();
+  ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderBasket(); renderWatches(); renderSaved(); renderDrops(); loadQuick();
 }
 function note(html){part('rNote',html)}
 /** quiet: the same search again, from what the stores already answered; the page changes only where something is different. */
@@ -498,8 +499,11 @@ async function run({push=true,quiet=false}={}){
   acReq++; clearTimeout(acTimer); closeAc();
   if(/^(https?:\/\/|www\.)\S+$/i.test(q)){  // the link of a product: search for the product
     try{$('q').value=(await api('api/link?'+new URLSearchParams({url:q,title:pageTitle}))).q; pageTitle=''}
-    catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('basket').innerHTML='';$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
+    catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('drops').innerHTML='';$('basket').innerHTML='';$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
     return run({push})}
+  if(/^\d[\d -]{6,16}\d$/.test(q)&&[8,12,13].includes(q.replace(/\D/g,'').length)){  // a barcode: search for its product
+    try{const r=await api('api/barcode?'+new URLSearchParams({code:q})); if($('q').value.trim().replace(/\s+/g,' ')!==q)return; $('q').value=r.q; snack(`Barcode ${r.code}: ${r.q}`); return run({push})}
+    catch(e){if(/not known/.test(e.message))snack(e.message)}}
   if(!$('shopsOn').checked&&!$('sh').checked){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');note('<div class="empty">Stores and Second hand are both off. Turn on at least one of them to search.</div>');return}
   $('q').blur(); document.body.classList.add('results'); addRecent(q); document.title=`${q} — PretRadar`;
   const url='?q='+encodeURIComponent(q);
@@ -508,7 +512,7 @@ async function run({push=true,quiet=false}={}){
   quiet=quiet&&!!state.data&&q===state.q;
   if(!quiet)Object.assign(state,{q,data:null,more:0,hf:''});
   ctrl?.abort(); const mine=ctrl=new AbortController(); searching(true);
-  if(!quiet){$('basket').innerHTML=''; $('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"><i></i><span><i></i><i></i></span><i></i></div>'.repeat(5)+'</div>');
+  if(!quiet){$('drops').innerHTML=''; $('basket').innerHTML=''; $('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"><i></i><span><i></i><i></i></span><i></i></div>'.repeat(5)+'</div>');
   setProgress(0,1,'Starting the search…')}
   const p=new URLSearchParams({q,limit:300,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
@@ -547,7 +551,9 @@ function onEvent(ev){
 }
 
 // ---------- display ----------
-const disc=o=>o.old_price&&o.old_price>o.price?(1-o.price/o.old_price)*100:0;
+/** The crossed out price of a store, when this app followed the offer for days and never saw it sold near that price. */
+const inflated=o=>o.history?.days>=5&&o.old_price>o.price&&o.old_price>o.history.max*1.03;
+const disc=o=>{const was=inflated(o)?o.history.max:o.old_price;return was&&was>o.price?(1-o.price/was)*100:0};
 /** What delivery adds to an offer: null when the cost of that store is not filled in (Admin > Stores > Edit). */
 let DELIV={};
 const delivery=o=>{const s=DELIV[o.store_id];return !s?null:s.free_from!=null&&o.price>=s.free_from?0:s.delivery};
@@ -614,7 +620,7 @@ function rowHtml(o,d){
           ${lowNow?'<span class="b low">30-day low</span>':''}${drop>=3?`<span class="b low" title="Compared with the highest price seen in the last 30 days (${fmt(h.max)} RON)">↓ ${drop}%</span>`:''}
           ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>${esc(o.seller)}</span>`:''}<span class="ract">${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn sv" aria-pressed="${SAVED.has(o.url)}" title="Keep this offer on the first page">${SAVED.has(o.url)?'Saved':'Save'}</button><button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button>${o.model?`<button type="button" class="xbtn cmp" data-q="${esc(o.model)}" title="Search “${esc(o.model)}”: only this model, in every store">Compare</button>`:''}</span>${sameHtml(o)}</div></div>
       <div class="price"><div>${o.price_from?'<span class="from">from</span>':''}<b>${fmt(o.price)}</b><small>RON</small>
-        ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
+        ${inflated(o)?`<div class="old" title="The store crosses out ${fmt(o.old_price)} RON, but on the ${h.days} days it was seen here in the last month it never cost more than ${fmt(h.max)} RON"><s>${fmt(o.old_price)}</s> not seen at this price</div>`:dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
         ${o.unit?`<div class="old${o.unit.price===d.unitLow?' ulow':''}" title="${fmt(o.price)} RON for ${o.unit.size} ${{pc:'pieces',roll:'rolls',wash:'washes'}[o.unit.per]||o.unit.per}">${fmt(o.unit.price)} / ${PER[o.unit.per]}</div>`:''}
         ${delivery(o)!=null?`<div class="old">${delivery(o)?`${fmt(o.price+delivery(o))} with delivery`:'free delivery'}</div>`:''}
         ${h?`<button type="button" class="hist">30 days: ${fmt(h.min)} – ${fmt(h.max)}</button>`:''}
@@ -806,6 +812,18 @@ $('saved').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(
   try{await api('api/saved/remove',post({url:o.url}));await loadSaved();snack('Removed from the saved offers.','Undo',()=>api('api/saved',post(o)).then(loadSaved).catch(e=>snack(e.message)))}catch(err){snack(err.message)}};
 $('saved').onchange=async e=>{const o=SAVED.get(e.target.closest('.so').dataset.u);o.note=e.target.value.trim();
   try{await api('api/saved',post(o));snack('Note saved.')}catch(err){snack(err.message)}};
+// ---------- price drops ----------
+let DROPS=[], allDrops=false;
+async function loadDrops(){DROPS=await api('api/drops').catch(()=>[]);renderDrops()}
+function renderDrops(){
+  if(!DROPS.length||state.data||ctrl){$('drops').innerHTML='';return}
+  $('drops').innerHTML=`<h2 title="Compared with the usual price of the same offer, from what this app has seen on different days">Cheaper than usual <span class="tag">${DROPS.length}</span></h2><div class="list">`+DROPS.slice(0,allDrops?40:5).map(o=>
+    `<div class="so" data-u="${esc(o.url)}"><div class="st"><a class="t" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>
+      <span class="meta"><span class="store" style="--c:${esc(o.color)}">${esc(o.store)}</span>${o.sh?'<span class="b sh">Second hand</span>':''}${o.lowest?'<span class="b low">Lowest seen</span>':''}<span>usually ${fmt(o.usual)}</span><button type="button" class="hist" data-h>seen on ${o.days} days</button></span></div>
+      <div class="sp"><b>${fmt(o.price)} RON</b><span class="down">▼ ${o.percent}%</span></div></div>`).join('')+'</div>'+(DROPS.length>5&&!allDrops?`<button type="button" class="star morebtn" data-more>Show ${DROPS.length-5} more</button>`:'');
+}
+$('drops').onclick=e=>{const b=e.target.closest('button');if(!b)return;if('more' in b.dataset){allDrops=true;return renderDrops()}
+  const o=DROPS.find(o=>o.url===b.closest('.so').dataset.u);showHistory(o.url,o.title)};
 async function hideOffer(o,undo=false){
   const q=state.data.query;
   try{await api(undo?'api/unhide':'api/hide',post({q,url:o.url,title:o.title,store:o.store}))}catch(e){snack(e.message);return}
@@ -1076,7 +1094,7 @@ $('bm').href=`javascript:void(open(${JSON.stringify(location.origin+location.pat
 $('bm').onclick=e=>{e.preventDefault();snack('Drag this button to the bookmarks bar, then press it on a product page.')};
 async function start(){
   try{await loadConfig()}catch(e){clearOut();note(`<div class="empty">${esc(e.message)}<br><button type="button" class="star" id="again" style="margin-top:12px">Try again</button></div>`);$('again').onclick=()=>{note('');start()};return}
-  loadBasket(); loadWatches(); await loadSaved(); const link=sharedLink(), q=queryInUrl(); if(link){$('q').value=link;run({push:false})}else if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
+  loadBasket(); loadDrops(); loadWatches(); await loadSaved(); const link=sharedLink(), q=queryInUrl(); if(link){$('q').value=link;run({push:false})}else if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
 }
 start();
 </script>
