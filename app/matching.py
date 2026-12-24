@@ -693,6 +693,9 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # only half of an air conditioner
     if CONSOLE_WORDS & qwords and not CONTROLLERS & qwords and re.search(r"\bwireless controller\b|\bdock(?:ing)? station\b", text) and "cu" not in words:
         return True  # "Xbox Series X/S - Wireless Controller - Mineral Camo"
+    if "dualsense" in qwords and not {"charging", "station", "statie", "stand", "dock", "piese", "suport"} & qwords and (re.search(r"\b(?:charging (?:station|dock|stand)|statie (?:de )?incarcare|(?:pillow |wall )?stand)\b", text) and not CONTROLLERS & set(words)
+                                  or "piese" in words or "kituri" in words):
+        return True  # "DualSense Charging Station", "Lot 19 kituri piese reparatii controller DualSense"
     if words[:1] and words[0] in LEADING_PARTS and words[0] not in qwords or re.search(r"\(\s*(?:pentru\s+)?piese\s*\)", title, re.I):
         return True  # "Furtun Aquastop Beko Masina de spalat vase", "Masina de spalat Beko (piese)"
     if "dock" in words[:2] and "dock" not in qwords or "headshell" in words and "headshell" not in qwords or words[:1] == ["difuzor"] and "dyson" in qwords or words[:3] == ["bambu", "lab", "ams"] and "ams" not in qwords:

@@ -577,3 +577,12 @@ def test_vacuum_brushes_and_toys_are_not_the_product():
     assert not ok("Perie Xiaomi Robot Vacuum S10/S12/X20", "xiaomi robot vacuum x20") and ok("Xiaomi Robot Vacuum X20 +", "xiaomi robot vacuum x20")
     assert not ok("Casdon: Scaun auto roz pentru păpuși copii", "scaun auto copii") and ok("Scaun auto copii SK3000 Albastru", "scaun auto copii")
     assert ok("Papusa Barbie Dreamhouse", "papusa barbie")
+
+
+def test_dualsense_is_the_controller():
+    import matching as m
+    ok = lambda title, q: m.reject_reason(title, q, False) is None
+    for title in ("DualSense Charging Station Sony PlayStation 5", "DualSense PS5 Pillow Stand Supporto", "Lot 19 kituri complete piese reparatii controller PS5 DualSense"):
+        assert not ok(title, "dualsense"), title
+    assert ok("Controler dualsense & dock incarcare PlayStation V", "dualsense") and ok("Controller Sony DualSense PS5 Wireless Alb", "dualsense")
+    assert ok("DualSense Charging Station Sony PlayStation 5", "dualsense charging station")

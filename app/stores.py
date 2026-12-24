@@ -98,6 +98,16 @@ def _product_links(el) -> list:
     return [a for a in el.find_all("a", href=True) if not _SKIP_LINK.search(a["href"])]
 
 
+TWICE = re.compile(r"(\S.{3,60}?) \1(?= \S)", re.I)
+
+
+def said_once(title: str) -> str:
+    """Some stores put the category before a name that already starts with it: "Smartwatch Smartwatch Garmin"."""
+    title = " ".join(title.split())
+    twice = TWICE.match(title)
+    return title[twice.end(1) + 1:] if twice else title
+
+
 def _link_title(a) -> str:
     t = a.get_text(" ", strip=True)
     if len(t) < 8:
@@ -274,7 +284,7 @@ def parse_shopmania_offers(html: str, base: str) -> list[dict]:
             shipping = 0.0
         else:
             shipping = parse_price(ship_txt) if re.search(r"\d", ship_txt) else None
-        out.append({"store": (logo.get("alt") if logo else None) or "?", "title": name.get_text(" ", strip=True),
+        out.append({"store": (logo.get("alt") if logo else None) or "?", "title": said_once(name.get_text(" ", strip=True)),
                     "price": price, "shipping": shipping,
                     "total": round(price + shipping, 2) if shipping is not None else None,
                     "stock": _text(r.select_one(".offer-availability")), "url": base})
@@ -940,9 +950,6 @@ def is_json(platform: str) -> bool:
     return PLATFORMS.get(platform, {}).get("json", False)
 
 
-TWICE = re.compile(r"(\S.{3,60}?) \1(?= \S)", re.I)
-
-
 def parse_store(platform: str, body: str, url: str) -> list[dict]:
     """The platform parser, and if it finds nothing in an HTML page, the generic parser."""
     cfg = PLATFORMS.get(platform) or PLATFORMS["generic"]
@@ -955,9 +962,6 @@ def parse_store(platform: str, body: str, url: str) -> list[dict]:
             continue
         if i.get("image") and not _is_web_link(i["image"]):
             i["image"] = None
-        # some stores put the category before a name that already starts with it: "Smartwatch Smartwatch Garmin"
-        title = " ".join(str(i["title"]).split())
-        twice = TWICE.match(title)
-        i["title"] = title[twice.end(1) + 1:] if twice else title
+        i["title"] = said_once(str(i["title"]))
         out.append(i)
     return out
