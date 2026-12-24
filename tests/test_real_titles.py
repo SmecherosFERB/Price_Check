@@ -1155,3 +1155,10 @@ def test_an_oven_is_not_a_microwave(title, query, ok):
 ])
 def test_bedding_fittings_and_food_with_vitamins(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("query", ["chitara acustica", "lanseta crap", "masina de cusut", "tesatura bumbac", "caserola termica", "patina de gheata", "obiective nikon",
+                                   "dinte de lapte", "creatina monohidrat", "ventilatoare pc", "lumanare parfumata", "statii de incalcat", "banc de lucru", "sireturi albe", "teava cupru"])
+def test_words_seen_in_shop_titles_are_not_typos(query):
+    from matching import correct_query
+    assert correct_query(query, {"crop": 9, "acoustics": 9, "tastatura": 50, "castrol": 9, "razer": 90, "dinti": 9, "bani": 9, "seturi": 9, "tava": 30}) == query

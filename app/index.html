@@ -547,6 +547,8 @@ function setProgress(done,total,text){$('prog').classList.toggle('on',done<total
 function onEvent(ev){
   if(ev.type==='start'){setProgress(0,ev.total_stores,`Searching ${pl(ev.total_stores,'store','stores')}…`);return}
   const done=ev.total_stores-ev.remaining;
+  // the corrected text finds nothing: what was typed was no mistake ("lanseta crap" is not "crop")
+  if(ev.type==='final'&&ev.corrected_from&&!ev.offers.length&&ev.stores.some(s=>!s.error)){exactNext=true;$('q').value=ev.corrected_from;run({push:false});return}
   setProgress(done,ev.total_stores,ev.type==='final'?`Done: ${pl(ev.total,'offer','offers')} from ${pl(ev.summary.stores_with_offers,'store','stores')}`:`${done} of ${ev.total_stores} stores have answered…`);
   state.data=ev; render();
 }
