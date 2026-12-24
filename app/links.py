@@ -46,6 +46,8 @@ def name_from_link(link: str) -> str | None:
         return None
     if at and segments[at - 1][0] in BRANDS and len(segments[at - 1]) == 1 and segments[at - 1][0] not in words:
         words = segments[at - 1] + words  # /tablete/samsung/galaxy-tab-s9
+    # "marimea-4-9-14-kg-180-bucati": the weight of the child and the size of the pack are not the name
+    words = re.sub(r" \d+(?: \d+)? ?kg\b(?= \d+ ?(?:buc|bucati)\b|$)| \d+ ?(?:buc|bucati)\b", "", " ".join(words)).split()
     if re.fullmatch(r"20[12]\d", words[0]):
         words = words[1:]
     if (ACCESSORY_WORDS | {"baza", "incarcator", "incarcatoare"}) & set(words[:4]):  # what it is matters more than what it is for

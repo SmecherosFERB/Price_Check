@@ -406,7 +406,7 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
             if not (re.fullmatch(r"\d{1,2}e?", w) or w in VARIANT_WORDS or w == group[0]):
                 break
     # sizes: "pampers 4" finds "Pampers Active Baby marimea 4", "Pampers Pants nr. 4"
-    if len(group) == 2 and re.fullmatch(r"\d{1,2}", group[1]) and any(w.startswith(group[0]) for w in words) and any(
+    if len(group) == 2 and re.fullmatch(r"\d{1,2}", group[1]) and (group[0] in SIZE_WORDS or any(w.startswith(group[0]) for w in words)) and any(
             a in SIZE_WORDS and b == group[1] or b == "nr" + group[1] for a, b in zip([""] + words, words)):
         return True
     # "HyperX Cloud 3" = "Cloud III"

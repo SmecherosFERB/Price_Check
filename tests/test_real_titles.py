@@ -609,3 +609,11 @@ def test_services_and_garages_are_not_the_machine():
         assert reject_reason(title, q, False), title
     assert reject_reason("Masina Tuns Iarba Einhell GC-ET 4530 Rosu", "masina de tuns iarba", False) is None
     assert reject_reason("Garaj metalic 3x5 m", "garaj metalic", False) is None
+
+
+def test_a_pack_pasted_as_a_link():
+    from links import name_from_link
+    assert name_from_link("https://www.x.ro/pampers-active-baby-marimea-4-9-14-kg-180-bucati") == "pampers active baby marimea 4"
+    assert name_from_link("https://www.x.ro/masina-de-spalat-rufe-samsung-ww90t-9-kg/pd/X/").startswith("samsung ww90t")
+    assert reject_reason("Scutece Pampers Active Baby Nr 4, 9-14 kg, 132 de bucati", "pampers active baby marimea 4", False) is None
+    assert reject_reason("Scutece Pampers Active Baby Nr 5, 11-16 kg", "pampers active baby marimea 4", False)
