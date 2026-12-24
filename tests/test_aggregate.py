@@ -123,3 +123,13 @@ def test_old_generations_of_a_laptop_are_not_copies(monkeypatch, tmp_path):
     opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx"}}
     d = appmod.aggregate("thinkpad t14", {"shop": {"items": shop}, "olx": {"items": ads}}, opts, appmod.db.DEFAULT_SETTINGS, {})
     assert [o["price"] for o in d["offers"] if o["suspect"]] == [90]
+
+
+def test_one_expensive_store_does_not_make_a_new_one_suspect(monkeypatch, tmp_path):
+    """Seen live: the Amazfit GTR 4 at 2034 RON in the only store with stock, new ones sold by people at 500."""
+    import app as appmod
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx"}}
+    d = appmod.aggregate("amazfit gtr 4", {"shop": {"items": [_item("Ceas Smartwatch Amazfit GTR 4 46mm", 2034, "shop", 1)]},
+                                           "olx": {"items": [_item("Ceas Amazfit GTR 4 nou, neutilizat", 500, "olx", 1), _item("Amazfit GTR 4 nou", 90, "olx", 2)]}},
+                         opts, appmod.db.DEFAULT_SETTINGS, {})
+    assert [o["price"] for o in d["offers"] if o["suspect"]] == [90]

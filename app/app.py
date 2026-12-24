@@ -550,7 +550,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         o["suspect"] = bool(m and o["price"] < m * ratio)
         # copies: "AirPods Pro 3" at 90 RON when stores ask 1190. The ads around it are just as false, so stores decide.
         # A used product may be cheap, a sealed one is not
-        if o["sh"] and new_price and o["price"] < new_price * (0.25 if SEALED.search(o["title"]) else floor):
+        if o["sh"] and new_price and o["price"] < new_price * ((0.25 if med else 0.15) if SEALED.search(o["title"]) else floor):
             o["suspect"] = True
         if lists_models(o["title"], q):
             o["several"] = o["suspect"] = True
