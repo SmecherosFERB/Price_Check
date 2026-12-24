@@ -1124,6 +1124,7 @@ async def api_trend(q: str = Query(..., max_length=120)):
 async def api_stores():
     return [{"id": s["id"], "name": s["name"], "color": s["color"], "verified": bool(s["verified"]),
              "comparator": bool(s["comparator"]), "kind": s.get("kind") or "shop",
+             "delivery": s.get("delivery"), "free_from": s.get("free_from"),
              "paused": (s["cooldown_until"] or 0) > time.time()} for s in db.stores(enabled_only=True)]
 
 
@@ -1218,6 +1219,15 @@ def check_store_fields(body: dict, new: bool):
         body["search_url"] = url
     if "kind" in body:
         body["kind"] = "sh" if body["kind"] == "sh" else "shop"
+    for k, text in (("delivery", "The delivery cost"), ("free_from", "The amount for free delivery")):
+        if k in body:
+            value = str(body[k] if body[k] is not None else "").strip().replace(",", ".")
+            try:
+                body[k] = round(float(value), 2) if value else None
+            except ValueError:
+                raise HTTPException(400, f"{text} should be a number") from None
+            if body[k] is not None and not 0 <= body[k] <= 100000:
+                raise HTTPException(400, f"{text} should be between 0 and 100000")
     if body.get("color") and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", str(body["color"])):
         raise HTTPException(400, "The color must look like #1A73E8")
 
@@ -1380,7 +1390,7 @@ async def admin_clear_searches():
 
 def backup_data() -> dict:
     keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin",
-            "kind", "verified")
+            "kind", "verified", "delivery", "free_from")
     return {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
             "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()],
             "saved_offers": [{k: o[k] for k in ("q", "url", "title", "store", "image", "price", "sh", "note")} for o in db.saved_offers()],

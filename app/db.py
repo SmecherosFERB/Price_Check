@@ -142,6 +142,9 @@ def _migrate(c: sqlite3.Connection):
     if "asked" not in cols:  # in how many searches the store answered, and in how many it had the searched product
         c.execute("ALTER TABLE stores ADD COLUMN asked INTEGER DEFAULT 0")
         c.execute("ALTER TABLE stores ADD COLUMN useful INTEGER DEFAULT 0")
+    if "delivery" not in cols:  # what delivery costs in that store, and the amount from which it is free
+        c.execute("ALTER TABLE stores ADD COLUMN delivery REAL")
+        c.execute("ALTER TABLE stores ADD COLUMN free_from REAL")
     c.execute("CREATE INDEX IF NOT EXISTS searches_ts ON searches(ts)")
     cols = {r[1] for r in c.execute("PRAGMA table_info(watches)")}
     if "notified" not in cols:  # the last price we sent an alert for, and the stores missing at the last check
@@ -270,7 +273,7 @@ def admin_password_is_default() -> bool:
 # ---------- stores ----------
 
 STORE_FIELDS = ("name", "search_url", "platform", "color", "enabled", "verified", "comparator", "homepage", "notes",
-                "kind")
+                "kind", "delivery", "free_from")
 
 
 # old addresses of the built-in stores, replaced automatically at startup (only if the admin did not change them)
@@ -340,7 +343,7 @@ def add_store(data: dict) -> dict:
       (sid, data["name"], data["search_url"], data["platform"], data.get("color") or "#607D8B",
        int(data.get("verified", False)), int(data.get("comparator", False)), data.get("homepage"),
        data.get("notes"), time.time(), "sh" if data.get("kind") == "sh" else "shop"))
-    return store(sid)
+    return update_store(sid, {k: data[k] for k in ("delivery", "free_from") if k in data})
 
 
 def update_store(store_id: str, data: dict) -> dict | None:

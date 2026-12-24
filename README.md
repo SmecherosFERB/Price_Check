@@ -22,6 +22,8 @@ To update: in Dockge, press **Update** on the stack.
 - **Paste a product link** from any store: the app reads the name from the address and searches for it everywhere else.
 - **"Find in PretRadar" button:** drag it from the first page to the bookmarks bar; pressed on a product page of any store, it
   searches for that product here. On a phone with the app installed (needs https), use Share → PretRadar.
+- **Price with delivery:** fill in the delivery cost of a store (and the amount from which it is free) in Admin → Stores → Edit; its
+  offers then show the total, and the list can be sorted by it. Stores without a cost are sorted by the price alone.
 - **Quick filters** above the list: storage, size, color, condition and new ads, each with its number of offers.
 - **Save / Hide on every offer:** saved offers stay on the first page with a note, the price change since then and, for ads, a
   "Still there?" button that tells whether the ad was taken down; hidden ones

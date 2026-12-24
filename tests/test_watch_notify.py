@@ -205,3 +205,25 @@ def test_daily_backup_is_kept_a_week_and_can_be_restored(monkeypatch, tmp_path):
     for w in db.watches():
         if w["q"] == "backup product":
             db.delete_watch(w["id"])
+
+
+def test_delivery_cost_of_a_store():
+    from fastapi.testclient import TestClient
+    with TestClient(appmod.app) as c:
+        sid = c.get("/api/stores").json()[0]["id"]
+
+        def put(**b):
+            return c.put(f"/api/admin/stores/{sid}", json=b)
+
+        def of():
+            s = next(s for s in c.get("/api/stores").json() if s["id"] == sid)
+            return s["delivery"], s["free_from"]
+
+        assert put(delivery="19,99", free_from="250").status_code == 200 and of() == (19.99, 250)
+        assert put(name="Same").status_code == 200 and of() == (19.99, 250)  # untouched when not sent
+        for bad in ("abc", "-5", "nan", "1e9"):
+            assert put(delivery=bad).status_code == 400
+        saved = c.get("/api/admin/export").json()
+        assert put(delivery="", free_from=None).status_code == 200 and of() == (None, None)
+        assert c.post("/api/admin/import", json={"stores": saved["stores"]}).status_code == 200 and of() == (19.99, 250)
+        put(delivery="", free_from="")

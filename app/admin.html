@@ -328,11 +328,13 @@ function editStore(s){
     <div class="field full"><label>Search address</label><input type="text" id="eUrl" value="${esc(s.search_url)}"><div class="help">You can paste a search link directly (e.g. https://altex.ro/cauta/?q=SAMSUNG). {q+} = where the searched word goes.</div></div>
     <div class="field"><label>Color</label><input type="text" id="eColor" value="${esc(s.color)}"></div>
     <div class="field"><label>Type</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>Store</option><option value="sh" ${s.kind==='sh'?'selected':''}>Second hand (classified ads)</option></select></div>
+    <div class="field"><label for="eDel">Delivery cost (RON)</label><input type="text" inputmode="decimal" id="eDel" value="${esc(s.delivery??'')}" placeholder="not known"></div>
+    <div class="field"><label for="eFree">Free delivery from (RON)</label><input type="text" inputmode="decimal" id="eFree" value="${esc(s.free_from??'')}" placeholder="never"></div>
     <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
     <div class="field full"><label>Notes</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
     <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Save</button><button class="ghost" onclick="closeModal()">Cancel</button></div>`;
   openModal();
-  $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value,kind:$('eKind').value}});
+  $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value,kind:$('eKind').value,delivery:$('eDel').value,free_from:$('eFree').value}});
     closeModal();toast('Saved');loadStores()}catch(e){toast(e.message,true)}};
 }
 
