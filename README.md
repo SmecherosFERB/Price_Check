@@ -24,6 +24,8 @@ To update: in Dockge, press **Update** on the stack.
 - **Save / Hide on every offer:** saved offers stay on the first page with a note and the price change since then; hidden ones
   never come back in that search (undo from the hidden list or from Admin → Overview).
 - **New ad** badge on second-hand ads that were not there when you searched for the product on an earlier day.
+- **Near you:** write your city in the Second hand list; ads from there are always shown, even over the per-store limit, and have
+  their own filter.
 - **Link button:** copies a link that opens the same search with the same options and filters.
 - **Fixes typos:** "samsng galaxi s24" is searched as "samsung galaxy s24" (with a link for the exact text).
 - **Short names work:** "ip 15 pro", "s25u", "mbp 14 m4", "sony xm5" are searched under their full names.

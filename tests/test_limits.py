@@ -152,3 +152,10 @@ def test_vtex_stores_refuse_some_signs():
     from stores import build_url
     assert "ft=synology%20ds224&" in build_url("https://www.f64.ro/api/catalog_system/pub/products/search/?ft={q}&_from=0", "synology ds224+")
     assert build_url("https://altex.ro/cauta/?q={q+}", "ds224+").endswith("ds224%2B")
+
+
+def test_ads_from_the_users_city_pass_the_per_store_limit():
+    items = [{**_item(f"Canon EOS R10 {n}", 3000 + n, n), "location": place} for n, place in enumerate(("Iași", "Oradea, Bihor", "Bucuresti", "Cluj-Napoca", "Oradea"))]
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 1, "limit": 30, "sh_ids": {"a"}, "near": "Cluj, iasi,ab"}
+    d = appmod.aggregate("canon eos r10", {"a": {"items": items}}, opts, db.DEFAULT_SETTINGS, {})
+    assert [(o["location"], bool(o.get("near"))) for o in d["offers"]] == [("Iași", True), ("Oradea, Bihor", False), ("Cluj-Napoca", True)]

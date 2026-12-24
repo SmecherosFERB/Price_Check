@@ -535,8 +535,16 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         uniq = merged
 
     # per-store slots go first to in-stock offers with a credible price
+    # (ads from the user's own city are always shown)
+    near = [" " + n for n in (norm(x) for x in str(opts.get("near") or "").split(",")[:10]) if len(n) >= 3]
+    for o in uniq if near else ():
+        if o["sh"] and any(n in " " + norm(o.get("location") or "") for n in near):
+            o["near"] = True
     per, capped = {}, []
     for o in sorted(uniq, key=lambda o: (o["out_of_stock"], o["suspect"], o["price"])):
+        if o.get("near"):
+            capped.append(o)
+            continue
         per[o["store_id"]] = per.get(o["store_id"], 0) + 1
         if opts["per_store"] and per[o["store_id"]] > opts["per_store"]:
             hidden.append({**o, "reason": "over per-store limit"})
@@ -562,6 +570,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         o["tags"] = {k: v for k, v in variant_tags(o["title"]).items() if k not in asked_tags}
         if o.get("sh_state"):
             o["tags"]["cond"] = o["sh_state"]
+        if o.get("near"):
+            o["tags"]["near"] = "Near you"
     broader = relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None)
     shown = capped[:opts["limit"]]
     tops = {v["url"] for v in split.values()}
@@ -703,7 +713,7 @@ async def api_link(url: str = Query(..., max_length=2000)):
 async def api_search(request: Request, q: str = Query(..., min_length=2, max_length=120), limit: int | None = None,
                      per_store: int | None = None, accessories: bool | None = None, refurb: bool | None = None,
                      in_stock: bool | None = None, stores: str = "", stream: bool = False, fresh: bool = False,
-                     exact: bool = False, sh: bool = False, sh_stores: str = "", shops: bool = True):
+                     exact: bool = False, sh: bool = False, sh_stores: str = "", shops: bool = True, near: str = Query("", max_length=200)):
     q, limits = split_limits(q)
     typed = clean_query(q, expand=False)
     q = typed if exact else clean_query(q)
@@ -716,6 +726,7 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
         raise HTTPException(429, "Too many searches in a minute. Please try again a little later.")
     opts = parse_opts(limit, per_store, accessories, refurb, in_stock, settings)
     opts["limits"] = limits
+    opts["near"] = near
     chosen = choose_stores(stores, sh, sh_stores, shops)
     if not chosen:
         raise HTTPException(400, "No store or second-hand site is selected.")

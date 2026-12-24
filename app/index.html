@@ -113,6 +113,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .xbtn[aria-pressed=true]{color:var(--good);font-weight:600}
 .so{display:flex;justify-content:space-between;gap:14px;padding:11px 16px}.so+.so{border-top:1px solid var(--line)}.so .st{min-width:0;flex:1}.sp{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;font-size:13px}.sp b{font-size:15px}
 .so .note{width:100%;height:24px;min-height:0;border:0;border-bottom:1px solid transparent;border-radius:0;background:none;padding:0;color:var(--mut);font-size:12.5px;box-shadow:none}.so .note:hover,.so .note:focus{border-bottom-color:var(--line2)}
+.pop .hint,.near{white-space:normal}.near{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 10px 8px;font-size:12.5px}.pop .near label{font-weight:550;padding:0}.near input{width:100%;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--txt);font:inherit}.near .hint{padding:0}
 .nads{display:grid;gap:3px;font-size:12.5px;min-width:0}.nads span{color:var(--sh);font-weight:600}.nads a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);text-decoration:none}.nads a:hover{text-decoration:underline}
 .ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mut);cursor:pointer}.ck input{width:15px;height:15px;min-height:0;margin:2px 0 0;flex:none}
 .lims{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;color:var(--mut);font-size:13px}.lims b{color:var(--txt);font-weight:550;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 9px}
@@ -357,6 +358,7 @@ function sitesPop(pop,count,sites,get,set,head,presets){
       sites.map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${all||sel.has(s.id)?'checked':''}>${storeRow(s)}</label>`).join('');
   };
   pop.onchange=e=>{
+    if(e.target.id==='near'){LS.set('near',e.target.value.trim());pop.dispatchEvent(new CustomEvent('near'));return}
     const ids=[...pop.querySelectorAll('input:checked')].map(x=>x.value), v=e.target.value;
     if(!ids.length){e.target.checked=true;return}  // at least one; the switch turns the whole section off
     set(new Set(ids.length===sites.length?[]:ids)); draw(); pop.querySelector(`input[value="${CSS.escape(v)}"]`)?.focus();
@@ -364,9 +366,10 @@ function sitesPop(pop,count,sites,get,set,head,presets){
   pop.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const i=b.dataset.p;set(new Set(presets[i][1]()));draw();pop.querySelector(`[data-p="${i}"]`).focus()};
   draw();
 }
+$('shPop').addEventListener('near',()=>{renderShPop();if($('sh').checked&&(state.data||ctrl))run()});
 function renderShPop(){
   sitesPop($('shPop'),$('shCount'),SH,()=>shSelected,s=>{plainUrl();shSelected=s;LS.set('shStores',[...s])},
-    '<div class="hint">Second-hand ad sites. They are searched only when the Second hand switch is on.</div>',[['All',()=>[]]]);
+    '<div class="hint">Second-hand ad sites. They are searched only when the Second hand switch is on.</div><div class="near"><label for="near">Your city or county</label><input type="text" id="near" maxlength="100" autocomplete="off" placeholder="e.g. Cluj, Oradea" value="'+esc(LS.get('near',''))+'"><span class="hint">Ads from there are always shown, even over the per-store limit.</span></div>',[['All',()=>[]]]);
 }
 function renderStoresPop(){
   sitesPop($('storesPop'),$('storesCount'),STORES,()=>selected,s=>{plainUrl();selected=s;LS.set('stores',[...s])},'',
@@ -466,6 +469,7 @@ async function run({push=true,quiet=false}={}){
   if(selected.size)p.set('stores',[...selected].join(','));
   if(!$('shopsOn').checked)p.set('shops',0);
   if($('sh').checked){p.set('sh',1);if(shSelected.size)p.set('sh_stores',[...shSelected].join(','))}
+  if($('sh').checked&&LS.get('near',''))p.set('near',LS.get('near',''));
   if(exact)p.set('exact',1);
   const failed=m=>{
     const kept=state.data?.offers.length; if(state.data){state.data.remaining=0;render()}
@@ -530,7 +534,7 @@ function visible(d){
   const range=priceRange(), words=plain(state.filter).split(/\s+/).filter(Boolean);
   return d.offers.filter(o=>(state.kind==='all'||(state.kind==='sh')===!!o.sh)
     &&Object.entries(state.tags).every(([k,v])=>o.tags?.[k]===v)
-    &&(!words.length||(t=>words.every(w=>t.includes(w)))(plain(o.title+' '+o.store)))
+    &&(!words.length||(t=>words.every(w=>t.includes(w)))(plain(o.title+' '+o.store+' '+(o.location||''))))
     &&(!range.min||o.price>=range.min)&&(!range.max||o.price<=range.max)).sort(SORTS[state.sort]||SORTS.price);
 }
 const short=e=>/paused/.test(e)?'paused':/blocked/.test(e)?'blocked':/timed out|slow/.test(e)?'timeout':/404/.test(e)?'wrong address':/limit/.test(e)?'limit reached':'error';
@@ -551,7 +555,7 @@ function rowHtml(o,d){
           ${o.is_new?'<span class="b best" title="It was not there when this product was last searched, on an earlier day">New ad</span>':''}${o.out_of_stock?'<span class="b oos">Out of stock</span>':''}${o.colors>1?`<span title="The same offer also exists in other colors, at the same price">+${o.colors-1} ${o.colors===2?'color':'colors'}</span>`:''}
           ${o.sh?`<span class="b sh" title="Second-hand ad${o.sh_state?' · condition: '+esc(o.sh_state):''}">Second hand${o.sh_state?', '+esc(o.sh_state.toLowerCase()):''}</span>`:o.refurbished?'<span class="b ref">Refurbished</span>':''}
           ${o.via?`<span class="b via" title="The store did not answer just now; the price is the one shown on ${esc(o.via)}. The link goes to ${esc(o.via)}.">via ${esc(o.via)}</span>`:''}
-          ${o.location?`<span>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="The price in the ad; converted to RON at the current exchange rate">(${esc(o.orig_price)})</span>`:''}
+          ${o.location?`<span${o.near?' class="b sh" title="From the city or county you chose"':''}>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="The price in the ad; converted to RON at the current exchange rate">(${esc(o.orig_price)})</span>`:''}
           ${o.several?'<span class="b sus" title="The ad lists several models with one price, which may not be the price of the one you search for.">Several models</span>':o.suspect?'<span class="b sus" title="The price is far below the other offers. It may be an accessory, another model or a mistake.">Check the price</span>':''}
           ${lowNow?'<span class="b low">30-day low</span>':''}${drop>=3?`<span class="b low" title="Compared with the highest price seen in the last 30 days (${fmt(h.max)} RON)">↓ ${drop}%</span>`:''}
           ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn sv" aria-pressed="${SAVED.has(o.url)}" title="Keep this offer on the first page">${SAVED.has(o.url)?'Saved':'Save'}</button><button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></div></div>
@@ -586,12 +590,12 @@ function trendHtml(d){
   return `<div class="lims">${t.map(x=>`<span class="tr">${say(x)}</span>`).join('')}<button type="button" class="hist" id="trendBtn">Price history</button></div>`;
 }
 let shownList=[];
-const TAG_NAMES={storage:'Storage',size:'Size',color:'Color',cond:'Condition',ad:'Ads'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
+const TAG_NAMES={storage:'Storage',size:'Size',color:'Color',cond:'Condition',near:'Place',ad:'Ads'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
 /** Versions found among the offers ("128 GB 12 · 256 GB 7"), each with its lowest price in the tooltip; one press keeps only that version. */
 function tagsHtml(d){
   const groups=Object.keys(TAG_NAMES).map(k=>{
     const m=new Map(); for(const o of d.offers){const t=o.tags?.[k];if(!t)continue;const x=m.get(t)||{n:0,low:Infinity};x.n++;if(!o.out_of_stock&&!o.suspect)x.low=Math.min(x.low,o.price);m.set(t,x)}
-    if(m.size<(k==='ad'?1:2)&&!state.tags[k])return '';
+    if(m.size<(k==='ad'||k==='near'?1:2)&&!state.tags[k])return '';
     const l=[...m].sort((a,b)=>k==='color'?b[1].n-a[1].n:tagNum(a[0])-tagNum(b[0])).slice(0,8);
     return `<span class="tg"><span>${TAG_NAMES[k]}</span>${l.map(([t,x])=>`<button type="button" data-tag="${k}" data-v="${esc(t)}" aria-pressed="${state.tags[k]===t}" title="${x.low<Infinity?`from ${fmt(x.low)} RON`:'only out of stock or doubtful prices'}">${esc(t)} <i>${x.n}</i></button>`).join('')}</span>`}).join('');
   return groups&&d.offers.length>3?`<div class="tags">${groups}</div>`:'';
@@ -760,7 +764,7 @@ async function copyLink(){
     try{if(document.execCommand('copy')){closeModal();snack('Link copied, with the options and filters.')}}catch{}}
 }
 function downloadCsv(){
-  const rows=[['Store','Product','Price (RON)','Old price','Stock','Seller','Link'],...shownList.map(o=>[o.store,o.title,o.price,o.old_price??'',o.stock??'',o.seller??'',o.url])];
+  const rows=[['Store','Product','Price (RON)','Old price','Stock','Seller','Location','Condition','Link'],...shownList.map(o=>[o.store,o.title,o.price,o.old_price??'',o.stock??'',o.seller??'',o.location??'',o.sh_state??'',o.url])];
   const cell=v=>{let t=String(v);if(typeof v==='string'&&/^[=+\-@\t]/.test(t))t="'"+t;return `"${t.replace(/"/g,'""')}"`};  // a title must not run as an Excel formula
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download=`pretradar-${state.data.query.replace(/\W+/g,'-')}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
