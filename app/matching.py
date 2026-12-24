@@ -134,6 +134,10 @@ def norm(text: str) -> str:
     text = re.sub(r"\btab s ?(\d{1,2})[.,](\d)\b", r"tab s \1p\2inch", text)  # "Galaxy Tab S 10.5" (2014) is not the Tab S10
     text = re.sub(r"\bms ?(\d{3}) ?c\b", r"ms \1", text)  # Stihl "MS 180C"
     text = re.sub(r"\b(\d{2,3})(?:x| x )(\d{2,3})(?: ?cm\b)?(?![\d.]| ?(?:x|mm|gb))", r"\1x\2", text)  # "160 x 200 cm"
+    text = re.sub(r"\b([12]\d5|3[0-3]5)[ /.-]{1,2}([3-8][05])(?:[ /.-]{0,2}z?r[ /]?|/)(1[3-9]|2[0-4])c?\b", r"\1\2r\3", text)  # tyres: "205/55 R16"
+    text = re.sub(r"\bse(?=20\d\d\b)", "se ", text)  # "iPhone SE2022"
+    if "aer cond" in text and "btu" not in text:
+        text = re.sub(r"\b(9000|12000|18000|24000)\b", r"\1 btu", text)
     text = re.sub(r"\bframe (43|50|55|65|75|85)\b(?! ?inch)", r"frame \1inch", text)  # the sizes of the Samsung Frame TV
     text = re.sub(r"\b(?:qe|ue|gq|tq)?(43|50|55|65|75|85)(ls\d\d\w*)", r"\1inch \2", text)  # "QE55LS03HW"
     text = re.sub(r"\bsonicare (?:series )?(?:diamond ?clean )?(?:series )?(?=\d{4}\b)", "sonicare ", text)
@@ -298,7 +302,7 @@ def has_digit(tok: str) -> bool:
 
 def is_spec(tok: str) -> bool:
     """"55inch", "256gb", "9kg": a specification, not a model."""
-    return bool(re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE + r"|\d{2,3}x\d{2,3}", tok))
+    return bool(re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE + r"|\d{2,3}x\d{2,3}|\d{5}r\d\d", tok))
 
 
 # "televizor lg oled 55", "monitor dell 27": the number is the screen size, not part of the model name
@@ -508,7 +512,9 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
             return True
     if "saltea" in qwords and not {"pat", "topper"} & qwords and {"pat", "topper", "protectie", "cearceaf", "somiera"} & set(words[:2]):
         return True
-    if words[:2] == ["screen", "guard"]:
+    if words[:2] == ["screen", "guard"] or words[:4] == ["b", "and", "w", "typ"]:  # B&W cases: "B-AND-W Typ 1000 GoPro Hero 12"
+        return True
+    if words[:1] and words[0] in {"ssd", "hdd"} and {"steam", "ps4", "ps5", "xbox"} & qwords and not {"ssd", "hdd"} & qwords:
         return True
     if {"synology", "qnap"} & qwords and {"memorie", "ram", "hdd", "sertar", "caddy", "tray"} & set(words[:2]):
         return True
@@ -613,7 +619,8 @@ def is_other_product_with(title: str, query: str) -> bool:
     own = searched_accessory(query)
     if own and "cu" in words and own & set(words) and not own & set(words[:words.index("cu")]) and words[0] not in own:
         return True  # "iPhone 15 128GB + husa" when a case is searched
-    if len({min(SYNONYMS.get(w, {w})) for w in HOUSEHOLD & set(words)}) >= 3 and len(HOUSEHOLD & qwords) <= 1 and "robot" not in qwords:
+    household = HOUSEHOLD & set(words) - ({"plita", "cuptor"} if "aragaz" in words else set())  # a cooker has its own hob and oven
+    if len({min(SYNONYMS.get(w, {w})) for w in household}) >= 3 and len(HOUSEHOLD & qwords) <= 1 and "robot" not in qwords:
         return True
     if words[:1] and words[0] in APPLIANCES and words[0] not in qwords and "cu" in words[1:]:
         at = words.index("cu")  # "Airfryer Star-Light + Cuptor microunde", "Masina de spalat cu uscator"
@@ -808,7 +815,7 @@ CATEGORY_WORDS = {"telefon", "telefoane", "smartphone", "mobil", "casti", "lapto
 BRANDS = {"apple", "samsung", "xiaomi", "huawei", "honor", "oppo", "realme", "oneplus", "motorola", "nokia", "google",
           "sony", "microsoft", "nintendo", "lenovo", "asus", "acer", "dell", "hp", "msi", "gigabyte", "logitech", "razer",
           "canon", "nikon", "fujifilm", "panasonic", "gopro", "dji", "garmin", "philips", "jbl", "bose", "sennheiser",
-          "lg", "tcl", "hisense", "dyson", "bosch", "anker", "huawei", "vivo", "nothing"}
+          "lg", "tcl", "hisense", "dyson", "bosch", "anker", "huawei", "vivo", "nothing", "lensbaby"}
 
 
 # product lines that tell the brand by themselves: "Galaxy S24" for "samsung galaxy s24"
