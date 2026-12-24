@@ -330,7 +330,7 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
 SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"polizor", "flex"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
-                  {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
+                  {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"gimbal", "stabilizator"}, {"perna", "pernuta", "perne"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
                   {"aspirator", "aspiratoare", "aspirare", "vacuum"},
@@ -553,7 +553,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "covor", "covoras", "sine", "incalzire", "controler", "banc", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "cutit", "covor", "covoras", "sine", "incalzire", "controler", "banc", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -609,6 +609,7 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
 COMPONENT_QUERY = re.compile(r"\b(rtx|gtx|radeon|geforce|ryzen|threadripper|rx \d{4}|i[3579] \d{4,5}\w*|core ultra|"
                              r"ssd|nvme|ddr[45]|9[789]0 (?:pro|evo)|8[67]0 (?:evo|qvo))\b")
 KEEPSAKES = {"martisor", "brosa", "pin", "insigna", "figurina", "breloc", "tricou", "cana", "sticker", "abtibild", "poster", "tablou", "felicitare", "puzzle", "cercei", "pandantiv"}
+FOR_A_PHONE = {"lampa", "minitrepied", "trepied", "casca", "microfon", "stabilizator", "gimbal", "lentila", "ventilator", "imprimanta", "priza", "cabina", "agenda"}
 IN_AQUARIUM = {"pietre", "piatra", "pietris", "planta", "plante", "pesti", "peste", "lampa", "lampi", "pompa", "filtru", "decor", "decoratiune", "nisip", "hrana",
                "incalzitor", "termometru", "sifon", "fundal", "alge", "melci", "creveti", "sol", "substrat", "curatare"}
 BOILER_PARTS = {"placa", "pompa", "vas", "vana", "schimbator", "senzor", "ventilator", "rezistenta", "anod", "termostat", "arzator", "presostat", "robinet"}
@@ -756,6 +757,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # "Martisor Brosa Chitara Electrica"
     if "kvm" in words and "kvm" not in qwords and "monitor" in qwords:
         return True  # "KVM Switch 2 PC 3 Monitoare"
+    if "telefon" in qwords and "telefon" in words and not FOR_A_PHONE & qwords and FOR_A_PHONE & set(words[:words.index("telefon")]):
+        return True  # "Ulanzi M02 Lampa LED Telefon", "Casca galena de telefon fix"
     if "acvariu" in qwords and "acvariu" in words and (IN_AQUARIUM - qwords) & set(words[:words.index("acvariu")]):
         return True  # "Pietre decor acvariu", "Pompa aer acvariu"
     if is_part(words, qwords):
@@ -817,7 +820,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if any(w.startswith("inchiri") for w in words) or ({"purificator"} & qwords and "filtru" in words and "filtru" not in qwords
                                                        and nxt_is(words, words.index("filtru"), "antibacterian", "anti", "standard", "rezerva")):
         return True  # "Dezumidificator de inchiriat", "Purificator de aer Filtru antibacterian"
-    if qwords & {"laptop", "notebook"} and not qwords & {"memorie", "ram", "ssd", "tastatura"} and words[:1] and words[0] in {"memorie", "memorii", "ram", "ssd", "tastatura", "cooler"}:
+    if qwords & {"laptop", "notebook"} and not qwords & {"memorie", "ram", "ssd", "tastatura"} and words[:1] and words[0] in {"memorie", "memorii", "ram", "ssd", "tastatura", "cooler"} - qwords:
         return True
     if "selfie" in words and "stick" in words and "selfie" not in qwords and "cu" not in words[:words.index("selfie")]:
         return True
@@ -870,14 +873,18 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
                                           for i, w in enumerate(words[:at])):
             return True
     plural = {s for w in qwords for s in SYNONYMS.get(w, ())}  # "Anvelopa iarna" for "anvelope iarna"
+
+    def named(i: int) -> bool:
+        """"trepied telefon": the title says "Trepied" itself before "pentru telefon", so it is what is searched."""
+        return len(qn) > 1 and any(x in qwords | plural and x not in BRANDS and x not in PRODUCT_LINES and not has_digit(x) and len(x) > 3 and x not in words[i:] for x in words[:i])
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and w not in plural
-           and not (w in FOR_WORDS and i and words[i - 1] in qwords | plural and nxt_word(words, i) in qwords | plural)  # "Hrana pentru caini"
+           and not (w in FOR_WORDS and (i and words[i - 1] in qwords | plural or named(i)) and nxt_word(words, i) in qwords | plural)  # "Hrana pentru caini"
            and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
            and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 1:i + 2]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
            for i, w in enumerate(words[:3])):
         return True
     # "Scaun Gaming Covor pentru scaun gaming": whatever stands before "for <the searched thing>" is made for it
-    if not qwords & FOR_WORDS and any(w in FOR_WORDS and words[i + 1:i + 2] == qn[:1] for i, w in enumerate(words) if i > 1):
+    if not qwords & FOR_WORDS and any(w in FOR_WORDS and words[i + 1:i + 2] == qn[:1] and not named(i) for i, w in enumerate(words) if i > 1):
         return True
     if words[0] in DEVICE_LEAD:
         return False
@@ -899,7 +906,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     # "X pentru <searched product>": the linking word appears before the first searched word
     if qn and not (qwords & FOR_WORDS):
         first = next((i for i, w in enumerate(words) if w == qn[0] or w.startswith(qn[0])), None)
-        if first is not None and any(w in FOR_WORDS and words[i + 1] not in USE_WORDS - ({"mac", "windows"} & qwords) for i, w in enumerate(words[:first])):
+        if first is not None and any(w in FOR_WORDS and words[i + 1] not in USE_WORDS - ({"mac", "windows"} & qwords) and not named(i) for i, w in enumerate(words[:first])):
             return True
     return False
 

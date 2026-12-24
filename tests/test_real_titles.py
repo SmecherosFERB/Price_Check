@@ -826,3 +826,25 @@ def test_what_goes_in_an_aquarium(title, query, ok):
 def test_another_kind_of_thing(title, query, ok):
     from matching import clean_query
     assert (reject_reason(title, clean_query(query), False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Ulanzi M02 Lampa LED Telefon", "telefon", False), ("Casca galena de telefon fix", "telefon", False),
+    ("Telefon mobil MaxCom MM428, negru", "telefon", True), ("Telefon cu lampa si trepied", "telefon", True),
+    ("Trepied Ulanzi pentru telefon", "trepied telefon", True),
+    ("Cutit 325mm masina tuns iarba electric RURIS", "masina de tuns iarba", False), ("Cutit bucatar Zwilling", "cutit bucatar", True),
+])
+def test_things_for_a_phone(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Trepied Ulanzi pentru telefon", "trepied telefon", True), ("Microfon wireless pentru telefon", "microfon telefon", True),
+    ("Lampa LED pentru laptop", "lampa laptop", True), ("Cooler pentru laptop", "cooler laptop", True),
+    ("Stick pentru TV Xiaomi", "tv stick xiaomi", True), ("Stabilizator DJI Osmo Mobile pentru smartphone", "gimbal telefon", True),
+    ("Pernuta pentru scaun", "perna scaun", True),
+    ("Samsung folie pentru Galaxy S24", "samsung galaxy s24", False), ("Trepied pentru iPhone 15", "iphone 15", False),
+    ("Lampa pentru laptop Lenovo", "laptop lenovo", False), ("Cooler laptop Lenovo", "laptop lenovo", False),
+])
+def test_things_made_for_something_when_they_are_what_is_searched(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
