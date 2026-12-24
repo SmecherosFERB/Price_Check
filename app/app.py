@@ -579,8 +579,15 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     for o in uniq if near else ():
         if o["sh"] and any(n in " " + norm(o.get("location") or "") for n in near):
             o["near"] = True
+    # packs of different sizes: the big pack is dearer but cheaper per piece, so it takes one of the places of its store
+    add_unit_prices(uniq)
+    value: dict[str, dict] = {}
+    for o in uniq if opts["per_store"] != 1 else ():
+        if o.get("unit") and not o["out_of_stock"] and not o["suspect"]:
+            if o["unit"]["price"] < value.get(o["store_id"], o)["unit"]["price"] or o["store_id"] not in value:
+                value[o["store_id"]] = o
     per, capped = {}, []
-    for o in sorted(uniq, key=lambda o: (o["out_of_stock"], o["suspect"], o["price"])):
+    for o in sorted(uniq, key=lambda o: (o["out_of_stock"], o["suspect"], value.get(o["store_id"]) is not o, o["price"])):
         if o.get("near"):
             capped.append(o)
             continue
@@ -605,7 +612,6 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         if top:
             split[kind] = {"url": top["url"], "price": top["price"], "offers": len(mine),
                            "median": statistics.median([o["price"] for o in mine if not o["suspect"]])}
-    add_unit_prices(capped)
     asked_tags = variant_tags(q)
     for o in capped:
         o["tags"] = {k: v for k, v in variant_tags(o["title"]).items() if k not in asked_tags}

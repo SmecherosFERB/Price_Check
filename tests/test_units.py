@@ -34,3 +34,12 @@ def test_shown_only_when_it_compares_packs():
     phones = [{"title": "Husa iPhone 16, set 2 buc", "price": 50}] + [{"title": f"Husa iPhone 16 model {n}", "price": 40} for n in range(9)]
     add_unit_prices(phones)
     assert not any("unit" in o for o in phones)
+
+
+def test_the_big_pack_is_not_lost_to_the_per_store_limit(monkeypatch, tmp_path):
+    import app as appmod
+    items = [{"title": f"Scutece Pampers Premium marimea 4, {n} bucati", "price": p, "url": f"https://a.ro/{n}", "store": "A", "store_id": "a"}
+             for n, p in ((20, 40), (25, 48), (30, 56), (180, 200))]
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "limit": 30, "sh_ids": set()}
+    shown = lambda per: [o["price"] for o in appmod.aggregate("pampers 4", {"a": {"items": items}}, {**opts, "per_store": per}, appmod.db.DEFAULT_SETTINGS, {})["offers"]]
+    assert shown(2) == [40, 200] and shown(1) == [40] and shown(0) == [40, 48, 56, 200]

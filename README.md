@@ -46,7 +46,9 @@ To update: in Dockge, press **Update** on the stack.
 - **Accessories hidden:** "Cage pentru Canon EOS R50" or "Husă pentru…" do not show (they can optionally be included).
 - **Refurbished / second-hand** hidden by default; **out of stock** at the end or hidden.
 - **Check the price** badge on prices that are suspiciously low compared with the other offers (second-hand ads are compared
-  with each other, and "sealed" ones also with the price of a new product; general searches such as "lego technic" are treated more loosely).
+  with each other, and with the price of a new product, which shows up copies; general searches such as "lego technic" are treated more loosely).
+- **Price per piece, kilogram or litre** for things sold in packs (nappies, coffee, detergent), with sorting by it; the pack with
+  the best unit price of each store is kept even when its total price is higher.
 - **Other currencies** are converted with the daily rates of the European Central Bank.
 - **Per-store limit**, no duplicates; a list of everything that was hidden and why.
 - **Autocomplete** from the products seen, popular searches and ShopMania; "Did you mean…" when the model does not exist.
