@@ -775,7 +775,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
             return True
     # "aspirator cu filtru hepa": not "Filtru HEPA pentru aspirator"
     comes_with = re.match(r"(\w+)(?: \w+){0,2} cu (acumulator|filtru|sac|ssd|incarcator|telecomanda|husa|perie|baterie|suport|curea|cablu|tastatura|ecran)\b", norm(query))
-    if comes_with and words[0].startswith(comes_with[2]) and not words[0].startswith(comes_with[1]):
+    part = next((i for i, w in enumerate(words[:3]) if comes_with and w.startswith(comes_with[2])), None)  # "Tineco Filtru HEPA pentru aspirator"
+    if part is not None and not any(w.startswith(comes_with[1]) for w in words[:part]) and (part == 0 or "pentru" in words[part:]):
         return True
     if {"espressor", "expresor", "cafetiera"} & qwords and words[0] in {"grilaj", "tava", "robinet", "duza", "rasnita", "garnitura", "pompa", "infuzor"} - qwords:
         return True  # "Tava picurare espressor Delonghi Magnifica"

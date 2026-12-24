@@ -940,3 +940,10 @@ def test_parts_of_a_coffee_machine():
     assert reject_reason("robinet espressor Delonghi magnifica-duza lapte", q, False) == "accessory"
     assert reject_reason("Espressor Automat Delonghi Magnifica S ECAM22.110", q, False) is None
     assert reject_reason("Tava picurare espressor Delonghi Magnifica", "tava espressor delonghi magnifica", False) is None
+
+
+def test_a_loose_filter_with_the_brand_first():
+    q = "aspirator cu filtru hepa"
+    assert reject_reason("Tineco Filtru HEPA si Ansamblu Capac Albastru pentru Aspirator Vertical", q, False) == "accessory"
+    assert reject_reason("VSGO Filtru HEPA pentru Aspirator si Suflanta", q, False) == "accessory"
+    assert reject_reason("Tesla BG200R Aspirator cu Sac 800W Filtru Lavabil HEPA", q, False) is None
