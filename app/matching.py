@@ -87,6 +87,7 @@ TITLE_LEAD_WORDS = {"casti", "telefon", "mobil", "smartphone", "tableta", "lapto
                   "procesor", "sursa", "unitate", "telefoane", "mobile", "tws", "inteligent", "smart"}
 
 
+_SCREEN_RE = re.compile(r"(?<![\d.,])(1[0-8])[.,]((?<=10.)[14]|(?<=11.)6|(?<=13.)3|(?<=14.)1|(?<=15.)[46]|(?<=16.)1|(?<=17.)3)(?![\d.,]*\d| ?(?:mm|cm|kg|g|l|ml|m|w|kw|v|ah|mah|lei|ron|gb|tb|mp|x|mm2|bari?)\b)", re.I)
 _INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|inchi\b|inci\b|toli\b)", re.I)
 _SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", re.I)
 
@@ -143,6 +144,7 @@ def norm(text: str) -> str:
         text = rx.sub(name, text)
     text = re.sub(r"\[[^\]]*\bcases?\]", " ", text or "", flags=re.I)  # "[IPHONE 15 CASES]": the category, not the product
     text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
+    text = _SCREEN_RE.sub(lambda m: m[1] + "p" + m[2] + "inch ", text)  # "laptop 15.6": nothing else has such a size
     text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
     text = re.sub(r"\+\s*\d{0,2}\s*(?=(?:hus|foli|carcas)\w+)", " cu ", text, flags=re.I)  # "14T Pro + 5 Huse"
     text = re.sub(r"\s\+\s*(?=[^\W\d])", " cu ", text)  # "XM5 + Case" = "XM5 cu Case" ("Pro+" stays "pro plus")
@@ -198,6 +200,8 @@ def norm(text: str) -> str:
     text = re.sub(r"\bactive noise cancell?(?:ing|ation)\b", "anc", re.sub(r"\bnuc(?=\d)", "nuc ", text))
     text = re.sub(r"\bmagnificas\b", "magnifica s", re.sub(r"\bde\W?longhi\b", "delonghi", text))
     text = re.sub(r"\b([dhtu][a-z]{2}\d{3})(?:z[a-z]{0,2}|r[a-z]{1,2})\b", r"\1", text)  # Makita "DDF485Z": the same tool, without batteries
+    if re.search(r"\b(?:saltea|saltele|pat|paturi|topper|lenjerie|cearsaf|husa)\b", text):  # "160 / 200", "160x 200", "200x160" -> "160x200"
+        text = re.sub(r"\b(\d{2,3}) ?[x/] ?(\d{2,3})\b(?! ?x)", lambda m: "x".join(sorted(m.groups(), key=int)) if 180 <= max(int(m[1]), int(m[2])) <= 220 and 60 <= min(int(m[1]), int(m[2])) else m[0], text)
     if "xiaomi" in text and re.search(r"\bscooter\b|\btrotinet", text):  # "Xiaomi Electric Scooter 4 Pro", "Trotineta Xiaomi Mi 4 Pro"
         text = re.sub(r"\b(?:xiaomi )?(?:mi )?(?:electric )?scooter (?=\d)", "trotineta xiaomi ", text)
         text = re.sub(r"\bxiaomi mi (?=\d)", "xiaomi ", text)
@@ -617,6 +621,11 @@ KEEPSAKES = {"martisor", "brosa", "pin", "insigna", "figurina", "breloc", "trico
 FOR_A_PHONE = {"lampa", "minitrepied", "trepied", "casca", "microfon", "stabilizator", "gimbal", "lentila", "ventilator", "imprimanta", "priza", "cabina", "agenda"}
 IN_AQUARIUM = {"pietre", "piatra", "pietris", "planta", "plante", "pesti", "peste", "lampa", "lampi", "pompa", "filtru", "decor", "decoratiune", "nisip", "hrana",
                "incalzitor", "termometru", "sifon", "fundal", "alge", "melci", "creveti", "sol", "substrat", "curatare"}
+CARRIED_IN = {"husa", "huse", "geanta", "genti", "rucsac", "servieta", "sleeve", "mapa", "suport"}
+# "casca bicicleta": what starts with one of these is something else, that comes with it or goes near it
+OTHER_FIRST = {"casca": {"bicicleta", "trotineta", "cagula", "viziera", "ochelari", "lampa", "far", "geanta", "interior", "role"},
+               "scaun": {"covor", "husa", "perna", "roti", "roata", "piston", "masa", "birou"},
+               "saltea": {"pat", "topper", "husa", "protectie", "cearsaf", "somiera"}}
 MEASURED_IN_CM = {"tigaie", "tigai", "oala", "cratita", "tava", "cutit", "wok", "capac", "forma", "ventilator", "lampa", "plafoniera", "ghiveci"}
 MAY_COME_WITH = {"dispozitiv", "aparat", "sistem", "set", "pachet", "kit", "combo", "modul", "vand", "vind", "ofer", "produs", "lot", "ansamblu", "articol"}
 BOILER_PARTS = {"placa", "pompa", "vas", "vana", "schimbator", "senzor", "ventilator", "rezistenta", "anod", "termostat", "arzator", "presostat", "robinet"}
@@ -762,6 +771,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     qwords = set(qn)
     if words[1:3] == ["si", "seturi"] and len(words) > 4:
         words = words[3:]  # "Tigai si seturi Tigaie wok Tefal": the category stands before the name
+    if words[:1] and qn and qn[0] in OTHER_FIRST and words[0] in OTHER_FIRST[qn[0]] - qwords | ({"bicicleta", "trotineta"} & {words[0]} if qn[0] == "casca" else set()):
+        return True
     if qwords & {"arduino", "esp32", "esp8266"} and "dezvoltare" in words[:4] and not {"expansiune", "shield"} & set(words):
         return False  # "Placa de dezvoltare compatibila cu Arduino UNO R3" is the board itself, made by somebody else
     if words[:1] and words[0] in KEEPSAKES - qwords and not (words[0] == "pin" and "usb" in words):
@@ -1125,6 +1136,11 @@ def missing_group(title: str, query: str) -> str | None:
     foreign = bool(makers) and brand not in makers  # "Amazfit Cheetah 2 Ultra" for "apple watch ultra 2"
     for group in groups:
         if not group_in_title(words, group, qwords):
+            screen = re.fullmatch(r"(1\d)p(\d)inch", "".join(group))  # a bag "for 15-16 inch" fits a laptop of 15.6
+            if screen and qwords & CARRIED_IN and any(
+                    re.fullmatch(r"1\d", a) and re.fullmatch(r"1\d(?:p\d)?inch", b) and float(a) <= float(f"{screen[1]}.{screen[2]}") <= float(b[:-4].replace("p", "."))
+                    for a, b in zip(words, words[1:])):
+                continue
             if len(group) == 2 and group[0] in words and re.fullmatch(r"[1-9]\d", group[1]) and qwords & MEASURED_IN_CM \
                     and re.search(rf"(?<![\d.,]){group[1]}(?:/\d\d)* ?cm\b", " ".join(words)):
                 continue  # "tigaie tefal 28": "Tigaie wok Tefal Cook Natural, 28 cm"

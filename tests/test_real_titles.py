@@ -969,3 +969,14 @@ def test_pans_in_centimetres_and_boards_of_other_makers(title, query, ok):
 ])
 def test_names_of_resolutions(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ('Husă pentru laptop 15.6" neagră', "husa laptop 15.6", True), ("Husă laptop universală pentru 15-16 inch, neagră", "husa laptop 15.6", True),
+    ("Husa laptop Case Logic Huxton 3205364, 15,6 inchi, neagra", "husa laptop 15.6", True), ("Husa laptop 13-14 inch", "husa laptop 15.6", False),
+    ("Laptop Lenovo V15 15.6 FHD i5", "laptop lenovo 15.6", True), ("Saltea ortopedica 160 / 200", "saltea 160x200", True),
+    ("Saltea 200x160 cm", "saltea 160 x 200", True), ("Saltea 140x200", "saltea 160x200", False), ("Pat 160/200 de vanzare", "saltea 160x200", False),
+    ('Bicicleta 16" fetita + casca', "casca bicicleta", False), ("Casca bicicleta copii", "casca bicicleta", True),
+])
+def test_bags_by_screen_size_and_mattresses(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
