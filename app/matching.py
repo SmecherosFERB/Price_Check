@@ -212,6 +212,7 @@ FILLER_WORDS = {"pret", "preturi", "pretul", "ieftin", "ieftina", "ieftine", "ie
 
 # how people shorten names; stores only know the full ones
 SHORT_NAMES = (*BY_EAR,
+               (re.compile(r"\btablet[aăe]? (?:samsung )?(?:galaxy )?(?=[as]\d{1,2}\b)", re.I), "tableta samsung galaxy tab "),
                (re.compile(r"\bxm([3-6])\b", re.I), r"1000xm\1"),
                (re.compile(r"\b(?:ma[sș]in[aă]|aparat|automat) de (?:f[aă]cut )?cafea\b", re.I), "espressor"),
                (re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \1"),
@@ -552,7 +553,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "incalzire", "controler", "banc", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "covor", "covoras", "sine", "incalzire", "controler", "banc", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -753,6 +754,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     qwords = set(qn)
     if words[:1] and words[0] in KEEPSAKES - qwords and not (words[0] == "pin" and "usb" in words):
         return True  # "Martisor Brosa Chitara Electrica"
+    if "kvm" in words and "kvm" not in qwords and "monitor" in qwords:
+        return True  # "KVM Switch 2 PC 3 Monitoare"
     if "acvariu" in qwords and "acvariu" in words and (IN_AQUARIUM - qwords) & set(words[:words.index("acvariu")]):
         return True  # "Pietre decor acvariu", "Pompa aer acvariu"
     if is_part(words, qwords):
@@ -916,6 +919,18 @@ def is_out_of_stock(stock: str | None) -> bool:
     return bool(stock) and bool(OUT_OF_STOCK_RE.search(norm(stock)))
 
 
+KINDS = [{"telefon", "telefoane", "smartphone"}, {"tableta", "tablete", "tab", "ipad"}, {"laptop", "laptopuri", "notebook"}, {"smartwatch", "ceas"},
+         {"televizor", "tv"}, {"casti", "casca"}, {"imprimanta", "multifunctionala"}]
+
+
+def other_kind(words: list[str], asked: list[str]) -> bool:
+    """"tableta samsung s10" is not the phone Galaxy S10, when the title itself says "Telefon"."""
+    want = [k for k in KINDS if k & set(asked)]
+    if len(want) != 1 or want[0] & set(words):
+        return False
+    return any(k & set(words[:2]) for k in KINDS if k is not want[0])
+
+
 @lru_cache(8192)
 def reject_reason(title: str, query: str, allow_accessories: bool, extra_accessories: frozenset = frozenset(),
                   blocked: frozenset = frozenset()) -> str | None:
@@ -928,7 +943,7 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
         return "blocked word"
     if not allow_accessories and is_accessory(title, query, extra_accessories):
         return "accessory"
-    if missing_group(title, query):
+    if missing_group(title, query) or other_kind(nt.split(), norm(query).split()):
         return "other model"
     if is_whole_computer(title, query):
         return "computer that contains it"

@@ -810,3 +810,19 @@ def test_broken_ads_in_the_plural(title, shown):
 ])
 def test_what_goes_in_an_aquarium(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Telefon mobil Samsung Galaxy S10 128GB", "tableta samsung s10", False),
+    ("Samsung Galaxy Tab S10 Ultra", "tableta samsung s10 ultra", True),
+    ("Samsung Galaxy Tab S10 256GB", "tableta samsung s10", True),
+    ("Tableta Samsung Galaxy Tab A9", "telefon samsung a9", False),
+    ("Samsung Galaxy S24", "telefon samsung s24", True),
+    ("Laptop 2 in 1 Lenovo Yoga tableta", "tableta lenovo yoga", True),
+    ("KVM Switch 2 PC 3 Monitoare HDMI 4K 144Hz", "monitor 4k 144hz", False),
+    ("Covor Scaun Gaming Genesis", "scaun gaming", False),
+    ("Smartwatch Garmin Fenix 8", "ceas garmin fenix 8", True),
+])
+def test_another_kind_of_thing(title, query, ok):
+    from matching import clean_query
+    assert (reject_reason(title, clean_query(query), False) is None) == ok
