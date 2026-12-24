@@ -29,6 +29,8 @@ To update: in Dockge, press **Update** on the stack.
   "Still there?" button that tells whether the ad was taken down; hidden ones
   never come back in that search (undo from the hidden list or from Admin → Overview).
 - **New ad** badge on second-hand ads that were not there when you searched for the product on an earlier day.
+- **The same model elsewhere:** in a general search ("airfryer philips") an offer also shows the price of the same model at other
+  stores, recognised by the maker's code (`NA230/00`), and says when it is cheaper there.
 - **Near you:** write your city in the Second hand list; ads from there are always shown, even over the per-store limit, and have
   their own filter.
 - **Link button:** copies a link that opens the same search with the same options and filters.

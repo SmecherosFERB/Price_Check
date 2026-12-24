@@ -23,6 +23,7 @@ import detect
 import feeds
 import fetcher
 import fx
+import twins
 from links import IS_LINK, name_from_link
 from limits import limit_reason, outside, split_limits, with_limits
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock, other_name,
@@ -634,6 +635,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         if top:
             split[kind] = {"url": top["url"], "price": top["price"], "offers": len(mine),
                            "median": statistics.median([o["price"] for o in mine if not o["suspect"]])}
+    if not twins.codes(q.upper()):  # when the code itself is searched, every offer is the same model
+        twins.mark(uniq, capped)
     asked_tags = variant_tags(q)
     for o in capped:
         o["tags"] = {k: v for k, v in variant_tags(o["title"]).items() if k not in asked_tags}
