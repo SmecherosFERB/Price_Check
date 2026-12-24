@@ -124,7 +124,7 @@ _SAME_THING = [(re.compile(p, re.I), name) for p, name in (
     (r"\bciocan (?:de )?lipit\b|\bpistol (?:de )?lipit\b(?! (?:la )?cald)", "letcon"))]
 # the other name, asked for when a store knows nothing under the one searched
 OTHER_NAMES = {"bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
-               "adidasi": "pantofi sport", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
+               "adidasi": "pantofi sport", "1440p": "QHD", "2160p": "4K", "1080p": "Full HD", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
 
 
 def other_name(q: str) -> str | None:
@@ -165,7 +165,12 @@ def norm(text: str) -> str:
     text = re.sub(r"\bsmart ?skin\b", "smartskin", text)  # the sensor of Philips Lumea
     text = re.sub(r"\bpick[ -]up\b", "pickup", text)
     text = re.sub(r"\bdualzone\b", "dual zone", re.sub(r"\b(\d+) ?litri\b", r"\1l", text))
-    text = re.sub(r"\bgta ?v\b", "gta 5", re.sub(r"\b(?:full ?hd|fhd)\b", "full hd", text))
+    text = re.sub(r"\bgta ?v\b", "gta 5", text)
+    text = re.sub(r"\b(?:full ?hd|fhd|1080p|1920 ?x ?1080)\b", "full hd", text)
+    text = re.sub(r"\b(?:w?qhd|quad ?hd|1440p|2560 ?x ?1440)\b", "qhd", text)
+    text = re.sub(r"\b(?:(?:4k )?(?:uhd|ultra ?hd)(?: 4k)?|2160p|3840 ?x ?2160)\b", "4k", text)
+    if "monitor" in text:
+        text = re.sub(r"\b2k\b", "qhd", text)
     text = re.sub(r"\bptr?\b", "pentru", re.sub(r"\bmiband\b", "mi band", text))
     text = re.sub(r"\b(?:mi )?(?:smart )?band (?=\d)", "band ", text)  # "Mi Band 9" = "Xiaomi Smart Band 9"
     text = re.sub(r"\bgo pro\b", "gopro", re.sub(r"\bx box\b", "xbox", text))

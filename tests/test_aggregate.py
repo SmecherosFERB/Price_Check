@@ -142,3 +142,15 @@ def test_strap_sizes_are_one_offer(monkeypatch, tmp_path):
     items = [_item(name + "M/L", 1500, "a", 1), _item(name + "S/M", 1500, "a", 2), _item(name.replace("40mm", "44mm") + "S/M", 1500, "a", 3)]
     d = appmod.aggregate("apple watch se", {"a": {"items": items}}, opts, appmod.db.DEFAULT_SETTINGS, {})
     assert sorted(o.get("colors", 1) for o in d["offers"]) == [1, 2]
+
+
+def test_comparator_does_not_repeat_the_store_itself(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import app as appmod
+    import db
+    results = {"cmp": {"items": [_item("Canon EOS R50 Body", 2950, "cmp", 1), _item("Canon EOS R50 Body Kit", 2900, "cmp", 2)]},
+               "b": {"items": [_item("Canon EOS R50 Body", 2950, "b", 1)]}, "c": {"items": [_item("Canon EOS R50 Body", 2950, "c", 1)]}}
+    opts = {"limit": 30, "per_store": 3, "accessories": False, "refurb": False, "in_stock": False,
+            "chosen": [{"id": i, "comparator": i == "cmp", "search_url": f"https://{i}.ro/?q={{q}}", "homepage": f"https://{i}.ro"} for i in ("cmp", "b", "c")]}
+    d = appmod.aggregate("canon eos r50", results, opts, db.settings(), {"cmp": "Cmp", "b": "B", "c": "C"})
+    assert sorted((o["store_id"], o["price"]) for o in d["offers"]) == [("b", 2950), ("c", 2950), ("cmp", 2900)]

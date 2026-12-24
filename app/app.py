@@ -585,9 +585,12 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
 
     offers.sort(key=lambda o: (o["out_of_stock"], o["suspect"], o["price"]))
     seen, uniq = set(), []
+    # the comparator repeats what the store itself told us: "iPon 1292.89" and "ShopMania 1292.89", with the same name
+    comparators = {s["id"] for s in opts.get("chosen") or [] if s.get("comparator")}
+    direct = {(norm(o["title"]), o["price"]) for o in offers if o["store_id"] not in comparators}
     for o in offers:
         keys = {("u", o["url"]), ("t", o["store_id"], norm(o["title"]))}
-        if keys & seen:
+        if keys & seen or o["store_id"] in comparators and (norm(o["title"]), o["price"]) in direct:
             hidden.append({**o, "reason": "duplicate"})
             continue
         seen |= keys

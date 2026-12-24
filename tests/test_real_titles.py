@@ -960,3 +960,12 @@ def test_a_loose_filter_with_the_brand_first():
 ])
 def test_pans_in_centimetres_and_boards_of_other_makers(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ('Monitor Gaming LG 27" QHD 180Hz', "monitor 27 1440p", True), ('Monitor Dell 27" 2560x1440 IPS', "monitor 27 qhd", True),
+    ('Monitor Dell 27" Full HD', "monitor 27 1440p", False), ("Webcam Logitech Full HD", "webcam 1080p", True),
+    ('Televizor LG 55" Ultra HD', "televizor lg 55 4k", True), ("Videoproiector 3840x2160", "videoproiector 4k", True),
+])
+def test_names_of_resolutions(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
