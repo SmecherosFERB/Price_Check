@@ -816,12 +816,13 @@ NOT_ACCESSORY = re.compile(r"\bskin (?=pro\b|i ?expert|expert)|\bcover (?=stitch
 _NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|suport (?:vertical|de incarcare|incarcare|perete|de perete|auto|birou)|statie (?:de )?incarcare"
                          r"|sticla (?:de )?protectie|sticla securizata|telecomanda pentru|protectie (?:ecran|obiectiv|lentila)|set (?:de )?(?:grip|butoane)|user guide|user manual"
                          r"|guide (?:for|to)|manual (?:the|for|de utilizare)|(?:active |head |wrist )?straps?|fit kit|facial interface|thumb grips?|charg(?:e|ing) cable|gun(?:s|s? kit| grips?)|modul pentru|backschale|(?:gradient |nd |uv |cpl )?filters|(?:gradient|nd|uv|cpl) filter"
-                         r"|set (?:de )?filtre|filtre nd|chargers?|(?:de )?rezerva|(?:baking|grill|drip) tray|pack for|accesoriu(?: pentru)?|set pentru)\b")
+                         r"|set (?:de )?filtre|filtre nd|(?<!dodge )chargers?|(?:baking|grill|drip) tray|pack for|accesoriu(?: pentru)?|set pentru)\b")
 _LAPTOP_PART = re.compile(r"^(?:set )?(?:tastatura|cooler|baterie|acumulator|display|ecran|balama|balamale|incarcator|alimentator|carcasa|ventilator|mufa|touchpad|rama|capac|palmrest|placa de baza|placa baza"
                           r"|radiator|cablu|panglica|difuzoare|boxe|webcam|taste|tasta) (?:\w+ )?(?:laptop|notebook)\b")
 # "Tava picurare espressor Delonghi Magnifica", "Placi Waffe Tefal Optigrill"
 _MACHINE_PART = re.compile(r"^(?:set )?(?:grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
                            r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer|sudura|motocoasa|motocoase|drujba|motofierastrau|bormasina|polizor|generator|compresor)\b")
+_SPARE = re.compile(r"^((?:\w+ ){1,4})de rezerva\b")  # "Mop de colt de rezerva original Roborock"
 _HEAD_OF = re.compile(r"\b(?:cap|disc|tambur|lant|ham) (?:de |pentru )?(motocoasa|trimmer|drujba|polizor|bormasina)\b")
 _SAMSUNG_EXTRA = re.compile(r"\b(?:ET|EF|EP|GP|EJ|EE|EB|EI)-[A-Z0-9]{5,}")  # the codes of Samsung's straps, cases, chargers and pens
 _COMES_WITH = re.compile(r"\b(?:cu|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
@@ -994,6 +995,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if "cloud" in qwords and re.search(r"\bplaca de sunet\b|\bsound card\b", " ".join(words)) and not {"placa", "sound"} & qwords:
         return True  # "Placa de Sunet Externa USB HyperX Cloud II"
+    if (part := _SPARE.match(" ".join(words))) and "rezerva" not in qwords and not set(part[1].split()) & qwords:
+        return True
     if (part := _HEAD_OF.search(" ".join(words))) and part[1] in qwords and not set(part[0].split()[:1]) & qwords and "cu" not in words[:4]:
         return True  # "EINHELL GC-ET 4530 cap de motocoasa"
     if words[:2] == ["tech", "protect"] and "protect" not in qwords:
@@ -1253,6 +1256,8 @@ def missing_group(title: str, query: str) -> str | None:
             if len(group) == 2 and group[0] in words and re.fullmatch(r"[1-9]\d", group[1]) and qwords & MEASURED_IN_CM \
                     and re.search(rf"(?<![\d.,]){group[1]}(?:/\d\d)* ?cm\b", " ".join(words)):
                 continue  # "tigaie tefal 28": "Tigaie wok Tefal Cook Natural, 28 cm"
+            if len(group) == 2 and re.fullmatch(r"1[3-8]", group[1]) and re.search(rf"\b{re.escape(group[0])} {group[1]}p\dinch\b", " ".join(words)):
+                continue  # "Vivobook 15.6" for "vivobook 15"
             if group == ["card"] and "microsd" in qwords:  # "Sandisk Ultra microSDXC 128GB"
                 continue
             # the brand may be missing from the title ("iPhone 16" for "apple iphone 16") if it is not another brand

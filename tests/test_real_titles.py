@@ -1082,6 +1082,8 @@ def test_laptop_parts_and_samsung_extras(title, query, ok):
     ("Meta Quest 3 Facial Interface & Head Strap Blue", "meta quest 3", False), ("Meta Quest 3 512GB VR + Accesorii BOBOVR", "meta quest 3", True),
     ("FREEWELL DJI Mini 4 Pro Gradient Filters 2 buc.", "dji mini 4 pro", False), ("FREEWELL DJI MINI 4 PRO - ALL DAY - 6PACK set de filtre", "dji mini 4 pro", False),
     ("Drona DJI Mavic Mini 4 Pro cu RC 2", "dji mini 4 pro", True), ("Mop de colț de rezervă original Roborock - S8 MaxV Ultra, 2 buc", "roborock s8", False),
+    ("LEGO Technic - Masina Dodge Charger R/T din Fast and Furious 42231, 1516 piese", "lego technic", True), ("Vand imprimanta HP LaserJet P2055dn 6 tonere rezerva", "imprimanta hp laserjet", True),
+    ("Laptop Asus Vivobook 15.6", "laptop asus vivobook 15", True), ("Laptop Asus Vivobook 15.6", "laptop asus vivobook 16", False),
     ("Grilaj tava espressor Delonghi Magnifica s Ecam21-22", "delonghi magnifica", False), ("Tava picurare-scurgere espressor Delonghi Magnifica", "delonghi magnifica", False),
     ("robinet espressor Delonghi magnifica-duza lapte", "delonghi magnifica", False), ("DELONGHI ECAM 22.115B Magnifica espressor automat 1450W", "delonghi magnifica", True),
     ("Placi Waffe Tefal Optigrill + 2 Bucati Negru", "tefal optigrill", False), ("KONIX MYTHICS PS5 Dualsense Controller Geantă de călătorie + set", "dualsense", False),
