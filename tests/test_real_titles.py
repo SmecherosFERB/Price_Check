@@ -655,3 +655,19 @@ def test_a_coffee_machine_is_an_espressor():
 def test_a_drone_battery_is_not_the_drone():
     title = "DJI Mini 5 Pro Intelligent Flight Battery acumulator inteligent, 2788 mAh"
     assert reject_reason(title, "drona dji mini 5 pro", False) and reject_reason(title, "acumulator dji mini 5 pro", False) is None
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Ceas Digital cu Boxa Bluetooth, Alarma Adler AD 1191", "boxa bluetooth", False),
+    ("Frapiera cu iluminare LED si boxa Bluetooth, 7 L", "boxa bluetooth", False),
+    ("Boxa Portabila Yesido Bluetooth YSW33 3W Negru", "boxa bluetooth", True),
+    ("Boxa cu Bluetooth si radio FM", "boxa bluetooth", True),
+    ("Laptop microsoft surface 7th edition snapdragon x elite 16gb windows 11 pro", "surface pro 11", False),
+    ("Tableta Microsoft Surface Pro 11 for Business, tablet PC black, Windows 11 Pro", "surface pro 11", True),
+    ("Moto Edge Fusion 60 Motorola Fusion EDGE 60", "motorola edge 60", False),
+    ("Motorola Edge 60 512 GB 12 GB ram", "motorola edge 60", True),
+    ('WD My Book Duo - HDD extern, 8TB, 3.5", USB 3.0', "hdd wd red 8tb", False),
+    ("WD Red HDD Intern 8TB 3.5'' SATA6 256MB IntelliPower", "hdd wd red 8tb", True),
+])
+def test_what_searches_of_christmas_eve_showed(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

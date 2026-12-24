@@ -428,7 +428,7 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
     """The group must appear as whole words, side by side ("buds 5" or "buds5")."""
     target = "".join(group)
     with_number = has_digit(target)
-    if len(group) == 1 and target in COLOR_OF:
+    if len(group) == 1 and target in COLOR_OF and not ("wd" in qwords and target in {"red", "blue", "black", "green", "purple", "gold"}):  # "WD Red" is a line of disks
         # "negru" also finds "Black"; a title with no color stays (we do not know the color),
         # one with another color ("White") is rejected
         if any(w in COLOR_OF[target] for w in words):
@@ -658,6 +658,10 @@ def is_other_product_with(title: str, query: str) -> bool:
             return True
     if qwords & GAMES and not qwords & CONSOLE_SIGNS and CONSOLE_SIGNS & set(words) and not {"joc", "jocul"} & set(words[:3]):
         return True  # "Sony PS4 Slim, HDD 1TB, 2 manete si GTA V" when the game is searched
+    # "Ceas digital cu boxa Bluetooth", "Caciula cu casti bluetooth": something else, which also plays music
+    sound = next((s for s in ({"boxa", "boxe", "speaker"}, {"casti", "casca", "headphones"}) if s & qwords), None)
+    if sound and "cu" in words[1:] and sound & set(words[words.index("cu"):]) and not (sound | qwords | BRANDS) & set(words[:words.index("cu")]):
+        return True
     own = searched_accessory(query)
     if own and "cu" in words and own & set(words) and not own & set(words[:words.index("cu")]) and words[0] not in own:
         return True  # "iPhone 15 128GB + husa" when a case is searched
@@ -948,9 +952,19 @@ def missing_group(title: str, query: str) -> str | None:
     if "macbook" in words:  # "MacBook Air 2017, SSD M2 128GB": the slot of the disk, not the processor
         words = [w for i, w in enumerate(words) if not (w == "m2" and i and (words[i - 1] == "ssd" or re.fullmatch(r"\d*(gb|tb)", words[i - 1]))
                                                         and "m2" not in words[:i])]
+    if "windows" in words and "windows" not in qwords:  # "Surface 7th edition ... Windows 11 Pro" is not a "surface pro 11"
+        at = words.index("windows")
+        end = at + 1
+        while end < len(words) and end < at + 3 and words[end] in {"10", "11", "pro", "home"}:
+            end += 1
+        words = words[:at] + words[end:]
     # "Kindle Paperwhite 2024 (12th Gen)": the year must not come between the name and its number
     words = [w for w in words if w in qwords or not YEAR_RE.fullmatch(w)]
     groups = query_groups(query)
+    for g in groups:  # "Moto Edge Fusion 60 / Motorola Edge 60" is the Fusion
+        if len(g) == 2 and g[1].isdigit() and any(a == g[0] and b == g[1] and v in VARIANT_WORDS and v not in qwords
+                                                  for a, v, b in zip(words, words[1:], words[2:])):
+            return f'is another variant of "{" ".join(g)}"'
     title_brands = {w for w in words if w in BRANDS}
     has_model = names_a_model(query)
     says_brand = has_model or bool(PRODUCT_LINES & qwords)
