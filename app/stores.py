@@ -7,6 +7,7 @@ verified=False -> written from the known structure of the site; if the store cha
 import json
 import re
 import unicodedata
+from html import unescape
 from urllib.parse import quote, quote_plus, urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -984,6 +985,6 @@ def parse_store(platform: str, body: str, url: str) -> list[dict]:
             continue
         if i.get("image") and not _is_web_link(i["image"]):
             i["image"] = None
-        i["title"] = said_once(str(i["title"]))
+        i["title"] = said_once(unescape(str(i["title"])))  # some stores escape twice: "Hran&#x103;"
         out.append(i)
     return out

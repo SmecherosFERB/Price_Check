@@ -298,7 +298,9 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
+                  {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
+                  {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
                   {"aspirator", "aspiratoare", "aspirare", "vacuum"},
                   {"ceas", "smartwatch"}, {"boxa", "difuzor", "speaker"}, {"aparat", "camera"}, {"proiector", "videoproiector", "proiectoare", "videoproiectoare"}]
@@ -808,7 +810,10 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
                 or any(len(w2) >= 6 and words[i + 1][:6] == w2[:6] for w2 in qwords - {"gaming", "wireless"}))  # "aspiratoarele"
                                           for i, w in enumerate(words[:at])):
             return True
-    if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
+    plural = {s for w in qwords for s in SYNONYMS.get(w, ())}  # "Anvelopa iarna" for "anvelope iarna"
+    if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and w not in plural
+           and not (w in FOR_WORDS and i and words[i - 1] in qwords | plural and nxt_word(words, i) in qwords | plural)  # "Hrana pentru caini"
+           and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
            and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 1:i + 2]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
            for i, w in enumerate(words[:3])):
         return True

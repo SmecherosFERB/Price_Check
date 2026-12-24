@@ -688,3 +688,22 @@ def test_what_searches_of_christmas_eve_showed(title, query, ok):
 ])
 def test_parts_before_the_product(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Hrana Pentru Caini Royal Canin Maxi Adult 4kg", "hrana caini royal canin", True),
+    ("Recipient pentru hrana caini Royal Canin", "hrana caini royal canin", False),
+    ("Anvelopa Iarna Michelin 205/55 R16 91T TL ALPIN 7 M+S", "anvelope iarna 205/55 r16", True),
+    ("Cauciucuri iarna 205/55 R16 Nokian", "anvelope iarna 205/55 r16", True),
+    ("Anvelopa trotineta Xiaomi Mi 3", "trotineta xiaomi mi 3", False),
+    ("Husa pentru iPhone 13", "iphone 13", False),
+    ("Filtru aspirator Philips PowerPro", "filtre aspirator philips", True),
+])
+def test_plurals_and_what_it_is_for(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_titles_escaped_twice():
+    from stores import parse_store
+    html = '[{"name":"Royal Canin - Hran&amp;#x103; umed&amp;#x103;","permalink":"https://a.ro/x","prices":{"price":"1000","currency_minor_unit":2}}]'
+    assert [i["title"] for i in parse_store("woocommerce", html.replace("&amp;", "&"), "https://a.ro")] == ["Royal Canin - Hrană umedă"]
