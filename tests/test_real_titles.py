@@ -707,3 +707,17 @@ def test_titles_escaped_twice():
     from stores import parse_store
     html = '[{"name":"Royal Canin - Hran&amp;#x103; umed&amp;#x103;","permalink":"https://a.ro/x","prices":{"price":"1000","currency_minor_unit":2}}]'
     assert [i["title"] for i in parse_store("woocommerce", html.replace("&amp;", "&"), "https://a.ro")] == ["Royal Canin - Hrană umedă"]
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Saltea memory 160x200x20 cm", "saltea 160x200", True),
+    ("Saltea 200 x 160 cm", "saltea 160x200", True),
+    ("Saltea 160x2000", "saltea 160x200", False),
+    ("Saltea 140x200", "saltea 160x200", False),
+    ("Scaun birou gaming", "birou gaming", False),
+    ("Scaun birou gaming", "scaun gaming", True),
+    ("Birou gaming serioux razor cu led rgb, 120x60x75cm", "birou gaming", True),
+    ("Mecanism canapea extensibila DELFIN VG EKSAN", "canapea extensibila", False),
+])
+def test_furniture(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

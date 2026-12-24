@@ -436,6 +436,10 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
         if any(w in COLOR_OF[target] for w in words):
             return True
         return not any(w in COLOR_OF for w in words)
+    size = re.fullmatch(r"(\d{2,3})x(\d{2,3})", target)
+    if size:  # "saltea 160x200" = "160x200x20 cm" = "200x160"
+        both = (target, f"{size[2]}x{size[1]}")
+        return any(re.sub(r"cm$", "", w).startswith(b) and not w[len(b):len(b) + 1].isdigit() for w in words for b in both)
     inch = re.fullmatch(r"(\d+)inch", target)
     if inch:  # 55" = 55 inch = 139 cm
         if inch.group(1) in {"11", "13", "14", "15", "16"} and any(re.fullmatch(r"\d\d(?:p\d)?inch", w) for w in words):
@@ -515,7 +519,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -749,6 +753,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if words[at:] and words[at] in LEADING_PARTS and words[at] not in qwords or words[:1] == ["amplificator"] and {"chitara", "bas"} & qwords and "amplificator" not in qwords \
             or "carucior" in qwords and words[at:] and words[at].startswith("umbrel"):
         return True
+    if "birou" in qwords and not {"scaun", "scaune"} & qwords and {"scaun", "scaune"} & set(words[:3]):
+        return True  # "Scaun birou gaming" is not a desk
     if "casca" in qwords and "moto" in qwords and not {"bluetooth", "intercom"} & qwords and {"casti", "earbuds", "buds", "motorola", "wireless"} & set(words):
         return True  # a helmet, not the headphones of Motorola
     if words[:1] and words[0] in LEADING_PARTS and words[0] not in qwords or re.search(r"\(\s*(?:pentru\s+)?piese\s*\)", title, re.I):
