@@ -7,6 +7,7 @@
 <title>PretRadar — compare prices across Romanian online stores</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0d1424" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Figtree;src:url(figtree-ext.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F}
 @font-face{font-family:Figtree;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -151,7 +152,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 [data-theme=dark] .thumb{background:#e9eaec}[data-theme=dark] .thumb img{mix-blend-mode:multiply}
 .thumb img{max-width:86%;max-height:86%;object-fit:contain}
 .t{font-weight:600;font-size:15px;letter-spacing:-.1px;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
-.thumb.ph img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}[data-theme=dark] .thumb.ph img{mix-blend-mode:normal}
+.thumb.ph img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}[data-theme=dark] .thumb.ph{background:var(--panel2)}[data-theme=dark] .thumb.ph img{mix-blend-mode:normal}
 .thumb:empty{background:var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a96b0' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M12 3 4.500 7v10L12 21l7.500-4V7L12 3ZM4.500 7 12 11l7.500-4M12 11v10'/%3E%3C/svg%3E") center/28px no-repeat;border-color:transparent}
 .price .hist{display:block;margin:2px 0 0 auto}
 .t:hover{color:var(--acc)}
@@ -213,7 +214,7 @@ details.hidden .r a{text-decoration:none}
 .watch{margin:40px 0 6px}.watch+.watch{margin-top:32px}.watch:empty{margin:0}
 .watch h2{font-size:18px;font-weight:700;letter-spacing:-.3px;margin:0 0 12px;display:flex;align-items:center;gap:9px}.watch h2 .hist{font-weight:500;font-size:13px}
 .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.wc{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--soft);padding:16px 18px 12px;display:flex;flex-direction:column;gap:6px}.wc svg{margin:4px 0}
+.wc{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--soft);padding:16px 18px 12px;display:flex;flex-direction:column;gap:6px}.wc:has(.hit){border-color:color-mix(in srgb,var(--good) 45%,var(--line))}.wc svg{margin:4px 0}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0}.duo a{text-decoration:none;border-radius:14px;padding:8px 12px;background:var(--acc-bg);color:var(--acc);font-size:12px;font-weight:500;line-height:1.35}.duo a+a{background:var(--sh-bg);color:var(--sh)}.duo b{display:block;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--txt)}.duo a:hover b{text-decoration:underline;text-underline-offset:3px}
 .wc .q{border:0;padding:0;background:none;text-align:left;font-weight:600;cursor:pointer;font-size:14.5px;overflow-wrap:anywhere}.wc .q:hover{color:var(--acc)}
 .wc .p{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;font-variant-numeric:tabular-nums}.wc .p b{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.7px}
