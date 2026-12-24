@@ -717,6 +717,15 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # only half of an air conditioner
     if CONSOLE_WORDS & qwords and not CONTROLLERS & qwords and re.search(r"\bwireless controller\b|\bdock(?:ing)? station\b", text) and "cu" not in words:
         return True  # "Xbox Series X/S - Wireless Controller - Mineral Camo"
+    # one earbud: "Casca dreapta AirPods 4", "AirPods Pro 2 doar stanga"
+    if re.search(r"\b(?:casca|casti|airpods|buds\w*|earbuds?|freebuds)\b", text) and bool({"dreapta", "right"} & set(words)) != bool({"stanga", "stinga", "left"} & set(words)) \
+            and not {"dreapta", "stanga", "right", "left"} & qwords:
+        return True
+    # "Aparat de maruntit Bosch MUZ45XCG1 compatibil cu robotii MUM4 si MUM5": the model is only what it fits
+    before, fits, after = re.sub(r"\bcompatibil[aei]? (?:cu|pentru)\b", "|", text).partition("|")
+    codes = [w for w in qn if re.fullmatch(r"[a-z]+\d+[a-z]*", w)]
+    if fits and codes and not any(c in before.split() for c in codes) and any(c in after.split() for c in codes):
+        return True
     if "dualsense" in qwords and not {"charging", "station", "statie", "stand", "dock", "piese", "suport"} & qwords and (re.search(r"\b(?:charging (?:station|dock|stand)|statie (?:de )?incarcare|(?:pillow |wall )?stand)\b", text) and not CONTROLLERS & set(words)
                                   or "piese" in words or "kituri" in words):
         return True  # "DualSense Charging Station", "Lot 19 kituri piese reparatii controller DualSense"

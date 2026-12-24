@@ -629,3 +629,11 @@ def test_stage_lights_and_bare_vacuum_bodies():
     assert reject_reason("moving head stairville mh x200 Pro am la vanzare 3 bucati", "vivo x200 pro", False)
     assert reject_reason("Corp Dyson V11 cu motor și cicloni - original", "aspirator dyson v11", False)
     assert reject_reason("Dyson V11 Absolute", "aspirator dyson v11", False) is None and reject_reason("Vivo X200 Pro 512Gb", "vivo x200 pro", False) is None
+
+
+def test_one_earbud_and_what_only_fits_the_model():
+    assert reject_reason("Casca dreapta Airpods 4", "airpods 4", False) and reject_reason("AirPods Pro 2 doar stanga", "airpods pro 2", False)
+    assert reject_reason("AirPods 4, casca stanga si dreapta plus cutie", "airpods 4", False) is None
+    assert reject_reason("Casca dreapta Airpods 4", "casca dreapta airpods 4", False) is None
+    assert reject_reason("Aparat de Maruntit 3-in-1 Bosch MUZ45XCG1 Compatibil cu Robotii de Bucatarie MUM4 si MUM5", "robot bucatarie bosch mum5", False)
+    assert reject_reason("Robot de bucatarie Bosch MUM5 compatibil cu accesorii MUZ5", "robot bucatarie bosch mum5", False) is None
