@@ -780,3 +780,24 @@ def test_parts_of_boilers_and_fridges(title, query, ok):
 def test_one_price_for_several_capacities(title, query, many):
     from matching import lists_models
     assert lists_models(title, query) == many
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Martisor Brosa Broscuta Chitara Electrica", "chitara electrica", False),
+    ("BOSS Katana Mini Combo Chitara Electrica", "chitara electrica", False),
+    ("Chitara electrica Ibanez cu amplificator", "chitara electrica", True),
+    ("Cana electrica Philips", "cana electrica philips", True),
+    ("Banc de lucru pentru copii 3 in 1, carucior si roaba", "carucior copii", False),
+    ("Controler aparat sudura", "aparat sudura", False),
+])
+def test_keepsakes_and_amplifiers(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,shown", [
+    ("generator curent 220v/ 650w defecte", False), ("Casti JBL defecte", False), ("Casti JBL fara defecte", True),
+    ("Laptop Dell cu mici defecte estetice", True), ("Telefon defect", False),
+])
+def test_broken_ads_in_the_plural(title, shown):
+    from app import sh_reject_reason
+    assert (sh_reject_reason(title) is None) == shown
