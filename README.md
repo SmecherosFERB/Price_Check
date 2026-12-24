@@ -17,6 +17,14 @@ To update: in Dockge, press **Update** on the stack.
 - **Live search:** results appear as each store answers.
 - **Exact model:** "Buds 5 Pro" does not show Buds 3 Pro, "iPhone 15" does not show iPhone 15 Pro, "EOS R50" does not show R50 V.
 - **Understands titles:** 55" = 55 inch = 139 cm, "8/256GB", "2nd generation" = "Gen 2" = "2", tv = televizor, laptop = notebook, PS5 = PlayStation 5 (games and cases are hidden when you search for the console or the phone).
+- **Limits written in the search:** `iphone 15 sub 2000 lei`, `laptop 3000-5000 lei`, `canon r50 peste 1000`, `ps5 -digital`
+  (a word with `-` in front is left out, together with its synonyms: `-negru` also removes "black").
+- **Paste a product link** from any store: the app reads the name from the address and searches for it everywhere else.
+- **Quick filters** above the list: storage, size, color, condition and new ads, each with its number of offers.
+- **Save / Hide on every offer:** saved offers stay on the first page with a note and the price change since then; hidden ones
+  never come back in that search (undo from the hidden list or from Admin → Overview).
+- **New ad** badge on second-hand ads that were not there when you searched for the product on an earlier day.
+- **Link button:** copies a link that opens the same search with the same options and filters.
 - **Fixes typos:** "samsng galaxi s24" is searched as "samsung galaxy s24" (with a link for the exact text).
 - **Short names work:** "ip 15 pro", "s25u", "mbp 14 m4", "sony xm5" are searched under their full names.
 - **Finds incomplete titles too:** "iPhone 16 128GB" for "apple iphone 16", "Galaxy S24" for
@@ -39,10 +47,12 @@ To update: in Dockge, press **Update** on the stack.
   Each ad has a small **Description** drawer that loads the full ad text on demand (only from the configured second-hand sites).
 - **New and used side by side:** when both are searched, stores and second hand each get their own best price and median;
   press one of them to see only those offers.
-- **Watched products (☆):** automatic re-check every few hours and a notification on your phone (ntfy) or Discord when the price
-  reaches the target, drops by at least X% or the product is available again. The target can be changed from the card. The notification URL goes in Admin → Settings.
+- **Watched products (☆):** automatic re-check every few hours and a notification (ntfy, Discord, Telegram, Gotify) when the price
+  reaches the target, drops by at least X% or the product is available again; optionally also for **every new second-hand ad** at or
+  below the target. An optional daily summary lists them all. The notification URL and the summary hour go in Admin → Settings.
 - **Works from the keyboard and on a phone:** `/` jumps to the search box, arrows pick a suggestion, Escape closes; the browser's
   Back button returns to the previous search; "Add to home screen" gives it an icon.
+- **Best price over time** for each search, in stores and second hand, with the lowest one of the last 90 days.
 - **Price history** over 30 days for each offer, with "30-day low" and "↓ X%" badges compared with the month's maximum.
 
 ## Admin
@@ -55,7 +65,7 @@ To update: in Dockge, press **Update** on the stack.
 - **Overview:** most searched, recent searches, **searches with no results** (where a store is missing) and the log
   of blocks/pauses. For a blocked store the log names the anti-bot protection that answered.
 - **Version:** at the bottom of the admin menu (and in `/api/health`) the code fingerprint appears; after Update in Dockge it must change.
-- **Backup:** JSON export/import with settings, stores and watched products (the file name carries the date); on import, stores
+- **Backup:** JSON export/import with settings, stores, watched products, saved and hidden offers (the file name carries the date); on import, stores
   with invalid links are skipped and reported.
 
 ## Protections, so the stores do not limit us

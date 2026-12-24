@@ -584,7 +584,7 @@ function trendHtml(d){
   return `<div class="lims">${t.map(x=>`<span class="tr">${say(x)}</span>`).join('')}<button type="button" class="hist" id="trendBtn">Price history</button></div>`;
 }
 let shownList=[];
-const TAG_NAMES={storage:'Storage',size:'Size',color:'Color',ad:'Ads'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
+const TAG_NAMES={storage:'Storage',size:'Size',color:'Color',cond:'Condition',ad:'Ads'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
 /** Versions found among the offers ("128 GB 12 · 256 GB 7"), each with its lowest price in the tooltip; one press keeps only that version. */
 function tagsHtml(d){
   const groups=Object.keys(TAG_NAMES).map(k=>{

@@ -560,6 +560,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     asked_tags = variant_tags(q)
     for o in capped:
         o["tags"] = {k: v for k, v in variant_tags(o["title"]).items() if k not in asked_tags}
+        if o.get("sh_state"):
+            o["tags"]["cond"] = o["sh_state"]
     broader = relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None)
     shown = capped[:opts["limit"]]
     tops = {v["url"] for v in split.values()}
