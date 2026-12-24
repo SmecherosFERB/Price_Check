@@ -141,6 +141,12 @@ def test_excluded_words_cover_their_synonyms():
     ("lg oled c5 55", "Televizor LG OLED evo 55C52LA, 139 cm", True),
     ("lg oled c5 55", "Televizor LG OLED65C52LA, 164 cm", False),
     ("samsung galaxy a56", "Samsung Galaxy A56 Placa cu Conector Incarcare - Microfon", False),
+    ("samsung galaxy tab s10", "Tableta Samsung Galaxy Tab S 10.5", False),
+    ("samsung galaxy tab s10", "Tableta Samsung Galaxy Tab S10 + X820 WIFI 12.4inch", True),
+    ("stihl ms 180", "Drujbă Stihl Ms 180C", True),
+    ("stihl ms 180", "Segmenti drujba Stihl MS 180, 38 mm", False),
+    ("asus rog ally", "iVANKY VCA24 Gaming Dock ROG Ally Steam Deck HDMI 2.1", False),
+    ("asus rog ally", "Consola Asus Rog Ally Z1 Extreme cu dock", True),
     ("synology ds224+", "Memorie RAM Synology DS218+ DS918+ DS224+", False),
 ])
 def test_names_written_differently_by_stores(query, title, ok):

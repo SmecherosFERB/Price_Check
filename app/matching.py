@@ -131,6 +131,8 @@ def norm(text: str) -> str:
     text = re.sub(r"\bf\s*/?\s*(\d+)[.,](\d)\b", r" \1 \2 ", text)  # "f/1.8", "F1.8" = "1.8"
     text = re.sub(r"\b(\d{1,2})[. ](\d{3})\s*btu\b", r"\1\2 btu", text)  # "12.000 BTU"
     text = re.sub(r"\b([a-z]+\d+[a-hj-z]?)(iii|ii|iv)\b", r"\1 \2", text)  # "A7IV" = "A7 IV" (not "R50V", another camera)
+    text = re.sub(r"\btab s ?(\d{1,2})[.,](\d)\b", r"tab s \1p\2inch", text)  # "Galaxy Tab S 10.5" (2014) is not the Tab S10
+    text = re.sub(r"\bms ?(\d{3}) ?c\b", r"ms \1", text)  # Stihl "MS 180C"
     text = re.sub(r"\bmagnificas\b", "magnifica s", re.sub(r"\bde\W?longhi\b", "delonghi", text))
     text = re.sub(r"\b([dhtu][a-z]{2}\d{3})(?:z[a-z]{0,2}|r[a-z]{1,2})\b", r"\1", text)  # Makita "DDF485Z": the same tool, without batteries
     if "xiaomi" in text and re.search(r"\bscooter\b|\btrotinet", text):  # "Xiaomi Electric Scooter 4 Pro", "Trotineta Xiaomi Mi 4 Pro"
@@ -473,7 +475,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
               "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
-                 "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
+                 "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator"}
 PART_PHRASES = (("s", "pen"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -495,6 +497,10 @@ ACCESSORY_NOUNS = {"curea", "husa", "huse", "folie", "folii", "carcasa", "cage",
 
 
 def is_part(words: list[str], qwords: set[str]) -> bool:
+    if {"dock", "docking"} & set(words) and not {"dock", "docking"} & qwords:
+        at = next(i for i, w in enumerate(words) if w in ("dock", "docking"))
+        if words[at - 1] not in WITH_WORDS and at < next((i for i, w in enumerate(words) if w in qwords), 0):  # "iVANKY Gaming Dock ROG Ally"
+            return True
     if {"synology", "qnap"} & qwords and {"memorie", "ram", "hdd", "sertar", "caddy", "tray"} & set(words[:2]):
         return True
     if re.search(r"\bplaca (?:cu )?(?:conector|mufa|incarcare)\b", " ".join(words)) and not {"placa", "conector"} & qwords:
