@@ -513,7 +513,7 @@ LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezi
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
                  "semering", "usa", "ghidaj", "viziera", "damil", "adaptoare", "adaptoarele"}
-PART_PHRASES = (("s", "pen"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
+PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
@@ -869,9 +869,9 @@ LINE_BRAND = {"iphone": "apple", "ipad": "apple", "macbook": "apple", "airpods":
 # makers that are not searched by themselves here, but whose name shows that a title is not the searched brand
 OTHER_BRANDS = {"amazfit", "fitbit", "suunto", "polar", "coros", "haylou", "mibro", "zeblaze", "kospet", "imilab", "ticwatch", "withings",
                 "infinix", "tecno", "doogee", "blackview", "ulefone", "oukitel", "cubot", "umidigi", "zte", "fairphone", "allview",
-                "marshall", "beats", "harman", "edifier", "soundcore", "haylou", "qcy", "baseus", "ugreen", "tozo", "jabra", "akg",
+                "marshall", "beats", "harman", "edifier", "soundcore", "qcy", "baseus", "ugreen", "tozo", "jabra", "akg",
                 "roborock", "dreame", "ecovacs", "irobot", "rowenta", "tefal", "electrolux", "shark", "hoover",
-                "insta360", "akaso", "tamron", "sigma", "viltrox", "corsair", "steelseries", "hyperx", "benq", "aoc", "viewsonic"}
+                "stairville", "behringer", "yamaha", "pioneer", "numark", "shure", "insta360", "akaso", "tamron", "sigma", "viltrox", "corsair", "steelseries", "hyperx", "benq", "aoc", "viewsonic"}
 
 
 def title_makers(words: list[str]) -> set[str]:

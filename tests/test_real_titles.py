@@ -623,3 +623,9 @@ def test_a_pack_pasted_as_a_link():
 def test_an_xbox_one_with_a_newer_controller_is_an_xbox_one():
     assert reject_reason("Vând consolă Xbox One S 781 GB + Controller Xbox Series", "xbox series s", False)
     assert reject_reason("Consola Xbox Series S 512GB, compatibila Xbox One", "xbox series s", False) is None
+
+
+def test_stage_lights_and_bare_vacuum_bodies():
+    assert reject_reason("moving head stairville mh x200 Pro am la vanzare 3 bucati", "vivo x200 pro", False)
+    assert reject_reason("Corp Dyson V11 cu motor și cicloni - original", "aspirator dyson v11", False)
+    assert reject_reason("Dyson V11 Absolute", "aspirator dyson v11", False) is None and reject_reason("Vivo X200 Pro 512Gb", "vivo x200 pro", False) is None
