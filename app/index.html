@@ -95,7 +95,7 @@ body.results .hero{position:absolute;width:1px;height:1px;overflow:hidden;clip-p
 .stat{padding:11px 16px;border-radius:16px;--k:var(--acc)}.lane[data-k=sh] .stat{--k:var(--sh)}
 .plot{position:relative;min-height:84px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}.lane.wait .plot{opacity:.6}
 .pt{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--acc);border:2px solid var(--panel);cursor:pointer;transition:transform .12s}.lane[data-k=sh] .pt{background:var(--sh)}
-.pt::after{content:"";position:absolute;inset:-4px}.pt.off{opacity:.25}.pt.top{width:18px;height:18px;margin:-9px 0 0 -9px;background:var(--good)!important;box-shadow:0 0 0 5px color-mix(in srgb,var(--good) 20%,transparent)}.pt:hover,.pt.at{transform:scale(1.5);z-index:3}
+.many .pt:not(.top){width:8px;height:8px;margin:-4px 0 0 -4px;border-width:1px}.pt::after{content:"";position:absolute;inset:-4px}.pt.off{opacity:.25}.pt.top{width:18px;height:18px;margin:-9px 0 0 -9px;background:var(--good)!important;box-shadow:0 0 0 5px color-mix(in srgb,var(--good) 20%,transparent)}.pt:hover,.pt.at{transform:scale(1.5);z-index:3}
 .med{position:absolute;top:14px;bottom:14px;width:0;border-left:1.5px dashed var(--line2)}
 .axis{position:relative;height:22px;margin-left:256px;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}.axis span{position:absolute;top:2px;transform:translateX(-50%);white-space:nowrap}
 .stat span{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:13px;font-weight:500}.stat span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--k)}
@@ -118,7 +118,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .snack button{border:0;background:none;color:inherit;font-weight:650;text-decoration:underline;cursor:pointer;padding:2px}
 .tags{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 14px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
 .tags button{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--txt);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s}.tags button i{font-style:normal;color:var(--faint);margin-left:2px}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:color-mix(in srgb,var(--acc) 35%,var(--line));background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
-.lims .tr b{background:none;border:0;padding:0}.lims .tr b.down{color:var(--good)}.lims .tr+.tr{margin-left:10px}
+.lims .tr b{background:none;border:0;padding:0}.lims .tr b.down{color:var(--good)}.lims .tr+.tr{margin-left:10px}.lims .hist{font-size:13px;margin:0 0 0 4px}
 .xbtn[aria-pressed=true]{color:var(--good);font-weight:600}
 .so{display:flex;justify-content:space-between;gap:14px;padding:14px 20px}.so+.so{border-top:1px solid var(--line)}.so .st{min-width:0;flex:1}.so .sp{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:center;align-items:baseline;gap:2px 10px;max-width:220px;white-space:nowrap;font-size:13px}.so .sp b{flex:1 0 100%;text-align:right;font-size:18px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
 .so .note{width:100%;height:24px;min-height:0;border:0;border-bottom:1px solid transparent;border-radius:0;background:none;padding:0;color:var(--mut);font-size:12.5px;box-shadow:none}.so .note:hover,.so .note:focus{border-bottom-color:var(--line2)}
@@ -182,7 +182,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .dbody.wait,.dbody.none{color:var(--mut)}
 .dbody.err{color:var(--bad)}
 .hist{border:0;padding:0;background:none;font-size:12px;color:var(--mut);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;display:inline-block;margin-top:2px}
-.go{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:99px;background:var(--acc-bg);font-size:13px;font-weight:650;color:var(--acc);text-decoration:none;transition:background .15s,color .15s}
+.go{white-space:nowrap;display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:99px;background:var(--acc-bg);font-size:13px;font-weight:650;color:var(--acc);text-decoration:none;transition:background .15s,color .15s}
 .go:hover,.item.best .go{background:var(--acc);color:var(--on)}.item.best .go:hover{background:var(--acc-d)}
 .empty{color:var(--mut);text-align:center;text-wrap:balance;padding:34px 20px;font-size:14.5px;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--soft)}.empty .hist{font-size:14.5px;color:var(--acc)}.empty:empty{display:none}
 details.hidden{scroll-margin-top:80px;margin-top:16px;border:1px solid var(--line);border-radius:22px;padding:13px 20px}
@@ -639,14 +639,14 @@ function radar(d){
   const pts=d.offers.filter(o=>!o.suspect&&!o.out_of_stock), ps=pts.map(o=>o.price), lo=Math.min(...ps), hi=Math.max(...ps);
   if(pts.length<2||hi<=lo)return {lane:(k,head)=>`<div class="lane solo" data-k="${k}">${head}</div>`,axis:''};
   const log=hi/lo>8, f=log?Math.log:x=>x, a=f(lo), b=f(hi), at=p=>3+94*(f(p)-a)/(b-a), shown=new Set(visible(d).map(o=>o.url));
-  const lane=(k,head)=>{const fresh=o=>DOTS.has(o.url)?'':(DOTS.add(o.url),'in'), last=[], mine=pts.filter(o=>!!o.sh===(k==='sh')).sort((x,y)=>x.price-y.price), med=d.best?.[k]?.median;
-    const dots=mine.map(o=>{const x=at(o.price), free=[0,1,2,3,4].findIndex(l=>!(x-last[l]<1.9)), l=free<0?4:free, y=[0,-13,13,-26,26][l]; last[l]=x;  // close prices: one above the other
+  const lane=(k,head)=>{const fresh=o=>DOTS.has(o.url)?'':(DOTS.add(o.url),'in'), last=[], mine=pts.filter(o=>!!o.sh===(k==='sh')).sort((x,y)=>x.price-y.price), med=d.best?.[k]?.median, many=mine.length>45;
+    const dots=mine.map(o=>{const x=at(o.price), ys=many?[0,-9,9,-18,18,-27,27]:[0,-13,13,-26,26], free=ys.findIndex((_,l)=>!(x-last[l]<(many?1.1:1.9))), l=free<0?ys.length-1:free, y=ys[l]; last[l]=x;  // close prices: one above the other
       return `<span class="pt ${fresh(o)} ${d.best?.[o.sh?'sh':'shop']?.url===o.url||o.url===d.best_url?'top':''} ${shown.has(o.url)?'':'off'}" data-pt="${esc(o.url)}" style="left:${x.toFixed(2)}%;top:calc(50% + ${y}px)" title="${esc(fmt(o.price)+' RON, '+o.store+'\n'+o.title)}"></span>`}).join('');
-    return `<div class="lane" data-k="${k}">${head}<div class="plot" aria-hidden="true">${med>=lo&&med<=hi&&mine.length>2?`<span class="med" style="left:${at(med).toFixed(2)}%" title="Median: ${fmt(med)} RON"></span>`:''}${dots}</div></div>`};
-  const ticks=[];
+    return `<div class="lane" data-k="${k}">${head}<div class="plot${many?' many':''}" aria-hidden="true">${med>=lo&&med<=hi&&mine.length>2?`<span class="med" style="left:${at(med).toFixed(2)}%" title="Median: ${fmt(med)} RON"></span>`:''}${dots}</div></div>`};
+  const ticks=[]; let dec=0;
   if(log)for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of [1,2,5]){const v=m*10**e;if(v>=lo&&v<=hi)ticks.push(v)}
-  else{const raw=(hi-lo)/6, p=10**Math.floor(Math.log10(raw)), st=[1,2,2.5,5,10].map(m=>m*p).find(x=>x>=raw);for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)ticks.push(v)}
-  return {lane,axis:`<div class="axis" aria-hidden="true">${ticks.map(v=>`<span style="left:${at(v).toFixed(2)}%">${fmt0(v)}</span>`).join('')}</div>`};
+  else{const raw=(hi-lo)/6, p=10**Math.floor(Math.log10(raw)), st=[1,2,2.5,5,10].map(m=>m*p).find(x=>x>=raw);dec=st%1?(st*10%1?2:1):0;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)ticks.push(v)}
+  return {lane,axis:`<div class="axis" aria-hidden="true">${ticks.map(v=>`<span style="left:${at(v).toFixed(2)}%">${v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})}</span>`).join('')}</div>`};
 }
 /** A dot and its row light up together; a click on the dot goes to the row. */
 const DOTS=new Set();  // dots already drawn: only a new one pops in
@@ -664,7 +664,7 @@ function render(){
   const rd=radar(d), one=d.offers.length&&d.offers.every(o=>o.sh)?'sh':'shop';
   const nothing=d.type==='final'&&!d.offers.length;
   part('rStats',nothing?'':`<div class="stats">${both?rd.lane('shop',side('shop','Best in stores'))+rd.lane('sh',side('sh','Best second hand'))
-    :rd.lane(one,`<div class="stat hl"><span>Best price</span><b>${best!=null?fmt(best)+' RON':'—'}</b><small>${pl(d.total,'offer','offers')}${s.median!=null?`, median ${fmt(s.median)}`:''}</small></div>`)}${rd.axis}</div>`);
+    :rd.lane(one,`<div class="stat hl"><span>Best price</span><b>${best!=null?fmt(best)+' RON':'—'}</b><small>${pl(d.total,'offer','offers')}${s.median!=null&&d.total>2?`, median ${fmt(s.median)}`:''}</small></div>`)}${rd.axis}</div>`);
   part('rTrend',trendHtml(d));
   const shownBy={}; d.offers.forEach(o=>shownBy[o.store_id]=(shownBy[o.store_id]||0)+1);
   const okS=d.stores.filter(st=>!st.error||st.found).sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&!st.found);
@@ -873,6 +873,7 @@ async function showTrend(q){
   let d; try{d=await api('api/trend?q='+encodeURIComponent(q))}catch(e){$('mc').innerHTML=`<p>${esc(e.message)}</p>`;return}
   $('mc').innerHTML=[['shop','In stores'],['sh','Second hand']].filter(([k])=>d.points[k]?.length>1).map(([k,t])=>`<h4 style="margin:18px 0 4px;font-weight:600">${t}</h4>${priceChart(d.points[k],k)}`).join('')||'<p>Not enough data yet.</p>';
 }
+const dayName=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 function priceChart(pts,kind){
   if(pts.length<2)return '<p>Not enough data yet.</p>';
   const W=580,H=220,L=64,P=28, ys=pts.map(p=>p.price), lo=Math.min(...ys), hi=Math.max(...ys), span=hi-lo||1;
@@ -882,9 +883,9 @@ function priceChart(pts,kind){
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Price from ${pts[0].day} to ${pts.at(-1).day}, between ${fmt(lo)} and ${fmt(hi)} RON">
     ${[...new Set([lo,hi])].map(v=>`<path d="M${L},${Y(v)}H${W-P}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" font-size="11" fill="var(--mut)" text-anchor="end">${fmt(v)}</text>`).join('')}
     <path d="${path}L${X(pts.length-1).toFixed(1)},${H-P}L${X(0).toFixed(1)},${H-P}Z" fill="${c}" opacity=".08"/><path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    ${pts.map((p,i)=>`${i===low&&hi>lo?`<circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="var(--good)" opacity=".2"/>`:''}<circle cx="${X(i)}" cy="${Y(p.price)}" r="${i===low?5.5:pts.length>25?2:4}" fill="${i===low&&hi>lo?'var(--good)':c}" stroke="var(--panel)" stroke-width="${pts.length>25&&i!==low?0:2}"/><circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="transparent"><title>${p.day}: ${fmt(p.price)} RON${p.store?' at '+esc(p.store):''}</title></circle>`).join('')}
-    <text x="${L}" y="${H-6}" font-size="11" fill="var(--mut)">${pts[0].day}</text><text x="${W-P}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="end">${pts.at(-1).day}</text></svg>
-    <p style="color:var(--mut);font-size:13px">Lowest: <b>${fmt(lo)} RON</b> · Highest: <b>${fmt(hi)} RON</b> · ${pts.length} days recorded</p>`;
+    ${pts.map((p,i)=>`${i===low&&hi>lo?`<circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="var(--good)" opacity=".2"/>`:''}<circle cx="${X(i)}" cy="${Y(p.price)}" r="${i===low?5.5:pts.length>25?2:4}" fill="${i===low&&hi>lo?'var(--good)':c}" stroke="var(--panel)" stroke-width="${pts.length>25&&i!==low?0:2}"/><circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="transparent"><title>${dayName(p.day)}: ${fmt(p.price)} RON${p.store?' at '+esc(p.store):''}</title></circle>`).join('')}
+    <text x="${L}" y="${H-6}" font-size="11" fill="var(--mut)">${dayName(pts[0].day)}</text><text x="${W-P}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="end">${dayName(pts.at(-1).day)}</text></svg>
+    <p style="color:var(--mut);font-size:13px">Lowest <b>${fmt(lo)} RON</b>, highest <b>${fmt(hi)} RON</b>, ${pts.length} days recorded</p>`;
 }
 
 // ---------- watched products ----------
