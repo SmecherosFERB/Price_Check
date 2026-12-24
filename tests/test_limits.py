@@ -212,3 +212,11 @@ def test_ads_from_the_users_city_pass_the_per_store_limit():
     opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 1, "limit": 30, "sh_ids": {"a"}, "near": "Cluj, iasi,ab"}
     d = appmod.aggregate("canon eos r10", {"a": {"items": items}}, opts, db.DEFAULT_SETTINGS, {})
     assert [(o["location"], bool(o.get("near"))) for o in d["offers"]] == [("Iași", True), ("Oradea, Bihor", False), ("Cluj-Napoca", True)]
+
+
+def test_ordinary_words_are_not_corrected_to_product_names():
+    from matching import correct_query
+    seen = {"core": 50, "placa": 9, "boxe": 20, "samsung": 99}
+    for q in ("cort 4 persoane", "placaj 18mm", "saltea 160x200", "chiuveta granit"):
+        assert correct_query(q, seen) == q
+    assert correct_query("samsng galaxy", seen) == "samsung galaxy"
