@@ -25,7 +25,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
 # "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
 USE_WORDS = {"incalzire", "incalzirea", "calorifer", "calorifere", "centrala", "barba", "zona", "corp", "par", "fata", "gaming", "jocuri", "birou", "office", "copii", "copil", "scoala", "seniori", "varstnici", "barbati", "femei",
-             "bunici", "podea", "perete", "tavan", "camera", "camere", "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori", "somn", "golf", "mac", "windows", "ciclism", "triatlon", "apa", "camion", "rulota", "alergare", "inot", "calatorie", "calatorii", "muzica", "filme", "streaming", "electronice", "gradina", "bucatarie", "baie", "dormitor"}
+             "bunici", "podea", "perete", "tavan", "camera", "camere", "casa", "acasa", "exterior", "interior", "business", "studenti", "programare", "editare", "sport", "incepatori", "somn", "golf", "mac", "windows", "ciclism", "triatlon", "apa", "camion", "rulota", "alergare", "inot", "calatorie", "calatorii", "muzica", "filme", "streaming", "electronice", "gradina", "bucatarie", "baie", "dormitor", "paine", "felii"}
 
 # accessories that are products of their own elsewhere (a keyboard is an accessory only when a tablet is searched)
 FAMILY_ACCESSORIES = (
@@ -136,7 +136,7 @@ def norm(text: str) -> str:
     text = re.sub(r"\b(\d{2,3})(?:x| x )(\d{2,3})(?: ?cm\b)?(?![\d.]| ?(?:x|mm|gb))", r"\1x\2", text)  # "160 x 200 cm"
     text = re.sub(r"\b([12]\d5|3[0-3]5)[ /.-]{1,2}([3-8][05])(?:[ /.-]{0,2}z?r[ /]?|/)(1[3-9]|2[0-4])c?\b", r"\1\2r\3", text)  # tyres: "205/55 R16"
     text = re.sub(r"\b(\d{1,2})(?:[.,](\d))? ?kw\b", lambda k: k[1] + (f"p{k[2]}" if (k[2] or "0") != "0" else "") + "kw", text)  # "3 kW", "3,5kW"
-    text = re.sub(r"\b(\d{1,4}) ?(ml|usi)\b", r"\1\2", text)  # "100 ml", "dulap 3 usi"
+    text = re.sub(r"\b(\d{1,4}) ?(ml|usi|persoane|locuri)\b", r"\1\2", text)  # "100 ml", "dulap 3 usi", "cort 4 persoane"
     text = re.sub(r"\bse(?=20\d\d\b)", "se ", text)  # "iPhone SE2022"
     if "aer cond" in text and "btu" not in text:
         text = re.sub(r"\b(9000|12000|18000|24000)\b", r"\1 btu", text)
@@ -295,7 +295,7 @@ def searched_accessory(query: str) -> set[str]:
     qwords = [w for i, w in enumerate(words) if not (i and words[i - 1] in WITH_WORDS)]
     out = set().union(*(ACCESSORY_NAMES.get(w, ()) for w in qwords))
     return out | CONTROLLERS if set(qwords) & {"dualsense", "dualshock"} else out
-UNIT_RE = r"(gb|tb|mb|mah|w|kw|hz|inch|in|mp|mm|cm|l|ml|kg|g|m|v|wh|k|usi)"
+UNIT_RE = r"(gb|tb|mb|mah|w|kw|hz|inch|in|mp|mm|cm|l|ml|kg|g|m|v|wh|k|usi|persoane|locuri)"
 
 
 def has_digit(tok: str) -> bool:
@@ -487,7 +487,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "ghidaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -650,7 +650,7 @@ def nxt_is(words: list[str], i: int, *options: str) -> bool:
 
 # words that only look like an accessory: an epilator "Skin i-expert", a machine "Cover Stitch", a "Bratara fitness", a "Kit Raspberry Pi"
 NOT_ACCESSORY = re.compile(r"\bskin (?=pro\b|i ?expert|expert)|\bcover (?=stitch)|(?<=\w )carcasa (?=inox|fonta|otel)|\bbratara (?=fitness|smart|inteligenta)|\bkit (?=raspberry|arduino)"
-                           r"|\bacoper(?:ire|a) (?=\d|pana|suprafat|suprafet|camer|incaper)")
+                           r"|\bacoper(?:ire|a) (?=\d|crom|pana|suprafat|suprafet|camer|incaper)")
 
 
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
@@ -881,6 +881,8 @@ def missing_group(title: str, query: str) -> str | None:
             # and the rest of the search (the model) matches
             # ("Jaluzele Van Gogh V15" is not a "dyson v15": such a short number says nothing without the brand)
             others = ["".join(g) for g in groups if g is not group]
+            if "externa" in qwords and re.search(r"\b\d{1,2}[05]00\b", " ".join(others)):
+                return 'missing "' + " ".join(group) + '"'  # "baterie externa anker 20000": a capacity, which every brand has
             short = bool(others) and all(len(o) <= 3 for o in others) and not (PRODUCT_LINES | {"eos", "alpha"}) & set(words)
             if len(group) == 1 and group[0] in BRANDS and not title_brands and says_brand and not short:
                 continue
