@@ -881,3 +881,14 @@ def test_computers_are_not_their_parts(title, query, ok):
 def test_another_form_of_a_word_is_not_a_typo(query, fixed):
     from matching import correct_query
     assert correct_query(query, {w: 9 for w in ("dormir", "drumet", "cervicala", "rucsac", "masaj", "sac")}) == fixed
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Dezumidificator de Aer Adler AD 7917 cu Compresor Alb", "compresor aer", False),
+    ("Starter Auto Cu Compresor De Aer Serioux", "compresor aer", False), ("Compresor aer cu manometru", "compresor aer", True),
+    ("Boxa portabila cu bluetooth JBL", "bluetooth boxa", True),
+    ("Spuma activa Karcher pentru aparatul de spalat cu presiune", "aparat de spalat cu presiune karcher", False),
+    ("Televizor Sony cu Android 55", "android tv sony", True),
+])
+def test_what_only_comes_with_another_product(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
