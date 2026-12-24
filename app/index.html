@@ -840,10 +840,20 @@ let WATCHES=[];
 const ago=ts=>{if(!ts)return 'never';const s=Date.now()/1000-ts;if(s<90)return 'just now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return pl(Math.round(s/86400),'day','days')+' ago'};
 function spark(points){if(!points||points.length<2)return '';const ys=points.map(p=>p.best),lo=Math.min(...ys),hi=Math.max(...ys);if(hi===lo)return '';const sp=hi-lo,W=220,H=34;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="34" aria-hidden="true"><path d="${points.map((p,i)=>(i?'L':'M')+(i*W/(points.length-1)).toFixed(1)+','+(H-3-(p.best-lo)/sp*(H-6)).toFixed(1)).join('')}" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>`}
+let ALL='';  // text shown while all the watched products are checked
+/** Target reached first, then the ones that got cheaper, then the rest in their order. */
+const rankWatch=w=>w.best==null||w.offers===0?3:w.target&&w.best<=w.target?0:w.prev_best!=null&&w.best<w.prev_best?1:2;
+/** One after the other: the stores must not be asked for everything at once. */
+async function checkAll(){
+  const ids=WATCHES.map(w=>w.id); let done=0;
+  try{for(const id of ids){ALL=`Checking ${++done} of ${ids.length}…`;renderWatches();await api(`api/watches/${id}/refresh`,{method:'POST'});await loadWatches()}snack('All the watched products were checked.')}
+  catch(e){snack(e.message)}
+  ALL='';await loadWatches();
+}
 async function loadWatches(){WATCHES=await api('api/watches').catch(()=>WATCHES);renderWatches()}
 function renderWatches(){
   if(!WATCHES.length||state.data||ctrl){$('watch').innerHTML='';return}
-  $('watch').innerHTML=`<h2>Watched products <span class="tag">${WATCHES.length}</span></h2><div class="wgrid">`+WATCHES.map(w=>{
+  $('watch').innerHTML=`<h2>Watched products <span class="tag">${WATCHES.length}</span>${WATCHES.length>1?`<button type="button" class="hist" data-all style="margin-left:auto" ${ALL?'disabled':''}>${ALL||'Check all now'}</button>`:''}</h2><div class="wgrid">`+[...WATCHES].sort((a,b)=>rankWatch(a)-rankWatch(b)).map(w=>{
     const ch=w.best!=null&&w.prev_best!=null&&w.prev_best!==w.best?w.best-w.prev_best:0;
     const hit=w.target&&w.best!=null&&w.best<=w.target, silent=(w.missing||'').split(', ').filter(Boolean);
     return `<div class="wc"><button type="button" class="q" data-q="${esc(w.q)}">${esc(w.q)}</button>
@@ -856,6 +866,7 @@ function renderWatches(){
 }
 $('watch').onclick=async e=>{
   const b=e.target.closest('button'); if(!b)return;
+  if('all' in b.dataset)return ALL?0:checkAll();
   if(b.dataset.q)return openWatch(WATCHES.find(w=>w.q===b.dataset.q));
   if(b.dataset.t)return askTarget(WATCHES.find(w=>w.id==b.dataset.t));
   try{
