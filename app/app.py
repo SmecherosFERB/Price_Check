@@ -854,7 +854,7 @@ async def api_suggest(request: Request, q: str = Query("", max_length=100), loca
 def _hidden_key(body: dict) -> tuple[str, str]:
     q, url = norm(str(body.get("q") or "")[:200]), str(body.get("url") or "")
     if not q or not re.match(r"https?://", url) or len(url) > 2000:
-        raise HTTPException(400, "Nothing to hide: the search or the link is missing")
+        raise HTTPException(400, "The search or the link of the offer is missing")
     return q, url
 
 
@@ -869,6 +869,33 @@ async def api_hide(body: dict = Body(...)):
 @app.post("/api/unhide")
 async def api_unhide(body: dict = Body(...)):
     db.unhide_offer(*_hidden_key(body))
+    return {"ok": True}
+
+
+@app.get("/api/saved")
+async def api_saved():
+    return db.saved_offers()
+
+
+@app.post("/api/saved")
+async def api_save(body: dict = Body(...)):
+    """Keep an offer aside, with an optional note; sent again, it changes the note."""
+    q, url = _hidden_key(body)
+    price = body.get("price")
+    if not isinstance(price, (int, float)) or not 0 < price < 1e9:
+        raise HTTPException(400, "The price is missing")
+    if len(db.saved_offers()) >= db.MAX_SAVED:
+        raise HTTPException(400, f"At most {db.MAX_SAVED} offers can be saved. Remove some first.")
+    text = {k: str(body.get(k) or "")[:n] for k, n in (("title", 300), ("store", 80), ("note", 300), ("image", 2000))}
+    if not text["image"].startswith("https://"):
+        text["image"] = ""
+    db.save_offer({"q": str(body["q"])[:200], "url": url, "price": float(price), "sh": int(bool(body.get("sh"))), **text})
+    return {"ok": True}
+
+
+@app.post("/api/saved/remove")
+async def api_unsave(body: dict = Body(...)):
+    db.unsave_offer(str(body.get("url") or ""))
     return {"ok": True}
 
 
@@ -1260,6 +1287,7 @@ async def admin_export():
             "kind", "verified")
     data = {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
             "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()],
+            "saved_offers": [{k: o[k] for k in ("q", "url", "title", "store", "image", "price", "sh", "note")} for o in db.saved_offers()],
             "hidden_offers": [{"q": h["qn"], **{k: h[k] for k in ("url", "title", "store")}} for h in db.hidden_offers(db.MAX_HIDDEN)]}
     name = time.strftime("pretradar-backup-%Y-%m-%d.json")
     return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json",
@@ -1268,7 +1296,7 @@ async def admin_export():
 
 @app.post("/api/admin/import", dependencies=[Depends(require_admin)])
 async def admin_import(body: dict = Body(...)):
-    for part in ("stores", "watches", "hidden_offers"):
+    for part in ("stores", "watches", "hidden_offers", "saved_offers"):
         if not isinstance(body.get(part) or [], list):
             raise HTTPException(400, f'The file is not a PretRadar export: "{part}" should be a list')
     if isinstance(body.get("settings"), dict):
@@ -1304,11 +1332,12 @@ async def admin_import(body: dict = Body(...)):
             db.add_watch(str(w["q"]).strip()[:120], watch_opts(w.get("opts")),
                          float(target) if isinstance(target, (int, float)) and 0 < target < math.inf else None)
             watches += 1
-    for h in (body.get("hidden_offers") or [])[:db.MAX_HIDDEN]:
-        try:
-            await api_hide(h if isinstance(h, dict) else {})
-        except HTTPException:
-            continue
+    for part, add, most in (("hidden_offers", api_hide, db.MAX_HIDDEN), ("saved_offers", api_save, db.MAX_SAVED)):
+        for o in (body.get(part) or [])[:most]:
+            try:
+                await add(o if isinstance(o, dict) else {})
+            except HTTPException:
+                continue
     return {"ok": True, "added": added, "skipped": skipped, "watches": watches}
 
 

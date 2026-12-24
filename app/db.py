@@ -125,6 +125,8 @@ def _migrate(c: sqlite3.Connection):
     CREATE INDEX IF NOT EXISTS results_ts ON results(ts);
     CREATE TABLE IF NOT EXISTS watch_points (watch_id INTEGER, ts REAL, best REAL);
     CREATE TABLE IF NOT EXISTS hidden_offers (qn TEXT, url TEXT, title TEXT, store TEXT, ts REAL, PRIMARY KEY (qn, url));
+    CREATE TABLE IF NOT EXISTS saved_offers (url TEXT PRIMARY KEY, q TEXT, title TEXT, store TEXT, image TEXT, price REAL, sh INTEGER,
+                                             note TEXT, ts REAL);
     CREATE TABLE IF NOT EXISTS best_prices (qn TEXT, kind TEXT, day TEXT, price REAL, store TEXT, PRIMARY KEY (qn, kind, day));
     CREATE TABLE IF NOT EXISTS watch_ads (watch_id INTEGER, url TEXT, title TEXT, price REAL, store TEXT,
                                           first REAL, last REAL, is_new INTEGER, PRIMARY KEY (watch_id, url));
@@ -559,6 +561,31 @@ def hide_offer(qn: str, url: str, title: str, store: str):
 
 def unhide_offer(qn: str, url: str):
     x("DELETE FROM hidden_offers WHERE qn=? AND url=?", (qn, url))
+
+
+# ---------- offers saved by the user ----------
+
+MAX_SAVED = 500
+
+
+def save_offer(o: dict):
+    x("INSERT INTO saved_offers(url, q, title, store, image, price, sh, note, ts) VALUES(:url,:q,:title,:store,:image,:price,:sh,:note,:ts) "
+      "ON CONFLICT(url) DO UPDATE SET note=excluded.note", {**o, "ts": time.time()})
+
+
+def unsave_offer(url: str):
+    x("DELETE FROM saved_offers WHERE url=?", (url,))
+
+
+def saved_offers() -> list[dict]:
+    """With the last price seen in any search since, and the day it was seen."""
+    out = []
+    for r in q("SELECT s.*, p.price AS now, p.day AS seen FROM saved_offers s LEFT JOIN prices p ON p.url=s.url "
+               "AND p.day=(SELECT MAX(day) FROM prices WHERE url=s.url) ORDER BY s.ts DESC"):
+        o = dict(r)
+        o["sh"] = bool(o["sh"])
+        out.append(o)
+    return out
 
 
 def hidden_urls(qn: str) -> set[str]:

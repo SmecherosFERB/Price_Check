@@ -54,3 +54,20 @@ def test_telegram_and_gotify():
         "https://api.telegram.org/bot1:a/sendMessage", {"chat_id": "55", "text": "Căști\nmesaj\nhttps://x.ro/1"})
     url, body = tell("https://push.test/message?token=abc")
     assert url.endswith("token=abc") and body["title"] == "Căști" and body["extras"]["client::notification"]["click"]["url"] == "https://x.ro/1"
+
+
+def test_saved_offers_follow_the_price():
+    c = TestClient(appmod.app)
+    offer = {"q": "canon r50", "url": "https://olx.t/1", "title": "Canon R50", "store": "OLX", "price": 2000, "sh": True, "image": "javascript:x"}
+    assert c.post("/api/saved", json=offer).status_code == 200
+    c.post("/api/saved", json={**offer, "price": 1, "note": "de sunat"})         # the note changes, the saved price stays
+    db.record_prices([{**offer, "price": 1800}])
+    got = c.get("/api/saved").json()
+    assert len(got) == 1 and (got[0]["price"], got[0]["now"], got[0]["note"], got[0]["image"]) == (2000, 1800, "de sunat", "")
+    exported = c.get("/api/admin/export").json()
+    c.post("/api/saved/remove", json={"url": offer["url"]})
+    assert c.get("/api/saved").json() == []
+    c.post("/api/admin/import", json={"saved_offers": exported["saved_offers"] + [3, {"url": "x"}]})
+    assert [o["note"] for o in c.get("/api/saved").json()] == ["de sunat"]
+    for bad in ({}, {**offer, "price": "x"}, {**offer, "url": "javascript:1"}):
+        assert c.post("/api/saved", json=bad).status_code == 400

@@ -110,6 +110,9 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .tags{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
 .tags button{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--txt);font:inherit;font-size:12px;cursor:pointer}.tags button i{font-style:normal;color:var(--faint)}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
 .lims .tr b{background:none;border:0;padding:0}.lims .tr b.down{color:var(--good)}.lims .tr+.tr{margin-left:10px}
+.xbtn[aria-pressed=true]{color:var(--good);font-weight:600}
+.so{display:flex;justify-content:space-between;gap:14px;padding:11px 16px}.so+.so{border-top:1px solid var(--line)}.so .st{min-width:0;flex:1}.sp{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;font-size:13px}.sp b{font-size:15px}
+.so .note{width:100%;height:24px;min-height:0;border:0;border-bottom:1px solid transparent;border-radius:0;background:none;padding:0;color:var(--mut);font-size:12.5px;box-shadow:none}.so .note:hover,.so .note:focus{border-bottom-color:var(--line2)}
 .nads{display:grid;gap:3px;font-size:12.5px;min-width:0}.nads span{color:var(--sh);font-weight:600}.nads a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);text-decoration:none}.nads a:hover{text-decoration:underline}
 .ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mut);cursor:pointer}.ck input{width:15px;height:15px;min-height:0;margin:2px 0 0;flex:none}
 .lims{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;color:var(--mut);font-size:13px}.lims b{color:var(--txt);font-weight:550;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 9px}
@@ -253,6 +256,7 @@ details.hidden .r a{text-decoration:none}
 
   <div class="quick" id="quick"></div>
   <div class="watch" id="watch"></div>
+  <div class="watch" id="saved"></div>
   <div class="progress" id="prog"><div></div></div>
   <div class="ptext" id="ptext" role="status"></div>
   <div id="out">
@@ -433,7 +437,7 @@ const homeTitle=document.title;
 function searching(on){$('b').textContent=on?'Stop':'Search';$('b').classList.toggle('stop',on);$('b').title=on?'Stop and keep the offers found so far':''}
 /** Leave the results and go back to the first page. */
 function home(){
-  ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderWatches(); loadQuick();
+  ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderWatches(); renderSaved(); loadQuick();
 }
 function note(html){part('rNote',html)}
 /** quiet: the same search again, from what the stores already answered; the page changes only where something is different. */
@@ -444,7 +448,7 @@ async function run({push=true,quiet=false}={}){
   acReq++; clearTimeout(acTimer); closeAc();
   if(/^(https?:\/\/|www\.)\S+$/i.test(q)){  // the link of a product: search for the product
     try{$('q').value=(await api('api/link?url='+encodeURIComponent(q))).q}
-    catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('watch').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
+    catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
     return run({push})}
   if(!$('shopsOn').checked&&!$('sh').checked){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');note('<div class="empty">Stores and Second hand are both off. Turn on at least one of them to search.</div>');return}
   $('q').blur(); document.body.classList.add('results'); addRecent(q); document.title=`${q} — PretRadar`;
@@ -454,7 +458,7 @@ async function run({push=true,quiet=false}={}){
   quiet=quiet&&!!state.data&&q===state.q;
   if(!quiet)Object.assign(state,{q,data:null,more:0,hf:''});
   ctrl?.abort(); const mine=ctrl=new AbortController(); searching(true);
-  if(!quiet){$('watch').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>');
+  if(!quiet){$('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>');
   setProgress(0,1,'Starting the search…')}
   const p=new URLSearchParams({q,limit:300,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
@@ -548,7 +552,7 @@ function rowHtml(o,d){
           ${o.location?`<span>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="The price in the ad; converted to RON at the current exchange rate">(${esc(o.orig_price)})</span>`:''}
           ${o.several?'<span class="b sus" title="The ad lists several models with one price, which may not be the price of the one you search for.">Several models</span>':o.suspect?'<span class="b sus" title="The price is far below the other offers. It may be an accessory, another model or a mistake.">Check the price</span>':''}
           ${lowNow?'<span class="b low">30-day low</span>':''}${drop>=3?`<span class="b low" title="Compared with the highest price seen in the last 30 days (${fmt(h.max)} RON)">↓ ${drop}%</span>`:''}
-          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></div></div>
+          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn sv" aria-pressed="${SAVED.has(o.url)}" title="Keep this offer on the first page">${SAVED.has(o.url)?'Saved':'Save'}</button><button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></div></div>
       <div class="price">${o.price_from?'<span class="from">from</span>':''}<b>${fmt(o.price)}</b><small>RON</small>
         ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
         ${h?`<button type="button" class="hist">30 days: ${fmt(h.min)} – ${fmt(h.max)}</button><br>`:''}
@@ -669,6 +673,7 @@ $('out').addEventListener('click',e=>{
   else if(b.id==='linkBtn')copyLink();
   else if(b.id==='trendBtn')showTrend(state.data.query);
   else if(b.dataset.tag){const {tag,v}=b.dataset;if(state.tags[tag]===v)delete state.tags[tag];else state.tags[tag]=v;state.more=0;render();[...$('rTags').querySelectorAll('button')].find(x=>x.dataset.v===v)?.focus()}
+  else if(b.classList.contains('sv')&&o)saveOffer(o,b);
   else if(b.classList.contains('xbtn')&&o)hideOffer(o);
   else if(b.dataset.unhide){const h=state.data.hidden.items.find(x=>x.url===b.dataset.unhide);if(h)hideOffer(h,true)}
   else if(b.classList.contains('dbtn'))toggleAd(u);
@@ -691,6 +696,29 @@ function snack(text,label,act){
   if(label)$('snack').querySelector('button').onclick=()=>{$('snack').hidden=true;act()};
   snackTimer=setTimeout(()=>$('snack').hidden=true,7000);
 }
+// ---------- saved offers ----------
+let SAVED=new Map();
+async function loadSaved(){const l=await api('api/saved').catch(()=>null);if(l)SAVED=new Map(l.map(o=>[o.url,o]));renderSaved()}
+async function saveOffer(o,b){
+  const had=SAVED.has(o.url);
+  try{await (had?api('api/saved/remove',post({url:o.url})):api('api/saved',post({q:state.data.query,url:o.url,title:o.title,store:o.store,image:o.image,price:o.price,sh:o.sh})))}catch(e){snack(e.message);return}
+  await loadSaved(); if(b.isConnected){b.textContent=had?'Save':'Saved';b.setAttribute('aria-pressed',!had)}
+  snack(had?'Removed from the saved offers.':'Saved. You find it on the first page.');
+}
+function renderSaved(){
+  if(!SAVED.size||state.data||ctrl){$('saved').innerHTML='';return}
+  $('saved').innerHTML=`<h2>Saved offers <span class="tag">${SAVED.size}</span></h2><div class="list">`+[...SAVED.values()].map(o=>{
+    const now=o.now??o.price, ch=now-o.price;
+    return `<div class="so" data-u="${esc(o.url)}"><div class="st"><a class="t" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>
+      <span class="meta"><span>${esc(o.store)}</span><button type="button" class="hist" data-q="${esc(o.q)}">${esc(o.q)}</button>${o.seen?`<span>price seen ${new Date(o.seen+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span>`:''}</span>
+      <input class="note" type="text" maxlength="300" placeholder="Add a note…" aria-label="Note for ${esc(o.title)}" value="${esc(o.note)}"></div>
+      <div class="sp"><b>${fmt(now)} RON</b>${ch<-.005?`<span class="down">▼ ${fmt(-ch)}</span>`:ch>.005?`<span class="up">▲ ${fmt(ch)}</span>`:''}<button type="button" class="xbtn" data-rm aria-label="Remove ${esc(o.title)}">Remove</button></div></div>`}).join('')+'</div>';
+}
+$('saved').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)return pick(b.dataset.q);
+  const o=SAVED.get(b.closest('.so').dataset.u);
+  try{await api('api/saved/remove',post({url:o.url}));await loadSaved();snack('Removed from the saved offers.','Undo',()=>api('api/saved',post(o)).then(loadSaved).catch(e=>snack(e.message)))}catch(err){snack(err.message)}};
+$('saved').onchange=async e=>{const o=SAVED.get(e.target.closest('.so').dataset.u);o.note=e.target.value.trim();
+  try{await api('api/saved',post(o));snack('Note saved.')}catch(err){snack(err.message)}};
 async function hideOffer(o,undo=false){
   const q=state.data.query;
   try{await api(undo?'api/unhide':'api/hide',post({q,url:o.url,title:o.title,store:o.store}))}catch(e){snack(e.message);return}
@@ -876,7 +904,7 @@ async function loadQuick(){
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(b)pick(b.dataset.q)};
 async function start(){
   try{await loadConfig()}catch(e){clearOut();note(`<div class="empty">${esc(e.message)}<br><button type="button" class="star" id="again" style="margin-top:12px">Try again</button></div>`);$('again').onclick=()=>{note('');start()};return}
-  loadWatches(); const q=queryInUrl(); if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
+  loadWatches(); await loadSaved(); const q=queryInUrl(); if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
 }
 start();
 </script>
