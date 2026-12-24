@@ -20,7 +20,7 @@ html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 Figtree,u
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 a{color:var(--acc)}nav a,.logo,.ghost{color:inherit}
-.layout{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.layout{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 aside{border-right:1px solid var(--line);background:var(--panel);padding:18px 14px;position:sticky;top:0;height:100vh}
 .logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;letter-spacing:-.35px;text-decoration:none;color:inherit;margin:2px 10px 24px}
 .mark{width:24px;height:24px;flex:none}
@@ -98,6 +98,8 @@ section{display:none}section.on{display:block}
 .savebar{position:sticky;bottom:14px;background:var(--panel);padding:12px 14px;border:1px solid var(--line);border-radius:99px;box-shadow:var(--pop);z-index:5}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.filters input[type=text]{width:220px;height:var(--h)}.filters select{width:auto;height:var(--h)}
 .card h2 .ghost{float:right;height:24px;font-size:12px}[hidden]{display:none!important}
+.tscroll td:nth-child(5){min-width:142px}[data-theme=dark] #kindTabs .ghost.on{background:var(--line2)}
+@media(min-width:761px) and (max-width:1220px){.tscroll th:nth-child(3),.tscroll td:nth-child(3){display:none}main{padding:28px 24px 80px}.layout{grid-template-columns:204px minmax(0,1fr)}}
 @media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:20;height:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px;padding:10px 14px 8px;border-right:0;border-bottom:1px solid var(--line);background:var(--bg)}aside .logo{margin:0;flex:none}aside nav{order:3;display:flex;gap:4px;overflow-x:auto;flex:0 0 calc(100% + 28px);margin:0 -14px;padding:0 14px;min-width:0;scrollbar-width:none}aside nav::-webkit-scrollbar{display:none}aside nav a{white-space:nowrap;margin:0;padding:0 13px 0 11px;gap:7px;height:34px;border-radius:99px;font-size:13px}aside nav svg{width:15px;height:15px}aside .bottom{position:static;margin:0;display:flex;gap:4px;flex:none}aside #ver{display:none!important}aside .bottom .ghost:first-child{display:none}.grid4{grid-template-columns:repeat(2,1fr)}.grid4 .stat:nth-child(odd){border-left:0}.grid4 .stat:nth-child(n+3){border-top:1px solid var(--line)}.two,.form{grid-template-columns:1fr}main{padding:18px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -295,7 +297,7 @@ function drawStores(){
       <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.search_url)}">${esc(s.search_url)}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
-    <td class="mut">${s.last_checked?ago(s.last_checked):'not tested yet'}${s.avg_seconds?', '+s.avg_seconds.toFixed(1)+'s':''}${s.ok_count+s.err_count?`<i class="br"></i>${s.ok_count} ok, ${pl(s.err_count,'error','errors')}`:''}${s.asked?`<i class="br"></i><span title="Searches in which this store really had the searched product"${s.asked>=20&&!s.useful?' style="color:var(--warn)"':''}>had the product in ${s.useful} of ${s.asked}</span>`:''}</td>
+    <td class="mut">${s.last_checked?ago(s.last_checked):'not tested yet'}${s.avg_seconds?', '+s.avg_seconds.toFixed(1)+'s':''}${s.ok_count+s.err_count?`<i class="br"></i>${s.ok_count} ok, ${pl(s.err_count,'error','errors')}`:''}${s.asked?`<i class="br"></i><span title="Searches in which this store really had the searched product"${s.asked>=20&&!s.useful?' style="color:var(--warn)"':''}>found it in ${s.useful} of ${s.asked}</span>`:''}</td>
     <td><div class="actions"><button class="ghost t">Test</button><button class="ghost e">Edit</button>
       ${s.paused||s.fail_streak?'<button class="ghost rs" title="Take the store off pause" aria-label="Take off pause">↺</button>':''}${s.builtin?'':'<button class="ghost red d" title="Delete" aria-label="Delete the store">✕</button>'}</div></td></tr>`).join('')||'<tr><td colspan="6" class="mut">No store fits these filters.</td></tr>';
   $('storeRows').querySelectorAll('tr').forEach(tr=>{

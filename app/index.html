@@ -113,14 +113,14 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .errs{display:none;flex-basis:100%;flex-wrap:wrap;gap:4px 14px}.errs.open{display:flex}
 .dym{background:var(--warn-bg);border-radius:18px;padding:14px 18px;margin:10px 0;font-size:14px}
 .dym button{display:inline-flex;align-items:center;min-height:30px;margin:6px 6px 0 0;padding:4px 13px;text-align:left;line-height:1.3;max-width:100%;border-radius:16px;background:var(--panel);border:1px solid var(--line);cursor:pointer;text-decoration:none;font-size:13px;font-weight:600}
-.xbtn{border:0;background:none;padding:0 2px;color:var(--faint);font-size:12px;cursor:pointer;min-height:20px}.xbtn:hover{color:var(--bad);text-decoration:underline}
+.xbtn{border:0;background:none;padding:0 3px;color:var(--mut);font-size:12.5px;font-weight:500;cursor:pointer;min-height:24px}.xbtn:hover{color:var(--bad)}.xbtn.sv:hover,.xbtn[data-chk]:hover{color:var(--acc)}
 .snack{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);background:var(--txt);color:var(--bg);border-radius:99px;padding:11px 20px;font-size:13.5px;font-weight:500;box-shadow:var(--pop)}.snack[hidden]{display:none}
 .snack button{border:0;background:none;color:inherit;font-weight:650;text-decoration:underline;cursor:pointer;padding:2px}
 .tags{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 14px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
 .tags button{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--txt);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s}.tags button i{font-style:normal;color:var(--faint);margin-left:2px}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:color-mix(in srgb,var(--acc) 35%,var(--line));background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
 .lims .tr b{background:none;border:0;padding:0}.lims .tr b.down{color:var(--good)}.lims .tr+.tr{margin-left:10px}
 .xbtn[aria-pressed=true]{color:var(--good);font-weight:600}
-.so{display:flex;justify-content:space-between;gap:14px;padding:14px 20px}.so+.so{border-top:1px solid var(--line)}.so .st{min-width:0;flex:1}.sp{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;font-size:13px}.sp b{font-size:18px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.so{display:flex;justify-content:space-between;gap:14px;padding:14px 20px}.so+.so{border-top:1px solid var(--line)}.so .st{min-width:0;flex:1}.so .sp{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:center;align-items:baseline;gap:2px 10px;max-width:220px;white-space:nowrap;font-size:13px}.so .sp b{flex:1 0 100%;text-align:right;font-size:18px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
 .so .note{width:100%;height:24px;min-height:0;border:0;border-bottom:1px solid transparent;border-radius:0;background:none;padding:0;color:var(--mut);font-size:12.5px;box-shadow:none}.so .note:hover,.so .note:focus{border-bottom-color:var(--line2)}
 .pop .hint,.near{white-space:normal}.near{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 10px 8px;font-size:12.5px}.pop .near label{font-weight:550;padding:0}.near input{width:100%;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--txt);font:inherit}.near .hint{padding:0}
 .bm{margin-top:10px}.bm .star{height:28px;padding:0 12px;font-size:12.5px;margin:0 3px;cursor:grab;text-decoration:none;color:var(--txt)}body.results .bm{display:none}@media(hover:none){.bm{display:none}}
@@ -223,6 +223,9 @@ details.hidden .r a{text-decoration:none}
 .star:hover{color:var(--txt);border-color:var(--line2)}
 .star svg{width:14px;height:14px;fill:none}.star.on svg{fill:currentColor}
 .star.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,var(--line));background:var(--acc-bg)}
+.chip select{field-sizing:content}
+@media(max-width:1100px){.opts .div{display:none}}
+@media(min-width:761px) and (max-width:1000px){.toolbar .cnt{flex:1 0 100%}.toolbar input.f{width:auto;flex:1 1 90px;min-width:0}.lane{grid-template-columns:200px 1fr}.axis{margin-left:220px}}
 @media(max-width:760px){.stats{padding:4px 6px 6px;border-radius:20px}.stats{grid-template-columns:1fr 1fr}.lane{display:contents}.lane:only-child .stat,.lane:nth-last-child(2):first-child .stat{grid-column:1/-1}.stat{grid-row:1;padding:8px 10px 4px 12px;min-width:0}.stat b{font-size:19px;letter-spacing:-.6px;white-space:nowrap}.stat small{font-size:12px;margin:0}.plot{grid-row:2;grid-column:1/-1;min-height:62px;margin:0 14px}.lane+.lane .plot{background:none;pointer-events:none}.pt{pointer-events:auto}.med{display:none}.axis{grid-column:1/-1;margin:0 14px;height:20px}
   .item{grid-template-columns:60px 1fr;gap:10px 14px;padding:14px;align-items:start}.drawer{margin-left:0}.thumb{width:60px;height:60px;border-radius:14px}.price{grid-column:1/-1;text-align:left;grid-template-columns:1fr auto;padding-left:74px;white-space:normal}.hero{padding:22px 0 0}.hero h1{font-size:30px;letter-spacing:-1px}.hero p{font-size:15px;margin-bottom:20px}.search svg.mag{left:18px}.search input{padding-left:40px;font-size:16px}.btn{padding:0 18px}.wgrid{grid-template-columns:minmax(0,1fr)}.watch{margin-top:30px}body.results .hero{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body.results .wrap{padding-top:10px}.toolbar input.f{width:100%}.opts .div{display:none}
   .phone{display:inline-flex}.opts:not(.open) .x,.toolbar:not(.open) .x{display:none}
@@ -868,18 +871,18 @@ async function showHistory(url,title){
 async function showTrend(q){
   openModal('Best price over time: '+q,'Loading…');
   let d; try{d=await api('api/trend?q='+encodeURIComponent(q))}catch(e){$('mc').innerHTML=`<p>${esc(e.message)}</p>`;return}
-  $('mc').innerHTML=[['shop','In stores'],['sh','Second hand']].filter(([k])=>d.points[k]?.length>1).map(([k,t])=>`<h4 style="margin:14px 0 4px">${t}</h4>${priceChart(d.points[k])}`).join('')||'<p>Not enough data yet.</p>';
+  $('mc').innerHTML=[['shop','In stores'],['sh','Second hand']].filter(([k])=>d.points[k]?.length>1).map(([k,t])=>`<h4 style="margin:18px 0 4px;font-weight:600">${t}</h4>${priceChart(d.points[k],k)}`).join('')||'<p>Not enough data yet.</p>';
 }
-function priceChart(pts){
+function priceChart(pts,kind){
   if(pts.length<2)return '<p>Not enough data yet.</p>';
   const W=580,H=220,L=64,P=28, ys=pts.map(p=>p.price), lo=Math.min(...ys), hi=Math.max(...ys), span=hi-lo||1;
   const ts=pts.map(p=>Date.parse(p.day)), T=ts.at(-1)-ts[0]||1;  // days without data keep their place on the axis
-  const X=i=>L+(ts[i]-ts[0])/T*(W-L-P), Y=v=>H-P-(v-lo)/span*(H-2*P);
+  const X=i=>L+(ts[i]-ts[0])/T*(W-L-P), Y=v=>H-P-(v-lo)/span*(H-2*P), c=kind==='sh'?'var(--sh)':'var(--acc)', low=ys.lastIndexOf(lo);
   const path=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(p.price).toFixed(1)).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Price from ${pts[0].day} to ${pts.at(-1).day}, between ${fmt(lo)} and ${fmt(hi)} RON">
     ${[...new Set([lo,hi])].map(v=>`<path d="M${L},${Y(v)}H${W-P}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" font-size="11" fill="var(--mut)" text-anchor="end">${fmt(v)}</text>`).join('')}
-    <path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2"/>
-    ${pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.price)}" r="3" fill="var(--acc)"/><circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="transparent"><title>${p.day}: ${fmt(p.price)} RON${p.store?' at '+esc(p.store):''}</title></circle>`).join('')}
+    <path d="${path}L${X(pts.length-1).toFixed(1)},${H-P}L${X(0).toFixed(1)},${H-P}Z" fill="${c}" opacity=".08"/><path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map((p,i)=>`${i===low&&hi>lo?`<circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="var(--good)" opacity=".2"/>`:''}<circle cx="${X(i)}" cy="${Y(p.price)}" r="${i===low?5.5:pts.length>25?2:4}" fill="${i===low&&hi>lo?'var(--good)':c}" stroke="var(--panel)" stroke-width="${pts.length>25&&i!==low?0:2}"/><circle cx="${X(i)}" cy="${Y(p.price)}" r="10" fill="transparent"><title>${p.day}: ${fmt(p.price)} RON${p.store?' at '+esc(p.store):''}</title></circle>`).join('')}
     <text x="${L}" y="${H-6}" font-size="11" fill="var(--mut)">${pts[0].day}</text><text x="${W-P}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="end">${pts.at(-1).day}</text></svg>
     <p style="color:var(--mut);font-size:13px">Lowest: <b>${fmt(lo)} RON</b> · Highest: <b>${fmt(hi)} RON</b> · ${pts.length} days recorded</p>`;
 }
