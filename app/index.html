@@ -186,6 +186,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .hist{border:0;padding:0;background:none;font-size:12px;color:var(--mut);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;display:inline-block;margin-top:2px}
 .go{white-space:nowrap;display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:99px;background:var(--acc-bg);font-size:13px;font-weight:650;color:var(--acc);text-decoration:none;transition:background .15s,color .15s}
 .go:hover,.item.best .go{background:var(--acc);color:var(--on)}.item.best .go:hover{background:var(--acc-d)}
+.seen{margin:0 0 12px;padding:11px 16px;font-size:14.5px;line-height:1.5;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}.seen b{font-weight:600}
 .empty{color:var(--mut);text-align:center;text-wrap:balance;padding:34px 20px;font-size:14.5px;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--soft)}.empty .hist{font-size:14.5px;color:var(--acc)}.empty:empty{display:none}
 details.hidden{scroll-margin-top:80px;margin-top:16px;border:1px solid var(--line);border-radius:22px;padding:13px 20px}
 details.hidden summary{cursor:pointer;font-size:13px;color:var(--mut);list-style:none;display:flex;align-items:center;gap:10px}details.hidden summary::-webkit-details-marker{display:none}details.hidden summary::before{content:"";flex:none;width:6px;height:6px;margin:0 2px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);transition:transform .15s}details.hidden[open] summary::before{transform:rotate(45deg)}details.hidden[open] summary{margin-bottom:10px}
@@ -323,7 +324,7 @@ details.hidden .r a{text-decoration:none}
     <button type="button" class="star morebtn" id="more" hidden></button><div id="rMore"></div><div id="rHidden"></div>
   </div>
   <p class="foot">Prices are those shown by the stores at the time of the search and do not include shipping. Check the offer on the store's site before buying.</p>
-  <p class="foot bm">Looking at a product in another store? Drag <a id="bm" class="star" title="Drag this button to the bookmarks bar. Pressed on a product page, it searches for that product here">Find in PretRadar</a> to your bookmarks bar and press it there.</p>
+  <p class="foot bm">Looking at a product in another store? Drag <a id="bm" class="star" title="Drag this button to the bookmarks bar. Pressed on a product page, it searches for that product here and compares its price with the ones found">Find in PretRadar</a> to your bookmarks bar and press it there.</p>
 </main>
 
 <div class="snack" id="snack" role="status" hidden></div>
@@ -498,7 +499,7 @@ async function run({push=true,quiet=false}={}){
   if(q.length>120&&!/^(https?:\/\/|www\.)\S+$/i.test(q)){$('q').value=q.slice(0,120).trim();return run({push})}
   acReq++; clearTimeout(acTimer); closeAc();
   if(/^(https?:\/\/|www\.)\S+$/i.test(q)){  // the link of a product: search for the product
-    try{$('q').value=(await api('api/link?'+new URLSearchParams({url:q,title:pageTitle}))).q; pageTitle=''}
+    try{const r=await api('api/link?'+new URLSearchParams({url:q,title:pageTitle,price:pagePrice})); $('q').value=r.q; pageTitle=pagePrice=''; state.seen=r.price?{q:r.q,url:q,site:r.site,price:r.price,version:r.version}:null}
     catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('drops').innerHTML='';$('basket').innerHTML='';$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
     return run({push})}
   if(/^\d[\d -]{6,16}\d$/.test(q)&&[8,12,13].includes(q.replace(/\D/g,'').length)){  // a barcode: search for its product
@@ -676,6 +677,16 @@ function radar(d){
   else{const raw=(hi-lo)/6, p=10**Math.floor(Math.log10(raw)), st=[1,2,2.5,5,10].map(m=>m*p).find(x=>x>=raw);dec=st%1?(st*10%1?2:1):0;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)ticks.push(v)}
   return {lane,axis:`<div class="axis" aria-hidden="true">${ticks.map(v=>`<span style="left:${at(v).toFixed(2)}%">${v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})}</span>`).join('')}</div>`};
 }
+/** The price on the page where the bookmark button was pressed, next to the cheapest one found in stores. */
+function seenHtml(d){
+  const s=state.seen; if(!s||s.q!==state.q||d.type!=='final')return '';
+  const here=o=>{try{return new URL(o.url).hostname.replace(/^www\./,'')===s.site}catch(e){return false}};
+  const ver=Object.entries(s.version), other=o=>ver.some(([k,v])=>o.tags?.[k]&&o.tags[k]!==v), unsaid=o=>ver.some(([k])=>!o.tags?.[k]);
+  const low=d.offers.filter(o=>!o.sh&&!o.suspect&&!o.out_of_stock&&!here(o)&&!other(o)).sort((a,b)=>unsaid(a)-unsaid(b)||a.price-b.price)[0], cut=low?s.price-low.price:0, name=ver.map(v=>v[1]).join(', ');
+  const say=!low?`None of the other stores that answered has it${name?` in ${esc(name)}`:''}.`:unsaid(low)?`The cheapest elsewhere is <b>${fmt(low.price)} RON</b> at ${esc(low.store)}, but its title does not say if it is ${esc(name)}.`:cut>0.5?`${esc(low.store)} has it for <b>${fmt(low.price)} RON</b>, ${fmt(cut)} RON less.`
+    :`That is the best price: the next one is ${fmt(low.price)} RON at ${esc(low.store)}.`;
+  return `<p class="seen">You saw it on <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.site)}</a> for <b>${fmt(s.price)} RON</b>${name?` (${esc(name)})`:''}. ${say}</p>`;
+}
 /** A dot and its row light up together; a click on the dot goes to the row. */
 const DOTS=new Set();  // dots already drawn: only a new one pops in
 const ptOf=u=>[...document.querySelectorAll('.pt')].find(p=>p.dataset.pt===u);
@@ -686,7 +697,7 @@ $('rList').addEventListener('pointerleave',()=>document.querySelectorAll('.pt.at
 function render(){
   const d=state.data; if(!d)return;
   const s=d.summary, best=d.offers.find(o=>o.url===d.best_url)?.price??s.min;
-  part('rNote','');
+  part('rNote',seenHtml(d));
   // new products and used ones are not the same offer: each gets its own best price
   const both=d.best?.shop&&d.best?.sh, side=(k,name)=>`<button type="button" class="stat hl" data-kind="${k}" aria-pressed="${state.kind===k}" title="Show only these offers"><span>${name}</span><b>${fmt(d.best[k].price)} RON</b><small>${pl(d.best[k].offers,'offer','offers')}, median ${fmt(d.best[k].median)}</small></button>`;
   const rd=radar(d), one=d.offers.length&&d.offers.every(o=>o.sh)?'sh':'shop';
@@ -1085,12 +1096,27 @@ async function loadQuick(){
 }
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(b)pick(b.dataset.q)};
 /** A page sent here by the bookmark button or shared from a phone: its link, maybe inside a text, and its title. */
-let pageTitle='';
+let pageTitle='', pagePrice='';
 function sharedLink(){
   const p=new URLSearchParams(location.search), link=[p.get('link'),p.get('text')].join(' ').match(/https?:\/\/\S+/i);
-  if(link)pageTitle=(p.get('title')||'').slice(0,500); return link?link[0].slice(0,2000):'';
+  if(link){pageTitle=(p.get('title')||'').slice(0,500);pagePrice=(p.get('price')||'').slice(0,40)} return link?link[0].slice(0,2000):'';
 }
-$('bm').href=`javascript:void(open(${JSON.stringify(location.origin+location.pathname)}+'?link='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)))`;
+/** Runs in the page of the other store: the product's name, link and price, as the page itself declares them (not those of suggested products).
+    It is written on one line for the button: no // comments inside. */
+function bookmark(base){
+  const d=document; let name='', price='', cur='';
+  const walk=o=>{
+    if(!o||typeof o!=='object'||price)return;
+    if(Array.isArray(o)){o.forEach(walk);return}
+    const f=[].concat(o.offers||[])[0];
+    if(f&&/Product/.test(String(o['@type']))){const s=[].concat(f.priceSpecification||{})[0];name=o.name||'';price=f.price||f.lowPrice||s.price||'';cur=f.priceCurrency||s.priceCurrency||''}
+    for(const k in o)if(!/^(isRelatedTo|isSimilarTo|itemListElement|isAccessoryOrSparePartFor)$/.test(k))walk(o[k])};
+  d.querySelectorAll('script[type="application/ld+json"]').forEach(s=>{try{walk(JSON.parse(s.textContent))}catch(e){}});
+  if(!price){const m=d.querySelector('meta[property="product:price:amount"],[itemprop=price]'), c=d.querySelector('meta[property="product:price:currency"],[itemprop=priceCurrency]');price=m?m.content||m.textContent.trim():'';cur=c?c.content||c.textContent:''}
+  if(!/^(RON|LEI|)$/i.test(cur.trim()))price='';
+  open(base+'?link='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(name||d.title)+(price?'&price='+encodeURIComponent(price):''));
+}
+$('bm').href='javascript:'+encodeURIComponent(`(${bookmark.toString().replace(/\n\s*/g,' ').replace(/\/\*\*.*?\*\//g,'')})(${JSON.stringify(location.origin+location.pathname)})`);
 $('bm').onclick=e=>{e.preventDefault();snack('Drag this button to the bookmarks bar, then press it on a product page.')};
 async function start(){
   try{await loadConfig()}catch(e){clearOut();note(`<div class="empty">${esc(e.message)}<br><button type="button" class="star" id="again" style="margin-top:12px">Try again</button></div>`);$('again').onclick=()=>{note('');start()};return}

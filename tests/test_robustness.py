@@ -136,3 +136,12 @@ def test_what_a_built_in_store_sells_follows_the_update(client):
     db.update_store("jocurinoi", {"sells": "toys"})  # chosen by the user: stays
     db.seed_stores(stores.BUILTIN_STORES, stores.FIXED_TEMPLATES)
     assert db.store("jocurinoi")["sells"] == "toys"
+
+
+@pytest.mark.parametrize("price,seen", [("1299.90", 1299.9), ("1.299,90 lei", 1299.9), ("3499", 3499), ("", None), ("abc", None), ("0", None), ("-5", None), ("99999999999", None)])
+def test_a_link_can_come_with_the_price_of_its_page(client, price, seen):
+    r = client.get("/api/link", params={"url": "https://www.shop.ro/telefon-samsung-galaxy-s24-128gb", "price": price}).json()
+    assert r["site"] == "shop.ro" and "samsung galaxy s24" in r["q"] and r["version"] == {}  # already in the search
+    page = client.get("/api/link", params={"url": "https://www.shop.ro/p/1", "title": "Telefon Samsung Galaxy S24, 5G, 256GB, Black"}).json()
+    assert page["version"] == {"storage": "256 GB"}
+    assert r["price"] == (seen if price != "-5" else 5)

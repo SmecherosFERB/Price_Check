@@ -1293,7 +1293,7 @@ def is_code(word: str) -> bool:
 
 def model_name(title: str) -> str:
     """'Casti OPPO Enco Air5 Pro ETEL1, True Wireless, ANC' -> 'OPPO Enco Air5 Pro'."""
-    t = re.split(r",|\s[-–|]\s|\(|/\s", title or "")[0]
+    t = re.split(r",|\s[-–|]\s|\(|/\s|\scu procesor\b", title or "")[0]
     words = t.split()
     while words and norm(words[0]) in TITLE_LEAD_WORDS | {""}:
         words.pop(0)

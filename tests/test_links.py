@@ -39,10 +39,10 @@ def test_link_endpoint_prefers_the_known_title():
     url = "https://www.itgalaxy.ro/casti/x/abc-123456/"
     assert c.get("/api/link", params={"url": url}).status_code == 422
     db.record_prices([{"url": url, "store": "IT", "title": "Casti OPPO Enco Air5 Pro, True Wireless", "price": 300}])
-    assert c.get("/api/link", params={"url": url + "?ref=1"}).json() == {"q": "OPPO Enco Air5 Pro"}
+    assert c.get("/api/link", params={"url": url + "?ref=1"}).json()["q"] == "OPPO Enco Air5 Pro"
     assert c.get("/api/link", params={"url": "javascript:alert(1)"}).status_code == 400
     page = {"url": "https://www.amazon.de/dp/B0CHX1W1XY", "title": "Apple iPhone 15 (128 GB) - Schwarz : Amazon.de: Elektronik"}
-    assert c.get("/api/link", params=page).json() == {"q": "Apple iPhone 15"}
+    assert c.get("/api/link", params=page).json()["q"] == "Apple iPhone 15"
 
 
 def test_telegram_and_gotify():

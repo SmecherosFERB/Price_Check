@@ -794,9 +794,10 @@ def parse_opts(limit, per_store, accessories, refurb, in_stock, settings) -> dic
 
 
 @app.get("/api/link")
-async def api_link(url: str = Query(..., max_length=2000), title: str = Query("", max_length=500)):
+async def api_link(url: str = Query(..., max_length=2000), title: str = Query("", max_length=500), price: str = Query("", max_length=40)):
     """The product of a link pasted in the search box: its known name, or the one written in the address,
-    or in the title of the page (sent by the bookmark button and by phones that share a page)."""
+    or in the title of the page (sent by the bookmark button and by phones that share a page).
+    The bookmark button also sends the price written in the page, so it can be compared with the ones found."""
     if not IS_LINK.match(url):
         raise HTTPException(400, "This is not a link")
     url = url.strip()
@@ -804,7 +805,13 @@ async def api_link(url: str = Query(..., max_length=2000), title: str = Query(""
     name = (model_name(known) if known else None) or name_from_link(url) or model_name(title.split(" : ")[0])
     if len(name) < 2:
         raise HTTPException(422, "The product's name is not written in this link. Type the name instead.")
-    return {"q": clean_query(name)[:120]}
+    host = (urlparse(url if "://" in url else "https://" + url).hostname or "").removeprefix("www.")
+    seen = parse_price(price) if price else None
+    # the version is not searched for, but only the price of the same one can be compared
+    tags = variant_tags(known or title or re.sub(r"[-_/+]", " ", urlparse(url).path))
+    name, asked = clean_query(name)[:120], variant_tags(name)
+    return {"q": name, "site": host, "price": seen if seen and 0 < seen < 10_000_000 else None,
+            "version": {k: v for k, v in tags.items() if k in ("storage", "size") and k not in asked}}
 
 
 _codes: dict[str, str | None] = {}

@@ -24,7 +24,7 @@ To update: in Dockge, press **Update** on the stack.
 - **Cheaper than usual:** the first page lists offers that cost clearly less than their own usual price, from what the app has seen on
   different days, not from the price a store crosses out. When a crossed out price was never seen here, the offer says so.
 - **"Find in PretRadar" button:** drag it from the first page to the bookmarks bar; pressed on a product page of any store, it
-  searches for that product here. On a phone with the app installed (needs https), use Share → PretRadar.
+  searches for that product here and says whether another store has it for less than the price on that page. On a phone with the app installed (needs https), use Share → PretRadar.
 - **Price with delivery:** fill in the delivery cost of a store (and the amount from which it is free) in Admin → Stores → Edit; its
   offers then show the total, and the list can be sorted by it. Stores without a cost are sorted by the price alone.
 - **Shopping list:** press "Add to list" on a search, or paste several lines at once on the first page. The app finds from which stores to
