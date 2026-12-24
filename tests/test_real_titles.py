@@ -650,3 +650,8 @@ def test_a_coffee_machine_is_an_espressor():
     from matching import clean_query
     assert clean_query("masina de cafea philips 3200") == "espressor philips 3200"
     assert reject_reason("Placa Televizor SAMSUNG BN94-17213N BN41-02844C UE43AU8072", "televizor samsung 43", False)
+
+
+def test_a_drone_battery_is_not_the_drone():
+    title = "DJI Mini 5 Pro Intelligent Flight Battery acumulator inteligent, 2788 mAh"
+    assert reject_reason(title, "drona dji mini 5 pro", False) and reject_reason(title, "acumulator dji mini 5 pro", False) is None

@@ -723,6 +723,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # only half of an air conditioner
     if CONSOLE_WORDS & qwords and not CONTROLLERS & qwords and re.search(r"\bwireless controller\b|\bdock(?:ing)? station\b", text) and "cu" not in words:
         return True  # "Xbox Series X/S - Wireless Controller - Mineral Camo"
+    if "flight battery" in text and not {"drona", "combo"} & set(words) and not {"battery", "baterie", "acumulator"} & qwords:
+        return True  # "DJI Mini 5 Pro Intelligent Flight Battery"
     # one earbud: "Casca dreapta AirPods 4", "AirPods Pro 2 doar stanga"
     if re.search(r"\b(?:casca|casti|airpods|buds\w*|earbuds?|freebuds)\b", text) and bool({"dreapta", "right"} & set(words)) != bool({"stanga", "stinga", "left"} & set(words)) \
             and not {"dreapta", "stanga", "right", "left"} & qwords:
