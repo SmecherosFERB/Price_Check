@@ -92,10 +92,21 @@ def test_sealed_ads_far_below_the_new_price_are_suspect(monkeypatch, tmp_path):
     import app as appmod
     shop = [_item(f"Apple AirPods Pro 2 varianta {n}", p, "shop", n) for n, p in enumerate((950, 1000, 1050))]
     ads = [_item("AirPods Pro 2 sigilate", 99, "olx", 1), _item("AirPods Pro 2 noi", 120, "olx", 2),
-           _item("AirPods Pro 2 folosite", 150, "olx", 3), _item("AirPods Pro 2 sigilate, factura", 700, "olx", 4)]
+           _item("AirPods Pro 2 folosite", 150, "olx", 3), _item("AirPods Pro 2 sigilate, factura", 700, "olx", 4),
+           _item("AirPods Pro 2 stare buna", 320, "olx", 5)]
     opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx"}}
     d = appmod.aggregate("airpods pro 2", {"shop": {"items": shop}, "olx": {"items": ads}}, opts, appmod.db.DEFAULT_SETTINGS, {})
-    assert {o["price"] for o in d["offers"] if o["suspect"]} == {99, 120}
+    assert {o["price"] for o in d["offers"] if o["suspect"]} == {99, 120, 150}
+    assert d["best"]["sh"]["price"] == 320 and d["best"]["sh"]["median"] == 510  # the copies do not count as the usual price
+
+
+def test_a_used_product_may_be_much_cheaper_than_a_new_one(monkeypatch, tmp_path):
+    """With one store asking a lot for an old model, a cheap used one is still believable."""
+    import app as appmod
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx"}}
+    d = appmod.aggregate("iphone 11", {"shop": {"items": [_item("Apple iPhone 11 64GB", 2500, "shop", 1)]},
+                                       "olx": {"items": [_item("iPhone 11 64GB", 400, "olx", 1)]}}, opts, appmod.db.DEFAULT_SETTINGS, {})
+    assert not any(o["suspect"] for o in d["offers"])
 
 
 def test_copies_are_not_original_but_a_copy_of_the_invoice_is_fine():

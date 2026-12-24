@@ -534,3 +534,16 @@ def test_shortened_names_are_completed_too(monkeypatch, tmp_path):
 def test_a_shortened_name_can_still_be_searched_as_typed():
     from matching import clean_query
     assert clean_query("ip 15 pro pret", expand=False) == "ip 15 pro"
+
+
+def test_another_maker_is_not_the_searched_brand():
+    """Seen live: Amazfit watches were the best store price of the Apple Watch Ultra 2."""
+    import matching as m
+    ok = lambda title, q: m.reject_reason(title, q, False) is None
+    for title in ("Amazfit T-Rex Ultra 2 Smartwatch Compatibil Android si iOS", "Amazfit Cheetah 2 Ultra Ceas Smartwatch Negru Titan",
+                  "Ceas Galaxy Watch Ultra 2", "Smartwatch Ultra 2 49mm"):
+        assert not ok(title, "apple watch ultra 2"), title
+    for title, q in (("Watch Ultra 2 49mm GPS", "apple watch ultra 2"), ("Smartwatch Huawei GT4 46mm", "huawei watch gt 4"),
+                     ("Casti Galaxy Buds 3 compatibile iPhone", "samsung galaxy buds 3"), ("Redmi Note 14 8/256", "xiaomi redmi note 14"),
+                     ("Consola Xbox Series X 1TB", "microsoft xbox series x"), ("Casti WH-1000XM5 negre", "sony wh-1000xm5")):
+        assert ok(title, q), title

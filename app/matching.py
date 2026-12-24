@@ -827,6 +827,23 @@ PRODUCT_LINES = {"iphone", "ipad", "macbook", "airpods", "imac", "galaxy", "pixe
                  "inspiron", "latitude", "xps", "omen", "victus", "pavilion", "elitebook", "bravia", "eos", "watch"}
 
 
+LINE_BRAND = {"iphone": "apple", "ipad": "apple", "macbook": "apple", "airpods": "apple", "galaxy": "samsung", "pixel": "google",
+              "playstation": "sony", "xbox": "microsoft", "redmi": "xiaomi", "poco": "xiaomi", "mi": "xiaomi",
+              "legion": "lenovo", "thinkpad": "lenovo", "ideapad": "lenovo", "rog": "asus", "predator": "acer", "nitro": "acer"}
+# makers that are not searched by themselves here, but whose name shows that a title is not the searched brand
+OTHER_BRANDS = {"amazfit", "fitbit", "suunto", "polar", "coros", "haylou", "mibro", "zeblaze", "kospet", "imilab", "ticwatch", "withings",
+                "infinix", "tecno", "doogee", "blackview", "ulefone", "oukitel", "cubot", "umidigi", "zte", "fairphone", "allview",
+                "marshall", "beats", "harman", "edifier", "soundcore", "haylou", "qcy", "baseus", "ugreen", "tozo", "jabra", "akg",
+                "roborock", "dreame", "ecovacs", "irobot", "rowenta", "tefal", "electrolux", "shark", "hoover",
+                "insta360", "akaso", "tamron", "sigma", "viltrox", "corsair", "steelseries", "hyperx", "benq", "aoc", "viewsonic"}
+
+
+def title_makers(words: list[str]) -> set[str]:
+    """The brands a title starts with, said ("Amazfit") or implied ("Galaxy Watch"). What it is compatible with comes later."""
+    head = words[:7]
+    return {w for w in head if w in BRANDS or w in OTHER_BRANDS} | {LINE_BRAND[w] for w in head if w in LINE_BRAND}
+
+
 def names_a_model(query: str) -> bool:
     """"iphone 13", "macbook air m3" are one product; "lego technic", "aspirator robot" are many, with many prices."""
     words = set(norm(query).split())
@@ -875,6 +892,10 @@ def missing_group(title: str, query: str) -> str | None:
     title_brands = {w for w in words if w in BRANDS}
     has_model = names_a_model(query)
     says_brand = has_model or bool(PRODUCT_LINES & qwords)
+    brand = next((g[0] for g in groups if len(g) == 1 and g[0] in BRANDS), None)
+    unbranded = brand is not None and brand not in words
+    makers = title_makers(words) if unbranded else set()
+    foreign = bool(makers) and brand not in makers  # "Amazfit Cheetah 2 Ultra" for "apple watch ultra 2"
     for group in groups:
         if not group_in_title(words, group, qwords):
             # the brand may be missing from the title ("iPhone 16" for "apple iphone 16") if it is not another brand
@@ -884,9 +905,9 @@ def missing_group(title: str, query: str) -> str | None:
             if "externa" in qwords and re.search(r"\b\d{1,2}[05]00\b", " ".join(others)):
                 return 'missing "' + " ".join(group) + '"'  # "baterie externa anker 20000": a capacity, which every brand has
             short = bool(others) and all(len(o) <= 3 for o in others) and not (PRODUCT_LINES | {"eos", "alpha"}) & set(words)
-            if len(group) == 1 and group[0] in BRANDS and not title_brands and says_brand and not short:
+            if len(group) == 1 and group[0] in BRANDS and not title_brands and not foreign and says_brand and not short:
                 continue
-            if group == ["watch"] and has_model and {"smartwatch", "ceas"} & set(words):  # "Smartwatch Huawei GT4"
+            if group == ["watch"] and has_model and not unbranded and {"smartwatch", "ceas"} & set(words):  # "Smartwatch Huawei GT4"
                 continue
             # "Samsung S24" is a Samsung Galaxy S24
             if group == ["galaxy"] and "samsung" in title_brands and has_model:

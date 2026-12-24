@@ -525,11 +525,14 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     ratio = float(settings["suspect_ratio"])
     if not names_a_model(q):  # "lego technic": many products with many prices, so a cheap one is not suspicious
         ratio *= 0.2
+    # what the product costs new; with one or two stores, the lowest of them
+    new_price = (med or (ref and min(p for _, p in ref)) or None) if names_a_model(q) and not searched_accessory(q) else None
     for o in offers:
         m = sh_med if o["sh"] else med
         o["suspect"] = bool(m and o["price"] < m * ratio)
-        # "AirPods Pro 2, sealed" at 99 RON when stores ask 1000: the ads around it are just as false, so stores decide
-        if o["sh"] and med and names_a_model(q) and o["price"] < med * 0.25 and SEALED.search(o["title"]) and not searched_accessory(q):
+        # copies: "AirPods Pro 3" at 90 RON when stores ask 1190. The ads around it are just as false, so stores decide.
+        # A used product may be cheap, a sealed one is not
+        if o["sh"] and new_price and o["price"] < new_price * (0.25 if SEALED.search(o["title"]) else 0.18 if med else 0.12):
             o["suspect"] = True
         if lists_models(o["title"], q):
             o["several"] = o["suspect"] = True
@@ -595,7 +598,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         mine = [o for o in capped if o["sh"] == is_sh and not o["out_of_stock"]]
         top = next((o for o in mine if not o["suspect"]), None)
         if top:
-            split[kind] = {"url": top["url"], "price": top["price"], "median": statistics.median([o["price"] for o in mine]), "offers": len(mine)}
+            split[kind] = {"url": top["url"], "price": top["price"], "offers": len(mine),
+                           "median": statistics.median([o["price"] for o in mine if not o["suspect"]])}
     asked_tags = variant_tags(q)
     for o in capped:
         o["tags"] = {k: v for k, v in variant_tags(o["title"]).items() if k not in asked_tags}
