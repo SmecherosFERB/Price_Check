@@ -1425,10 +1425,11 @@ def _common_words(name: str = "words.txt") -> frozenset:
 
 # ordinary words from store titles ("gaming", "motor"): correct as they are, but never offered as a correction
 NOUNS = _common_words("nouns.txt")  # what people buy: "topor", "miere", "trambulina"; the long ones are also offered ("trambulna")
-COMMON_WORDS = _common_words() | NOUNS | {w for _, key in KNOWN_PRODUCTS for w in key.split()}
+MAKERS = _common_words("brands.txt")  # "milka" is not "milk", "puma" is not "pump"
+COMMON_WORDS = _common_words() | NOUNS | MAKERS | {w for _, key in KNOWN_PRODUCTS for w in key.split()}
 
 
-PRODUCT_WORDS = {w for _, key in KNOWN_PRODUCTS for w in key.split() if len(w) >= 5 and w.isalpha()} | {w for w in NOUNS if len(w) >= 7}
+PRODUCT_WORDS = {w for _, key in KNOWN_PRODUCTS for w in key.split() if len(w) >= 5 and w.isalpha()} | {w for w in NOUNS | MAKERS if len(w) >= 7}
 
 
 def _typos_apart(a: str, b: str) -> int:

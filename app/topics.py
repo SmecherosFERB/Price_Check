@@ -5,7 +5,7 @@ is sent to every store: better one request too many than an offer missed."""
 import re
 from functools import lru_cache
 
-from matching import norm
+from matching import NOUNS, norm
 
 # topic -> (name shown in the admin, words; a word ending in * matches its beginning)
 TOPICS = {
@@ -13,34 +13,63 @@ TOPICS = {
     "phone-parts": ("Phone cases, foils and parts", "husa huse folie folii carcasa bumper magsafe silicon incarcator* cablu cabluri display powerbank baterie acumulator suport"),
     "computers": ("Computers and components", "laptop* notebook* macbook imac pc calculator* desktop monitor* procesor* ryzen intel core rtx gtx radeon geforce rx ssd hdd "
                   "nvme ram ddr4 ddr5 placa sursa carcasa cooler tastatura tastaturi mouse router* switch nas server* thinkpad latitude elitebook "
-                  "probook imprimanta imprimante multifunctional* toner cartus* webcam usb stick scanner docking ups proiector videoproiector chromebook"),
+                  "probook imprimanta imprimante multifunctional* toner cartus* webcam usb stick scanner docking ups proiector videoproiector chromebook"
+                  " monitoare imprimante proiectoare"),
     "tv-audio": ("TV and audio", "televizor* tv oled qled soundbar boxa boxe casti casca headphones earbuds airpods amplificator receiver pickup microfon* subwoofer "
-                 "homecinema hifi buds"),
-    "photo": ("Photo and video", "canon nikon obiectiv* mirrorless dslr aparat* foto trepied gopro drona drone dji blit fujifilm sigma tamron insta360 gimbal camera camere"),
+                 "homecinema hifi buds"
+                  " televizoare proiectoare microfoane boxe"),
+    "photo": ("Photo and video", "canon nikon obiectiv* mirrorless dslr aparat* foto trepied gopro drona drone dji blit fujifilm sigma tamron insta360 gimbal camera camere"
+                  " softbox stabilizator trepiede"),
     "games": ("Games and consoles", "joc jocuri game games ps5 ps4 ps3 playstation xbox nintendo switch controller gamepad console consola consolă volan gta fifa mario zelda pokemon"),
     "appliances": ("Home appliances", "frigider* combina congelator lada masina* uscator* cuptor* plita hota aragaz aspirator* robot* espressor* cafetiera fierbator "
                    "prajitor mixer blender* storcator airfryer friteuza multicooker microunde toaster fier statie climatizor* aer ventilator* purificator* "
-                   "dezumidificator* umidificator* aeroterma radiator* boiler* centrala masini epilator* aparat"),
+                   "dezumidificator* umidificator* aeroterma radiator* boiler* centrala masini epilator* aparat"
+                  " calorifer* aragazuri aspiratoare compresoare congelatoare cuptoare hote plite epilatoare termostat semineu soba sandwich gofre"
+                  " vafe deshidrator feliator vidat"),
     "kitchen": ("Kitchenware", "tigaie tigai oala oale cratita cratite tava tavi cutit cutite set tacamuri farfurii farfurie pahar pahare cana cani tirbuson razatoare "
-                "wok ceainic termos storcator rasnita forma forme caserola caserole tocator tel spatula cupcake bucatarie espressor cafetiera vase"),
+                "wok ceainic termos storcator rasnita forma forme caserola caserole tocator tel spatula cupcake bucatarie espressor cafetiera vase"
+                  " bol castron platou polonic lingura furculita satar tocat feliator borcane ibric cesti galeata pasteurizator teasc cazan gratar*"
+                  " ceaun vaza vaze strecuratoare"),
     "tools": ("Tools and garden", "bormasina* gaurit insurubat autofiletanta autofiletante surubelnita surubelnite polizor* flex slefuit slefuitor circular* fierastrau "
               "drujba* rotopercutor* ciocan* cheie chei trusa truse clesti cleste scule scula compresor* generator* sudura invertor aparat pompa motocoasa* masina "
               "tuns iarba gazon motosapa* burghiu burghie disc discuri bit biti menghina scara scari nivela laser multimetru letcon pistol freza rindea banc "
-              "motopompa hidrofor atomizor motofierastrau trimmer foarfeca cric capra makita dewalt milwaukee einhell ingco"),
+              "motopompa hidrofor atomizor motofierastrau trimmer foarfeca cric capra makita dewalt milwaukee einhell ingco"
+                  " topor lopata grebla greble sapa furca roaba schela bomfaier patent tubulare ruleta scripete palan vinci transpalet chinga chingi"
+                  " funie franghie prelata polizoare bormasini compresoare ciocane pompe motocoase foarfeci electrozi aspersor furtun stropitoare"
+                  " motocultor suflanta despicator secator tocator generatoare drujbe adeziv vopsea silicon spuma lac laser tractor yala broasca lacat"
+                  " seif solar solara sera ghiveci ghivece jardiniera"),
     "modules": ("Electronic modules and parts", "arduino raspberry esp32 esp8266 senzor* modul module releu relee servo servomotor* stepper breadboard rezistor* rezistenta "
                 "condensator* tranzistor* led leduri driver placa shield sonda conector* kit letcon statie lipit multimetru osciloscop filament imprimanta 3d acumulator* 18650 "
                 "potentiometru motor adaptor alimentator convertor microcontroler*"),
     "books": ("Books", "carte carti roman volum manual* dictionar atlas enciclopedie poezii benzi manga"),
     "toys": ("Toys and board games", "lego jucarie jucarii papusa papusi puzzle barbie masinuta masinute joc jocuri plus figurina figurine tren playmobil hot wheels "
-             "trotineta tricicleta nerf plastilina boardgame"),
-    "baby": ("Baby and child", "biberon* scutece carucior* patut suzeta suzete bebe scaun premergator marsupiu sterilizator lapte balansoar"),
-    "beauty": ("Beauty and care", "parfum* crema creme ser sampon ruj machiaj fond mascara eau toaleta deodorant gel balsam masca lotiune apa"),
-    "health": ("Pharmacy", "vitamina vitamine supliment* tensiometru termometru magneziu omega probiotic* sirop capsule comprimate colagen glucometru nebulizator aerosoli"),
-    "pets": ("Pets", "caini caine pisica pisici hrana litiera nisip zgarda ham lesa royal canin acvariu cusca purici"),
-    "sport": ("Sport", "bicicleta biciclete trotineta gantera gantere banda alergare fitness cort rucsac sac dormit minge schi casca patine adidasi pantofi bocanci tricou"),
+             "trotineta tricicleta nerf plastilina boardgame"
+                  " trenulet elicopter excavator tractor cuburi tobogan* leagan* trambulin* piscina piscine triciclete trotinete remi rummy domino sah"
+                  " darts biliard plastilina rechizite ghiozdan* penar penare acuarele carioci creioane brad globuri artificii"),
+    "baby": ("Baby and child", "biberon* scutece carucior* patut suzeta suzete bebe scaun premergator marsupiu sterilizator lapte balansoar"
+                  " biberoane betisoare landou scoica leagan* olita cadita carucioare patuturi scaunel masuta lapte sterilizator"),
+    "beauty": ("Beauty and care", "parfum* crema creme ser sampon ruj machiaj fond mascara eau toaleta deodorant gel balsam masca lotiune apa"
+                  " rimel fard pudra oja sapun sampoane parfumuri tus dermatograf unghii pila deodorant epilatoare"),
+    "health": ("Pharmacy", "vitamina vitamine supliment* tensiometru termometru magneziu omega probiotic* sirop capsule comprimate colagen glucometru nebulizator aerosoli"
+                  " pulsoximetru orteza carje tensiometre termometre auditiv nazal miere protectie"),
+    "pets": ("Pets", "caini caine pisica pisici hrana litiera nisip zgarda ham lesa royal canin acvariu cusca purici"
+                  " colivie volier incubator closca recompense ansamblu botnita castron seminte"),
+    "sport": ("Sport", "bicicleta biciclete trotineta gantera gantere banda alergare fitness cort rucsac sac dormit minge schi casca patine adidasi pantofi bocanci tricou"
+                  " tenis ping badminton baschet handbal volei hochei patinaj schi snowboard sanie sanii clapari role trambulin* biliard darts undita"
+                  " mulineta lanseta naluci barca pluta caiac salvare rucsacuri corturi hamac busola lanterna frontala ghete tenisi biciclete"
+                  " trotinete tricouri jacheta geaca echipament arc tir airsoft"),
     "home": ("Furniture and home", "scaun scaune masa mese canapea* coltar pat paturi saltea saltele dulap dulapuri comoda covor covoare perna perne pilota pilote lenjerie "
-             "perdea perdele draperie draperii lampa lampi lustra lustre veioza bec becuri oglinda raft birou noptiera"),
-    "car": ("Car", "anvelopa anvelope auto jante ulei antigel stergatoare baterie acumulator redresor dashcam huse covorase portbagaj navigatie bec becuri filtru casetofon"),
+             "perdea perdele draperie draperii lampa lampi lustra lustre veioza bec becuri oglinda raft birou noptiera"
+                  " canapele fotoliu fotolii birouri etajera etajere rafturi noptiere cuier taburet dulapuri scaune jaluzele rulouri mocheta oglinzi"
+                  " lustre lampi aplica aplice plafoniera candelabru veioze sfesnic tablou tablouri cearsaf plapuma paturica cuvertura prosop prosoape"
+                  " sezlong pavilion foisor hamac chiuveta robinet cada cabina dus gresie faianta parchet umbrela mop matura galeata uscator"),
+    "fashion": ("Clothes, shoes and jewellery", "rochie rochii bluza bluze camasa camasi tricou tricouri pulover hanorac jacheta jachete geaca geci palton* pardesiu blugi pantaloni "
+                "fusta fuste sosete ciorapi chiloti sutien pijama halat* costum cravata papion curea curele portofel* geanta genti poseta posete borseta pantofi "
+                "sandale cizme botine ghete bocanci papuci slapi balerini mocasini espadrile adidasi tenisi sneakers sapca sepci palarie caciula caciuli fular* "
+                "esarfa manusi ceas ceasuri inel inele cercei colier* bratara bratari pandantiv* bijuterii"),
+    "food": ("Food and drinks", "cafea ceai miere ciocolata vin whisky vodka gin rom bere lichior coniac tequila suc sirop alune nuci iaurt inghetata paine bomboane biscuiti"),
+    "car": ("Car", "anvelopa anvelope auto jante ulei antigel stergatoare baterie acumulator redresor dashcam huse covorase portbagaj navigatie bec becuri filtru casetofon"
+                  " carlig remorca bujii placute stopuri faruri incarcator redresoare lanturi prelata bare cutie"),
 }
 
 
@@ -70,6 +99,8 @@ def sells(store: dict, query: str) -> bool:
     if not only:
         return True
     found = about(query)
+    if not found and only == ["books"] and NOUNS & set(norm(query).split()):
+        return False  # "miere", "topor": things, not titles of books
     return not found or bool(found & set(only))
 
 

@@ -123,3 +123,17 @@ def test_other_addresses_are_tried_until_one_has_the_product(monkeypatch, tmp_pa
     monkeypatch.setattr(appmod.fetcher, "fetch", refuses)
     asyncio.run(appmod.try_new_store(dict(info), ("samsung", "televizor"), {}))
     assert len(asked) == 1  # it said no: we do not insist
+
+
+def test_things_are_not_searched_among_books_or_tools():
+    import topics
+    books, tools = {"sells": "books"}, {"sells": "tools"}
+    assert not topics.sells(books, "miere") and not topics.sells(books, "topor") and topics.sells(tools, "topor")
+    assert not topics.sells(tools, "rochie de seara") and topics.sells(books, "ion rebreanu") and topics.sells(books, "carte bucate")
+
+
+def test_makers_are_not_typing_mistakes():
+    from matching import correct_query
+    seen = {"milk": 9, "pump": 9, "dome": 9, "switch": 9, "time": 9}
+    for q in ("ciocolata milka", "adidasi puma", "sapun dove", "ceas swatch", "detergent tide"):
+        assert correct_query(q, seen) == q
