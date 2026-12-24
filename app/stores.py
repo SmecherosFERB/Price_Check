@@ -37,7 +37,7 @@ HIGHLIGHT = {"b", "em", "i", "mark", "strong", "font"}
 
 def _highlighted(a, b) -> bool:
     """Is one of two neighbouring pieces of text a highlighted part of the element the other one is in?"""
-    return any(inner.name in HIGHLIGHT or "highlight" in " ".join(inner.get("class") or []) for inner, outer in ((a, b), (b, a)) if inner.parent is outer)
+    return any((inner.name in HIGHLIGHT or "highlight" in " ".join(inner.get("class") or []) or "background" in (inner.get("style") or "")) for inner, outer in ((a, b), (b, a)) if inner.parent is outer)
 
 
 def _words(el) -> str:
