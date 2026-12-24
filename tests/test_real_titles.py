@@ -595,3 +595,9 @@ def test_dualsense_is_the_controller():
     ("In stock", "In stock"), ("Ceva necunoscut", "Ceva necunoscut"), (None, None)])
 def test_stock_texts_are_in_english(said, shown):
     assert stores.stock_en(said) == shown
+
+
+def test_an_ipad_sold_with_a_pencil_is_an_ipad():
+    assert reject_reason("IPad mini 7 A17 Pro 128GB + Apple Pencil Pro + Husă Originală Apple", "apple pencil pro", False)
+    for title in ("Apple Pencil Pro for iPad Pro 13", "APPLE Pencil Pro alb", "Stylus Apple Pencil Pro pentru iPad Air 13"):
+        assert reject_reason(title, "apple pencil pro", False) is None, title

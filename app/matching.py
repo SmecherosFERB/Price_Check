@@ -619,6 +619,10 @@ CONSOLE_SIGNS = {"slim", "controller", "controllere", "maneta", "manete", "conso
 
 def is_other_product_with(title: str, query: str) -> bool:
     """"Laptop Xiaomi Redmi Book + Mouse Logitech MX Master 3S" is a laptop that comes with the searched mouse."""
+    if "pencil" in norm(query).split() and "ipad" not in norm(query).split():  # "iPad mini 7 128GB + Apple Pencil Pro"
+        said = norm(title).split()
+        if "ipad" in said and "pencil" in said and said.index("ipad") < said.index("pencil") and "pentru" not in said[:said.index("ipad")]:
+            return True
     words, qwords = [w for w in norm(title).split() if w not in {"vand", "vind"}], set(norm(query).split())
     if "cu" in words and re.search(r"\d+ ?mm\b|\b\d{2} \d{2,3}\b", norm(query)):  # "Canon EOS R50 + Canon RF 50mm": a camera with the lens
         before = set(words[:words.index("cu")])
