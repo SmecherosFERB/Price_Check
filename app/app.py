@@ -293,7 +293,7 @@ def ad_key(url: str) -> str:
 async def tell_new_ads(w: dict, data: dict, settings: dict, told: str | None):
     """Second-hand ads never seen before for a watched product; with a target price, only those at or below it."""
     target = w.get("target")
-    ads = [{**a, "key": ad_key(a["url"])} for a in data["_ads"] if not target or a["price"] <= target]
+    ads = [a for a in data["_ads"] if not target or a["price"] <= target]
     answered = {s["id"] for s in data["stores"] if s.get("sh") and not s["error"]}
     news = sorted((a for a in db.new_ads(w["id"], ads, answered) if a["url"] != told), key=lambda a: a["price"])
     if not news:
@@ -431,6 +431,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             if not is_sh:  # ad titles stay out of autocomplete (anyone can write them)
                 all_titles.append(it["title"])
             it["sh"] = is_sh
+            if is_sh:
+                it["url"] = ad_key(it["url"])  # one ad = one address, or hiding it and "New ad" would not hold
             it["refurbished"] = it.get("condition") == "second-hand" or is_refurbished(it["title"], q)
             it["out_of_stock"] = is_out_of_stock(it.get("stock"))
             reason = reject_reason(it["title"], q, opts["accessories"], extra_acc, blocked)
@@ -884,7 +886,8 @@ async def api_save(body: dict = Body(...)):
     price = body.get("price")
     if not isinstance(price, (int, float)) or not 0 < price < 1e9:
         raise HTTPException(400, "The price is missing")
-    if len(db.saved_offers()) >= db.MAX_SAVED:
+    saved = {o["url"] for o in db.saved_offers()}
+    if len(saved) >= db.MAX_SAVED and url not in saved:
         raise HTTPException(400, f"At most {db.MAX_SAVED} offers can be saved. Remove some first.")
     text = {k: str(body.get(k) or "")[:n] for k, n in (("title", 300), ("store", 80), ("note", 300), ("image", 2000))}
     if not text["image"].startswith("https://"):

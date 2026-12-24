@@ -638,10 +638,10 @@ def new_ads(watch_id: int, ads: list[dict], sites: set[str]) -> list[dict]:
     now, news = time.time(), []
     known = {r["url"] for r in q("SELECT url FROM watch_ads WHERE watch_id=?", (watch_id,))}
     for ad in ads:
-        fresh = ad["key"] not in known and f"site:{ad['store_id']}" in known
+        fresh = ad["url"] not in known and f"site:{ad['store_id']}" in known
         x("INSERT INTO watch_ads(watch_id, url, title, price, store, first, last, is_new) VALUES(?,?,?,?,?,?,?,?) "
           "ON CONFLICT(watch_id, url) DO UPDATE SET last=excluded.last, price=excluded.price",
-          (watch_id, ad["key"], ad["title"], ad["price"], ad["store"], now, now, int(fresh)))
+          (watch_id, ad["url"], ad["title"], ad["price"], ad["store"], now, now, int(fresh)))
         if fresh:
             news.append(ad)
     for site in sites:
