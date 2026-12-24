@@ -478,6 +478,11 @@ def price_history(urls: list[str], days: int = 30) -> dict[str, dict]:
     return out
 
 
+def title_of(url: str) -> str | None:
+    row = q("SELECT title FROM prices WHERE url=? ORDER BY day DESC LIMIT 1", (url,))
+    return row[0]["title"] if row else None
+
+
 def history_points(url: str, days: int = 90) -> list[dict]:
     since = local_time(time.time() - days * 86400)
     return [dict(r) for r in q("SELECT day, price FROM prices WHERE url=? AND day>=? ORDER BY day", (url, since))]

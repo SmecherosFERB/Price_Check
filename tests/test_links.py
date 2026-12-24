@@ -1,0 +1,56 @@
+"""A product link pasted in the search box, and the notification services."""
+import asyncio
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+import app as appmod  # noqa: E402
+import db  # noqa: E402
+import fetcher  # noqa: E402
+from links import name_from_link  # noqa: E402
+
+
+@pytest.mark.parametrize("link, name", [
+    ("https://www.emag.ro/telefon-mobil-apple-iphone-15-128gb-5g-black-mtp03rx-a/pd/DV8B5QYBM/?ref=x", "apple iphone 15 128gb"),
+    ("https://altex.ro/telefon-samsung-galaxy-s24-5g-128gb-8gb-ram-dual-sim-onyx-black/cpd/TELS24128BK/", "samsung galaxy s24"),
+    ("https://www.pcgarage.ro/placi-video/asus/geforce-rtx-4070-super-dual-oc-12gb-gddr6x-192-bit/", "asus geforce rtx 4070 super"),
+    ("www.cel.ro/telefoane-mobile/iphone-15-pro-max-256gb-pNSUzOjQ-l/", "iphone 15 pro max 256gb"),
+    ("https://www.olx.ro/d/oferta/samsung-galaxy-buds3-pro-silver-stare-foarte-buna-IDl55cX.html", "samsung galaxy buds3 pro"),
+    ("https://lajumate.ro/ad/iphone-16-pro-max-17297922", "iphone 16 pro max"),
+    ("https://www.auchan.ro/folie-de-sticla-securizata-pentru-iphone-12-pro/p", "folie sticla securizata iphone 12 pro"),
+    ("https://www.amazon.de/dp/B0CHX1W1XY", None),
+    ("https://www.emag.ro/", None),
+    ("https://[bad/x-y-z", None),
+])
+def test_name_from_link(link, name):
+    assert name_from_link(link) == name
+
+
+def test_link_endpoint_prefers_the_known_title():
+    c = TestClient(appmod.app)
+    url = "https://www.itgalaxy.ro/casti/x/abc-123456/"
+    assert c.get("/api/link", params={"url": url}).status_code == 422
+    db.record_prices([{"url": url, "store": "IT", "title": "Casti OPPO Enco Air5 Pro, True Wireless", "price": 300}])
+    assert c.get("/api/link", params={"url": url + "?ref=1"}).json() == {"q": "OPPO Enco Air5 Pro"}
+    assert c.get("/api/link", params={"url": "javascript:alert(1)"}).status_code == 400
+
+
+def test_telegram_and_gotify():
+    sent = []
+    fetcher._client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: sent.append(r) or httpx.Response(200)))
+
+    def tell(url):
+        assert asyncio.run(appmod.notify({"notify_url": url}, "Căști", "mesaj", "https://x.ro/1"))
+        return str(sent[-1].url), json.loads(sent[-1].content)
+    assert tell("https://api.telegram.org/bot1:a/sendMessage?chat_id=55") == (
+        "https://api.telegram.org/bot1:a/sendMessage", {"chat_id": "55", "text": "Căști\nmesaj\nhttps://x.ro/1"})
+    url, body = tell("https://push.test/message?token=abc")
+    assert url.endswith("token=abc") and body["title"] == "Căști" and body["extras"]["client::notification"]["click"]["url"] == "https://x.ro/1"

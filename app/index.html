@@ -227,7 +227,7 @@ details.hidden .r a{text-decoration:none}
   <form class="search" id="f" autocomplete="off">
     <div class="box">
       <svg class="mag" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="ac" aria-autocomplete="list" maxlength="120" aria-label="Search for a product" autocomplete="off" enterkeyhint="search" placeholder="e.g. iPhone 16 128GB, Galaxy S24 sub 2000 lei, PS5 -digital" autofocus spellcheck="false">
+      <input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="ac" aria-autocomplete="list" maxlength="2000" aria-label="Search for a product, or paste its link" autocomplete="off" enterkeyhint="search" placeholder="e.g. iPhone 16 128GB, Galaxy S24 sub 2000 lei, PS5 -digital" autofocus spellcheck="false">
       <div class="ac" id="ac" role="listbox" aria-label="Suggestions"></div>
     </div>
     <button class="btn" id="b">Search</button>
@@ -400,6 +400,7 @@ function showSuggestions(q,list){
 /** First the names this server already knows (instant), then, once typing stops, ShopMania's names too. */
 async function suggest(web){
   const q=$('q').value.trim(), id=++acReq;
+  if(/^(https?:|www\.)/i.test(q)){closeAc();return}
   if(q.length<2){
     const r=recent(), d=await api('api/suggest?q=').catch(()=>({popular:[]})); if(id!==acReq)return;
     renderAc([['Recent searches',r.map(t=>({text:t,icon:'clock'}))],['Popular',(d.popular||[]).filter(p=>!r.includes(p)).slice(0,5).map(t=>({text:t,icon:'up'}))]]);return}
@@ -438,7 +439,12 @@ function note(html){part('rNote',html)}
 async function run({push=true,quiet=false}={}){
   const exact=exactNext; exactNext=false;
   const q=$('q').value.trim().replace(/\s+/g,' '); if(q.length<2){$('q').focus();return}
+  if(q.length>120&&!/^(https?:\/\/|www\.)\S+$/i.test(q)){$('q').value=q.slice(0,120).trim();return run({push})}
   acReq++; clearTimeout(acTimer); closeAc();
+  if(/^(https?:\/\/|www\.)\S+$/i.test(q)){  // the link of a product: search for the product
+    try{$('q').value=(await api('api/link?url='+encodeURIComponent(q))).q}
+    catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('watch').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
+    return run({push})}
   if(!$('shopsOn').checked&&!$('sh').checked){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');note('<div class="empty">Stores and Second hand are both off. Turn on at least one of them to search.</div>');return}
   $('q').blur(); document.body.classList.add('results'); addRecent(q); document.title=`${q} — PretRadar`;
   const url='?q='+encodeURIComponent(q);

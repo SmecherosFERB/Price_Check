@@ -11,7 +11,7 @@ import statistics
 import time
 import unicodedata
 from contextlib import asynccontextmanager
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import parse_qsl, quote_plus, urlparse
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -22,6 +22,7 @@ import db
 import detect
 import fetcher
 import fx
+from links import IS_LINK, name_from_link
 from limits import limit_reason, outside, split_limits, with_limits
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock,
                       is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
@@ -238,12 +239,18 @@ def norm_header(text: str) -> str:
 
 
 async def notify(settings: dict, title: str, message: str, url: str | None = None):
-    """Send a notification: ntfy (plain text), Discord (JSON) or any webhook (text)."""
+    """Send a notification: ntfy (plain text), Discord, Telegram and Gotify (JSON) or any webhook (text)."""
     target = (settings.get("notify_url") or "").strip()
     if not target.startswith("http"):
         return False
     if "discord.com/api/webhooks" in target or "discordapp.com/api/webhooks" in target:
         what = {"json": {"content": f"**{title}**\n{message}\n{url or ''}", "allowed_mentions": {"parse": []}}}
+    elif "api.telegram.org/bot" in target:  # .../bot<token>/sendMessage?chat_id=<id>
+        target, _, args = target.partition("?")
+        what = {"json": {**dict(parse_qsl(args)), "text": f"{title}\n{message}" + (f"\n{url}" if url and url not in message else "")}}
+    elif urlparse(target).path.endswith("/message") and "token=" in target:  # Gotify
+        what = {"json": {"title": title, "message": message, "priority": 5,
+                         **({"extras": {"client::notification": {"click": {"url": url}}}} if url else {})}}
     else:
         headers = {"Title": norm_header(title), "Tags": "moneybag"}
         if url:
@@ -610,6 +617,19 @@ def parse_opts(limit, per_store, accessories, refurb, in_stock, settings) -> dic
             "accessories": settings["include_accessories"] if accessories is None else accessories,
             "refurb": settings["include_refurbished"] if refurb is None else refurb,
             "in_stock": settings["hide_out_of_stock"] if in_stock is None else in_stock}
+
+
+@app.get("/api/link")
+async def api_link(url: str = Query(..., max_length=2000)):
+    """The product of a link pasted in the search box: its known name, or the one written in the address."""
+    if not IS_LINK.match(url):
+        raise HTTPException(400, "This is not a link")
+    url = url.strip()
+    title = db.title_of(url) or db.title_of(url.split("?")[0].split("#")[0])
+    name = (model_name(title) if title else None) or name_from_link(url)
+    if not name:
+        raise HTTPException(422, "The product's name is not written in this link. Type the name instead.")
+    return {"q": clean_query(name)[:120]}
 
 
 @app.get("/api/search")
