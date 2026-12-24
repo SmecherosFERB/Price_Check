@@ -1524,12 +1524,15 @@ async def admin_page(request: Request):
 
 
 ICONS = {"favicon.ico": ("icon.svg", "image/svg+xml"), "icon-192.png": ("icon-192.png", "image/png"),
-         "icon-512.png": ("icon-512.png", "image/png")}
+         "icon-512.png": ("icon-512.png", "image/png"),
+         "figtree.woff2": ("figtree.woff2", "font/woff2"), "figtree-ext.woff2": ("figtree-ext.woff2", "font/woff2")}
 
 
 @app.get("/favicon.ico")
 @app.get("/icon-192.png")
 @app.get("/icon-512.png")
+@app.get("/figtree.woff2")
+@app.get("/figtree-ext.woff2")
 async def icon(request: Request):
     name, kind = ICONS[request.url.path.rsplit("/", 1)[-1]]
     with open(os.path.join(HERE, name), "rb") as f:
@@ -1541,7 +1544,7 @@ async def manifest():
     """Lets a phone keep the app on its home screen."""
     return JSONResponse({"name": "PretRadar", "short_name": "PretRadar", "start_url": "./", "display": "standalone",
                          "share_target": {"action": "./", "method": "GET", "params": {"title": "title", "text": "text", "url": "link"}},
-                         "background_color": "#f6f7f9", "theme_color": "#f6f7f9",
+                         "background_color": "#f3f6fb", "theme_color": "#f3f6fb",
                          "icons": [{"src": f"icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]},
                         media_type="application/manifest+json")
 
