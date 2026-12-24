@@ -127,3 +127,28 @@ def test_excluded_words_cover_their_synonyms():
     from limits import limit_reason
     for title, word, out in [("iPhone 15 Black", "negru", True), ("iPhone 15 Black", "alb", False), ("Case iPhone 15", "husa", True), ("PS5 Digital", "digital", True)]:
         assert bool(limit_reason(title, {"without": [word]})) is out
+
+
+@pytest.mark.parametrize("query, title, ok", [
+    ("delonghi magnifica s", "De'Longhi Magnifica S – Espressor automat, 15 bari", True),
+    ("delonghi magnifica s", "Expresor Cafea Delonghi MagnificaS", True),
+    ("delonghi magnifica s", "Espressor De'Longhi Magnifica Evo ECAM290.31SB", False),
+    ("trotineta xiaomi 4 pro", "Xiaomi Electric Scooter 4 Pro", True),
+    ("trotineta xiaomi 4 pro", "Trotineta electrica Xiaomi mi 4 pro", True),
+    ("trotineta xiaomi 4 pro", "Trotineta electrica Xiaomi Electric Scooter 6 Pro", False),
+    ("makita ddf485", "Masina de gaurit Makita DDF485Z, 18 V", True),
+    ("makita ddf485", "Makita DDF484Z", False),
+    ("lg oled c5 55", "Televizor LG OLED evo 55C52LA, 139 cm", True),
+    ("lg oled c5 55", "Televizor LG OLED65C52LA, 164 cm", False),
+    ("samsung galaxy a56", "Samsung Galaxy A56 Placa cu Conector Incarcare - Microfon", False),
+    ("synology ds224+", "Memorie RAM Synology DS218+ DS918+ DS224+", False),
+])
+def test_names_written_differently_by_stores(query, title, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) is ok
+
+
+def test_vtex_stores_refuse_some_signs():
+    from stores import build_url
+    assert "ft=synology%20ds224&" in build_url("https://www.f64.ro/api/catalog_system/pub/products/search/?ft={q}&_from=0", "synology ds224+")
+    assert build_url("https://altex.ro/cauta/?q={q+}", "ds224+").endswith("ds224%2B")

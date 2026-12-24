@@ -925,6 +925,8 @@ def host_of(url: str) -> str:
 
 def build_url(template: str, q: str) -> str:
     template = FIXED_TEMPLATES.get(host_of(template), template)
+    if "/api/catalog_system/" in template or "ft=" in template:  # VTEX answers "400" to these signs ("ds224+")
+        q = " ".join(re.sub(r"[+&#%/\\;:<>\"]+", " ", q).split()) or q
     dashed = "-".join(re.sub(r"[^\w]+", " ", q.lower()).split())  # olx: /oferte/q-iphone-13/
     return template.replace("{q+}", quote_plus(q)).replace("{q-}", quote(dashed)).replace("{q}", quote(q))
 

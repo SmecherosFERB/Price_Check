@@ -131,6 +131,13 @@ def norm(text: str) -> str:
     text = re.sub(r"\bf\s*/?\s*(\d+)[.,](\d)\b", r" \1 \2 ", text)  # "f/1.8", "F1.8" = "1.8"
     text = re.sub(r"\b(\d{1,2})[. ](\d{3})\s*btu\b", r"\1\2 btu", text)  # "12.000 BTU"
     text = re.sub(r"\b([a-z]+\d+[a-hj-z]?)(iii|ii|iv)\b", r"\1 \2", text)  # "A7IV" = "A7 IV" (not "R50V", another camera)
+    text = re.sub(r"\bmagnificas\b", "magnifica s", re.sub(r"\bde\W?longhi\b", "delonghi", text))
+    text = re.sub(r"\b([dhtu][a-z]{2}\d{3})(?:z[a-z]{0,2}|r[a-z]{1,2})\b", r"\1", text)  # Makita "DDF485Z": the same tool, without batteries
+    if "xiaomi" in text and re.search(r"\bscooter\b|\btrotinet", text):  # "Xiaomi Electric Scooter 4 Pro", "Trotineta Xiaomi Mi 4 Pro"
+        text = re.sub(r"\b(?:xiaomi )?(?:mi )?(?:electric )?scooter (?=\d)", "trotineta xiaomi ", text)
+        text = re.sub(r"\bxiaomi mi (?=\d)", "xiaomi ", text)
+    if "lg" in text:  # the size and the series are glued in the codes of LG TVs: "OLED55C54LA", "55C52LA"
+        text = re.sub(r"\b(?:oled)?(\d{2})([bcg]\d)(\d?[a-z]{2,3}|\d)\b", r"oled \1 \2 \3", text)
     # generatii: "(2nd generation)", "gen 2", "generatia a 2-a", "2. gen" -> "2"
     text = re.sub(r"\(?\b(\d{1,2})\s*(?:st|nd|rd|th|\.)?\s*gen(?:eration|eratie|eratia)?\b\)?", r" \1 ", text)
     text = re.sub(r"\(?\bgen(?:eration|eratia|eratie)?\.?\s*(?:a\s+)?(\d{1,2})(?:\s*-?\s*a)?\b\)?", r" \1 ", text)
@@ -467,7 +474,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror"}
-PART_PHRASES = (("s", "pen"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
+PART_PHRASES = (("s", "pen"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
@@ -488,6 +495,10 @@ ACCESSORY_NOUNS = {"curea", "husa", "huse", "folie", "folii", "carcasa", "cage",
 
 
 def is_part(words: list[str], qwords: set[str]) -> bool:
+    if {"synology", "qnap"} & qwords and {"memorie", "ram", "hdd", "sertar", "caddy", "tray"} & set(words[:2]):
+        return True
+    if re.search(r"\bplaca (?:cu )?(?:conector|mufa|incarcare)\b", " ".join(words)) and not {"placa", "conector"} & qwords:
+        return True
     if words[:1] == ["placa"] and any(MOTHERBOARD_QUERY.fullmatch(w) for w in qwords):
         return False
     i = 0
