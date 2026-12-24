@@ -68,6 +68,7 @@ tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 50%,var(--panel))}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:middle;box-shadow:0 0 0 1px color-mix(in srgb,var(--txt) 12%,transparent)}
 #lists .tag.bad{white-space:normal;border-radius:11px}.tag{font-size:12px;font-weight:600;padding:0 9px;line-height:21px;border-radius:99px;background:var(--panel2);color:var(--mut);white-space:nowrap;display:inline-block}
+.topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.topic{cursor:pointer;margin:0}.topic input{position:absolute;opacity:0;pointer-events:none}.topic span{display:inline-block;font-size:12.5px;font-weight:500;padding:4px 11px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}.topic input:checked+span{background:var(--acc-bg,var(--panel2));color:var(--txt);border-color:var(--acc)}.topic input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
 .tag.ok{background:var(--good-bg);color:var(--good)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.warn{background:var(--warn-bg);color:var(--warn)}
 .mut{color:var(--mut);font-size:13px}
 .sw{position:relative;width:34px;height:20px;display:inline-block;vertical-align:middle;margin-bottom:0!important;flex:none;margin-left:12px}
@@ -286,8 +287,8 @@ $('clearHid').onclick=async()=>{if(!confirm('Show all the offers you have hidden
 $('clearHist').onclick=async()=>{if(!confirm('Delete all the searches made so far? Price history and watched products stay.'))return;await api('searches/clear',{method:'POST'});toast('Search history deleted');loadOverview()};
 
 // ---------- stores ----------
-let PLAT={}, STORES=[];
-async function loadPlatforms(){if(!Object.keys(PLAT).length){PLAT=(await api('stores')).platforms}
+let PLAT={}, TOPICS={}, STORES=[];
+async function loadPlatforms(){if(!Object.keys(PLAT).length){const d=await api('stores');PLAT=d.platforms;TOPICS=d.topics}
   $('mPlat').innerHTML=Object.entries(PLAT).filter(([k])=>k!=='feed').map(([k,v])=>`<option value="${k}" ${k==='generic'?'selected':''}>${esc(v)}</option>`).join('')}
 function stateTag(s){
   if(!s.enabled)return '<span class="tag">off</span>';
@@ -299,7 +300,7 @@ function stateTag(s){
 let KIND='all';
 const stateOf=s=>!s.enabled?'off':(s.paused||s.last_error)?'bad':s.last_ok?'ok':'new';
 const STORE_SORT={name:(a,b)=>a.name.localeCompare(b.name),bad:(a,b)=>(stateOf(b)==='bad')-(stateOf(a)==='bad')||b.err_count-a.err_count,slow:(a,b)=>(b.avg_seconds||0)-(a.avg_seconds||0),found:(a,b)=>(b.last_found||0)-(a.last_found||0),useless:(a,b)=>(a.asked?a.useful/a.asked:2)-(b.asked?b.useful/b.asked:2)||b.asked-a.asked};
-async function loadStores(){const d=await api('stores'); PLAT=d.platforms; STORES=d.stores; drawStores()}
+async function loadStores(){const d=await api('stores'); PLAT=d.platforms; TOPICS=d.topics; STORES=d.stores; drawStores()}
 ['sFind','sState','sSort'].forEach(id=>$(id).addEventListener('input',()=>drawStores()));
 function drawStores(){
   const find=$('sFind').value.trim().toLowerCase(), st=$('sState').value;
@@ -354,11 +355,13 @@ function editStore(s){
     <div class="field"><label>Type</label><select id="eKind"><option value="shop" ${s.kind!=='sh'?'selected':''}>Store</option><option value="sh" ${s.kind==='sh'?'selected':''}>Second hand (classified ads)</option></select></div>
     <div class="field"><label for="eDel">Delivery cost (RON)</label><input type="text" inputmode="decimal" id="eDel" value="${esc(s.delivery??'')}" placeholder="not known"></div>
     <div class="field"><label for="eFree">Free delivery from (RON)</label><input type="text" inputmode="decimal" id="eFree" value="${esc(s.free_from??'')}" placeholder="never"></div>
+    <div class="field full"><label>Sells only <span class="mut">(leave all unticked for a store that sells everything; otherwise it is asked only for these)</span></label>
+      <div class="topics" id="eSells">${Object.entries(TOPICS).map(([k,v])=>`<label class="topic"><input type="checkbox" value="${esc(k)}" ${(s.sells||'').split(',').includes(k)?'checked':''}><span>${esc(v)}</span></label>`).join('')}</div></div>
     <div class="field row"><span><b>Comparator</b></span><label class="sw"><input type="checkbox" id="eComp" ${s.comparator?'checked':''}><span></span></label></div>
     <div class="field full"><label>Notes</label><input type="text" id="eNotes" value="${esc(s.notes||'')}"></div></div>
     <div class="actions" style="margin-top:14px"><button class="btn" id="eSave">Save</button><button class="ghost" onclick="closeModal()">Cancel</button></div>`;
   openModal();
-  $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value,kind:$('eKind').value,delivery:$('eDel').value,free_from:$('eFree').value}});
+  $('eSave').onclick=async()=>{try{await api('stores/'+s.id,{method:'PUT',body:{name:$('eName').value,platform:$('ePlat').value,search_url:$('eUrl').value,color:$('eColor').value,comparator:$('eComp').checked,notes:$('eNotes').value,kind:$('eKind').value,delivery:$('eDel').value,free_from:$('eFree').value,sells:[...$('eSells').querySelectorAll('input:checked')].map(i=>i.value).join(',')}});
     closeModal();toast('Saved');loadStores()}catch(e){toast(e.message,true)}};
 }
 

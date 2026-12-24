@@ -149,6 +149,8 @@ def _migrate(c: sqlite3.Connection):
     if "asked" not in cols:  # in how many searches the store answered, and in how many it had the searched product
         c.execute("ALTER TABLE stores ADD COLUMN asked INTEGER DEFAULT 0")
         c.execute("ALTER TABLE stores ADD COLUMN useful INTEGER DEFAULT 0")
+    if "sells" not in cols:
+        c.execute("ALTER TABLE stores ADD COLUMN sells TEXT")
     if "delivery" not in cols:  # what delivery costs in that store, and the amount from which it is free
         c.execute("ALTER TABLE stores ADD COLUMN delivery REAL")
         c.execute("ALTER TABLE stores ADD COLUMN free_from REAL")
@@ -280,7 +282,7 @@ def admin_password_is_default() -> bool:
 # ---------- stores ----------
 
 STORE_FIELDS = ("name", "search_url", "platform", "color", "enabled", "verified", "comparator", "homepage", "notes",
-                "kind", "delivery", "free_from")
+                "kind", "delivery", "free_from", "sells")
 
 
 # old addresses of the built-in stores, replaced automatically at startup (only if the admin did not change them)
@@ -314,10 +316,10 @@ def seed_stores(builtin: list[dict], fixed: dict | None = None):
         if s["id"] in existing:
             continue
         x("INSERT INTO stores(id, name, search_url, platform, color, enabled, builtin, verified, comparator, "
-          "homepage, created_at, kind, notes) VALUES(?,?,?,?,?,?,1,?,?,?,?,?,?)",
+          "homepage, created_at, kind, notes, sells) VALUES(?,?,?,?,?,?,1,?,?,?,?,?,?,?)",
           (s["id"], s["name"], s["search_url"], s["platform"], s["color"], int(s.get("enabled", True)),
            int(s.get("verified", False)), int(s.get("comparator", False)), s.get("homepage"), time.time(),
-           s.get("kind", "shop"), s.get("notes")))
+           s.get("kind", "shop"), s.get("notes"), s.get("sells")))
 
 
 def forget_wrong_prices():
@@ -350,7 +352,7 @@ def add_store(data: dict) -> dict:
       (sid, data["name"], data["search_url"], data["platform"], data.get("color") or "#607D8B",
        int(data.get("verified", False)), int(data.get("comparator", False)), data.get("homepage"),
        data.get("notes"), time.time(), "sh" if data.get("kind") == "sh" else "shop"))
-    return update_store(sid, {k: data[k] for k in ("delivery", "free_from") if k in data})
+    return update_store(sid, {k: data[k] for k in ("delivery", "free_from", "sells") if k in data})
 
 
 def update_store(store_id: str, data: dict) -> dict | None:

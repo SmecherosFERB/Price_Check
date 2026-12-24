@@ -1,5 +1,6 @@
 """Add a store from a pasted link: find the platform and the search address."""
 import re
+from html import unescape
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 from bs4 import BeautifulSoup
@@ -63,11 +64,31 @@ def normalize_search_url(url: str, sample: str | None = None) -> str | None:
     return template_from_search_url(url, sample)
 
 
+SEARCH_WORDS = re.compile(r"\bcaut|\bcăut|search", re.I)
+DECLARED = re.compile(r'"SearchAction".{0,400}?"(?:urlTemplate|target)"\s*:\s*"([^"]+)"', re.S)
+
+
+def template_declared(html: str, base: str) -> str | None:
+    """The search address a site declares for search engines (schema.org SearchAction)."""
+    for m in DECLARED.finditer(html):
+        url = unescape(m[1].replace("\\/", "/")).replace("%7B", "{").replace("%7D", "}")
+        if url.count("{") != 1 or "}" not in url:
+            continue
+        url = urljoin(base + "/", url)
+        before, rest = url.split("{", 1)
+        after = rest.split("}", 1)[1]
+        if host_of(before) == host_of(base):
+            return before + ("{q+}" if "?" in before else "{q}") + after
+    return None
+
+
 def template_from_form(html: str, base: str) -> str | None:
     s = BeautifulSoup(html, "lxml")
     for form in s.find_all("form"):
         inp = form.find("input", attrs={"type": "search"}) or next(
-            (i for i in form.find_all("input") if (i.get("name") or "").lower() in SEARCH_KEYS), None)
+            (i for i in form.find_all("input") if (i.get("name") or "").lower() in SEARCH_KEYS), None) or next(
+            (i for i in form.find_all("input", attrs={"type": "text"})  # any name, as long as it says "Search..."
+             if SEARCH_WORDS.search(f"{i.get('placeholder')} {i.get('aria-label')} {i.get('title')}")), None)
         if inp is None or not inp.get("name"):
             continue
         if (form.get("method") or "get").lower() != "get":
@@ -138,12 +159,17 @@ async def analyse(client, url: str, headers: dict) -> dict:
     elif from_link:
         search_url = from_link
     else:
-        search_url = template_from_form(html, base) if html else None
+        search_url = (template_from_form(html, base) or template_declared(html, base)) if html else None
     if not search_url:
         search_url = base + "/search?q={q+}"
         notes.append("search form not found; used /search?q= (please check)")
     if not platform or not PLATFORMS[platform].get("template"):
         platform = platform if platform in PLATFORMS else "generic"
+    others = []  # other addresses worth trying when the first one finds nothing: (platform, search address)
+    if html and host not in FIXED_TEMPLATES and host not in SH_SITES:
+        for found in (from_link, template_from_form(html, base), template_declared(html, base)):
+            if found and found != search_url and all(found != o[1] for o in others):
+                others.append(("generic" if PLATFORMS[platform].get("json") else platform, found))
     return {"name": site_name(html, base) if html else urlparse(base).netloc.replace("www.", ""),
             "homepage": base, "platform": platform, "search_url": search_url, "notes": "; ".join(notes) or None,
-            "kind": "sh" if host in SH_SITES else "shop"}
+            "kind": "sh" if host in SH_SITES else "shop", "others": others[:3]}

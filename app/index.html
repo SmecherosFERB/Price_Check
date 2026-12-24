@@ -680,7 +680,8 @@ function render(){
   const shownBy={}; d.offers.forEach(o=>shownBy[o.store_id]=(shownBy[o.store_id]||0)+1);
   const okS=d.stores.filter(st=>!st.error||st.found).sort((a,b)=>b.matched-a.matched), badS=d.stores.filter(st=>st.error&&!st.found);
   part('rPills','<div class="pills">'+okS.map(st=>pillHtml(st,shownBy)).join('')+(d.remaining?`<span class="pill wait">+${d.remaining} waiting…</span>`:'')+
-    (badS.length?`<button type="button" class="pill err more" id="moreErr" aria-expanded="${state.showErr??nothing}">${badS.length} unavailable</button><div class="errs ${state.showErr??nothing?'open':''}" id="errs">${badS.some(st=>st.open)?'<span class="ehint">These did not answer the app. Open the search on their own site:</span>':''}${badS.map(openHtml).join('')}</div>`:'')+'</div>');
+    (badS.length?`<button type="button" class="pill err more" id="moreErr" aria-expanded="${state.showErr??nothing}">${badS.length} unavailable</button><div class="errs ${state.showErr??nothing?'open':''}" id="errs">${badS.some(st=>st.open)?'<span class="ehint">These did not answer the app. Open the search on their own site:</span>':''}${badS.map(openHtml).join('')}</div>`:'')+
+    (d.not_asked?.length?`<span class="pill quiet" title="These sell only other kinds of products, so they were not asked: ${esc(d.not_asked.join(', '))}">${d.not_asked.length} not asked</span>`:'')+'</div>');
   let dym='';
   const lm=d.limits||{}, asked=d.asked||d.query;
   if(lm.min||lm.max||lm.without?.length)dym+=`<div class="lims"><span>Only offers</span>${lm.min&&lm.max?`<b>${fmt0(lm.min)} – ${fmt0(lm.max)} RON</b>`:lm.max?`<b>up to ${fmt0(lm.max)} RON</b>`:lm.min?`<b>from ${fmt0(lm.min)} RON</b>`:''}${(lm.without||[]).map(w=>`<b>without “${esc(w)}”</b>`).join('')}<button type="button" class="hist" data-q="${esc(d.query)}">Remove the limits</button></div>`;

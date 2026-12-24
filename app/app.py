@@ -23,6 +23,7 @@ import detect
 import feeds
 import fetcher
 import fx
+import topics
 import twins
 from links import IS_LINK, name_from_link
 from limits import limit_reason, outside, split_limits, with_limits
@@ -236,6 +237,7 @@ async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None =
     """Full search (no streaming), used by watched products."""
     chosen = choose_stores(",".join(store_ids or []), bool(opts.get("sh")), ",".join(sh_ids or []),
                            opts.get("shops") is not False)
+    chosen, _ = topics.split(chosen, q)
     opts = {**opts, "chosen": chosen, "sh_ids": {s["id"] for s in chosen if s.get("kind") == "sh"}}
     names = {s["id"]: s["name"] for s in chosen}
     res = await asyncio.gather(*(fetch_store(s, q, settings) for s in chosen))
@@ -664,7 +666,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         drop = {id(o) for o in others[max(0, len(others) - len(missing)):]}
         shown = [o for o in shown if id(o) not in drop] + missing
     return {
-        "query": q, "asked": with_limits(q, limits), "limits": limits, "total": len(capped), "offers": shown, "stores": status,
+        "query": q, "asked": with_limits(q, limits), "limits": limits, "total": len(capped), "offers": shown, "stores": status, "not_asked": opts.get("not_asked") or [],
         "best_url": best["url"] if best else None, "best": split,
         "summary": {"min": min(prices) if prices else None, "max": max(prices) if prices else None,
                     "median": statistics.median(prices) if prices else None, "offers": len(capped),
@@ -815,6 +817,8 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
     chosen = choose_stores(stores, sh, sh_stores, shops)
     if not chosen:
         raise HTTPException(400, "No store or second-hand site is selected.")
+    chosen, left_out = topics.split(chosen, q)
+    opts["not_asked"] = [s["name"] for s in left_out]
     opts["chosen"] = chosen
     opts["sh_ids"] = {s["id"] for s in chosen if s.get("kind") == "sh"}
     names = {s["id"]: s["name"] for s in chosen}
@@ -1293,7 +1297,7 @@ async def admin_stores():
     now = time.time()
     lists = {f["store_id"] for f in feeds.everything() if f["count"]}
     return {"stores": [{**s, "paused": (s["cooldown_until"] or 0) > now and s["id"] not in lists, "list": s["id"] in lists} for s in db.stores()],
-            "platforms": {k: v["label"] for k, v in PLATFORMS.items()}}
+            "platforms": {k: v["label"] for k, v in PLATFORMS.items()}, "topics": {k: v[0] for k, v in topics.TOPICS.items()}}
 
 
 def check_store_fields(body: dict, new: bool):
@@ -1314,6 +1318,8 @@ def check_store_fields(body: dict, new: bool):
             raise HTTPException(400, "Paste the address of a search, e.g. https://store.ro/search?q=samsung "
                                      "(or write {q} in place of the search word)")
         body["search_url"] = url
+    if "sells" in body:
+        body["sells"] = ",".join(topics.parse(str(body["sells"] or ""))) or None
     if "kind" in body:
         body["kind"] = "sh" if body["kind"] == "sh" else "shop"
     for k, text in (("delivery", "The delivery cost"), ("free_from", "The amount for free delivery")):
@@ -1347,7 +1353,28 @@ def _known_hosts() -> set:
 
 def trial_store(info: dict, color: str = "#607D8B") -> dict:
     """A store not saved yet. Its own id, so stores tested at the same time never share a request or the cache."""
-    return {"color": color, **info, "id": "_test:" + site_key(info["homepage"])}
+    return {"color": color, **info, "id": "_test:" + site_key(info["homepage"]) + ":" + info["search_url"]}
+
+
+async def try_new_store(info: dict, terms: tuple, settings: dict, color: str = "#607D8B") -> tuple[dict, dict]:
+    """Test a store before it is saved: every search address found on its site, until one brings products.
+    Returns the details that worked (or the first ones) and the answer of the store."""
+    others = info.pop("others", None) or []
+    first = None
+    for platform, address in [(info["platform"], info["search_url"]), *others]:
+        tried = {**info, "platform": platform, "search_url": address}
+        for term in terms:  # a store may not sell the first one
+            res = await fetcher.fetch(trial_store(tried, color), term, settings, use_cache=False, respect_cooldown=False)
+            first = first or (tried, res)
+            if any(norm(term) in norm(i["title"]) for i in res["items"]):
+                return tried, res
+            if res["items"] and not first[1]["items"]:
+                first = (tried, res)  # products, but maybe only the "New products" box of the page
+            if res.get("blocked"):  # it said no: we do not insist
+                return first
+            if res.get("error"):
+                break
+    return first
 
 
 @app.get("/api/admin/stores/suggested", dependencies=[Depends(require_admin)])
@@ -1370,15 +1397,11 @@ async def admin_test_suggested(sid: str):
         return {"id": sid, "status": "exists"}
     settings = db.settings()
     try:
-        info = await detect.analyse(fetcher.client(), sug["url"], fetcher.HTML_HEADERS)
+        info = {"name": sug["name"], "homepage": detect.base_of(sug["url"]), "platform": sug["platform"], "search_url": sug["url"], "notes": None,
+                "sells": sug.get("sells")} if sug.get("platform") else await detect.analyse(fetcher.client(), sug["url"], fetcher.HTML_HEADERS)
     except Exception as e:  # noqa: BLE001
         return {"id": sid, "status": "failed", "error": f"could not open the site ({type(e).__name__})"}
-    trial = trial_store({**info, "name": sug["name"]}, sug["color"])
-    res = {"items": [], "error": None}
-    for term in ("samsung", "televizor"):  # a store may not sell the first one
-        res = await fetcher.fetch(trial, term, settings, use_cache=False, respect_cooldown=False)
-        if res["items"]:
-            break
+    info, res = await try_new_store({**info, "name": sug["name"]}, tuple(sug.get("try") or ("samsung", "televizor")), settings, sug["color"])
     if not res["items"]:
         return {"id": sid, "status": "failed", "search_url": info["search_url"],
                 "error": res["error"] or "no products found (the search address may be different)"}
@@ -1403,8 +1426,7 @@ async def admin_detect(body: dict = Body(...)):
         if site_key(info["homepage"]) in existing:
             return {"url": url, **info, "error": "the store is already in the list"}
         existing.add(site_key(info["homepage"]))  # the same site pasted twice is added once
-        trial = trial_store(info)
-        res = await fetcher.fetch(trial, test_q, settings, use_cache=False, respect_cooldown=False)
+        info, res = await try_new_store(info, (test_q,), settings)
         saved = None
         if body.get("save", True):
             kind = "sh" if body.get("kind") == "sh" or info.get("kind") == "sh" else "shop"
@@ -1579,7 +1601,7 @@ async def admin_clear_searches():
 
 def backup_data() -> dict:
     keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin",
-            "kind", "verified", "delivery", "free_from")
+            "kind", "verified", "delivery", "free_from", "sells")
     return {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
             "feeds": [{"store_id": f["store_id"], "url": f["url"]} for f in feeds.everything()],
             "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()],

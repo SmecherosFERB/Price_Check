@@ -38,14 +38,20 @@ def _text(el) -> str | None:
 
 # ---------- generic parser (JSON-LD + product-card recognition) ----------
 
-_CURRENCY_NODE = re.compile(r"\b(lei|ron)\b", re.I)
+_CURRENCY_NODE = re.compile(r"(?<![^\W\d_])(lei|ron)\b", re.I)  # also "278,94Lei"
 _OLD_CLASS = re.compile(r"(^|[-_])(old|rrp|pvp|initial|before|vechi|was|crossed|strike|strikethrough|recomandat|"
                         r"line-through)([-_]|$)|(full|list|regular)[-_]?price|price[-_]?(full|list|regular)", re.I)
-_SKIP_LINK = re.compile(r"(^#|^javascript:|/cart|/cos|/wishlist|/favorite|/compare|/login|/cont)", re.I)
+_SKIP_LINK = re.compile(r"^#|^javascript:|^mailto:|^tel:|/(?:cart|cos|wishlist|favorite|compara|compare|product_compare|login|cont|account|checkout)"
+                        r"(?=[/?#.]|$)|[?&]add-to-cart=", re.I)  # whole words: "/carte/..." and "/cosmetice/..." are products
 
 
 _NOT_A_PRICE = re.compile(r"reducere|economis|discount|salvez|rat[ae]\b|/\s*luna|lunar|transport|livrare|"
-                          r"cashback|voucher|puncte|garantie|asigurare", re.I)
+                          r"cashback|wallet|voucher|puncte|garantie|asigurare|economie|^\s*\+", re.I)
+
+
+VAT = 0.21  # Romania, since August 2025
+_WITHOUT_VAT = re.compile(r"(?:f[aă]r[aă]|excl\w*\.?|\+|plus)\s*tva", re.I)
+_WITH_VAT = re.compile(r"(?:cu|incl\w*\.?|inclusiv)\s*tva|tva\s*incl", re.I)
 
 
 def _price_element(node, stop=None):
@@ -111,16 +117,53 @@ def said_once(title: str) -> str:
     return " ".join(words)
 
 
+_PRICE_INSIDE = re.compile(r"\s*(?:\(\d+\)\s*)?\d[\d.\s]*(?:,\s?\d\d)?\s*(?:lei|ron)\b.*", re.I | re.S)
+
+
 def _link_title(a) -> str:
     t = a.get_text(" ", strip=True)
+    if len(t) > 24 and _CURRENCY_NODE.search(t):  # the whole card is one link: its name is the heading in it
+        name = a.select_one("h2, h3, h4, [itemprop=name]:not(meta)") or a.select_one("[class*=name], [class*=title]")
+        inner = name.get_text(" ", strip=True) if name is not None else ""
+        if len(inner) < 8:
+            inner = a.get("title") or (a.find("img") or {}).get("alt") or ""
+        t = inner if len(inner) >= 8 else _PRICE_INSIDE.sub("", t) or t
     if len(t) < 8:
         t = a.get("title") or (a.find("img") or {}).get("alt") or t
     return t or ""
 
 
+def _from_microdata(s: BeautifulSoup, base: str) -> list[dict]:
+    """Products described with schema.org attributes in the page itself (itemprop="name", itemprop="price")."""
+    out = []
+    for card in s.select('[itemtype*="schema.org/Product"]'):
+        name = next((n for n in card.select("[itemprop=name]")
+                     if n.find_parent(attrs={"itemtype": True}) is card), None)
+        price = card.select_one("[itemprop=price]") or card.select_one("[itemprop=lowPrice]")
+        if name is None or price is None:
+            continue
+        title = (name.get("content") or name.get_text(" ", strip=True) or "").strip()
+        value = price.get("content") or price.get_text(" ", strip=True)
+        money = card.select_one("[itemprop=priceCurrency]")
+        if money is not None and (money.get("content") or money.get_text(strip=True) or "RON").upper() not in ("RON", "LEI"):
+            continue
+        link = card.select_one("a[itemprop=url][href]") or next(iter(_product_links(card)), None)
+        if link is None or len(title) < 4:
+            continue
+        stock = card.select_one("[itemprop=availability]")
+        state = (stock.get("href") or stock.get("content") or _text(stock) or "") if stock is not None else ""
+        out.append({"title": title, "url": urljoin(base, link["href"]), "price": parse_price(value), "old_price": None,
+                    "image": _img(card.find("img"), base),
+                    "stock": "Out of stock" if re.search(r"OutOfStock|SoldOut|Discontinued", state) else None})
+    return [o for o in out if o["price"]]
+
+
 def parse_generic(html: str, base: str) -> list[dict]:
     s = _soup(html)
     items = _from_jsonld(s, base)
+    if len(items) >= 2:
+        return items
+    items = _from_microdata(s, base)
     if len(items) >= 2:
         return items
     for tag in s(["script", "style", "header", "footer", "nav"]):
@@ -156,7 +199,9 @@ def parse_generic(html: str, base: str) -> list[dict]:
             cards.append(card)
 
     # 3. keep the most common card type (the product list), not the banners
-    sig = lambda c: (c.name, tuple(sorted(c.get("class") or [])))  # noqa: E731
+    def sig(c):  # "product-item freegifts-220480": the number is that of the product
+        return c.name, tuple(sorted(k for k in c.get("class") or [] if not re.search(r"\d{3}|^(first|last|odd|even)$", k)))
+
     counts: dict = {}
     for c in cards:
         counts[sig(c)] = counts.get(sig(c), 0) + 1
@@ -166,21 +211,33 @@ def parse_generic(html: str, base: str) -> list[dict]:
     if counts[best] < 2:
         return []
 
+    # a text that is the same in many cards is a button ("Vezi în camera ta"), not a name
+    said: dict = {}
+    chosen = [c for c in cards if sig(c) == best]
+    lists = {id(c.parent) for c in chosen}
+    chosen = [c for c in cards if sig(c) == best or (c.name == best[0] and id(c.parent) in lists)]  # "card in-oferta" next to "card"
+    for c in chosen:
+        for t in {_link_title(a) for a in _product_links(c)}:
+            said[t] = said.get(t, 0) + 1
     out = []
-    for c in cards:
-        if sig(c) != best:
+    for c in chosen:
+        links = [a for a in _product_links(c) if len(_link_title(a)) >= 12 and (said[_link_title(a)] <= max(2, len(chosen) // 3))]
+        if not links:
             continue
-        links = [a for a in _product_links(c) if len(_link_title(a)) >= 12]
         name_el = c.select_one("[class*=name] a, [class*=title] a, a[class*=name], a[class*=title], h2 a, h3 a")
-        a = name_el if name_el is not None and name_el.get("href") else max(links, key=lambda x: len(_link_title(x)))
-        prices, olds = [], []
+        a = name_el if name_el is not None and name_el.get("href") and (name_el in links or not _SKIP_LINK.search(name_el["href"])) else max(links, key=lambda x: len(_link_title(x)))
+        prices, olds, net = [], [], []
         for pe in c.find_all(string=_CURRENCY_NODE):
             el = _price_element(pe, stop=c)
             v = price_from_element(el)
             near = el.get_text(" ", strip=True)
-            if el.parent is not None and len(el.parent.get_text(" ", strip=True)) <= 60:
-                near = el.parent.get_text(" ", strip=True)
+            around = el.parent.get_text(" ", strip=True) if el.parent is not None else ""
+            if len(around) <= 60 and (el.parent is not c or len(_CURRENCY_NODE.findall(around)) < 2):
+                near = around
             if not v or _NOT_A_PRICE.search(near):
+                continue
+            if _WITHOUT_VAT.search(near) and not _WITH_VAT.search(near):
+                net.append(v)
                 continue
             chain = [el]
             for x in el.parents:
@@ -190,6 +247,10 @@ def parse_generic(html: str, base: str) -> list[dict]:
             old = any(x.name in ("del", "s", "strike") or any(_OLD_CLASS.search(k) for k in (x.get("class") or []))
                       for x in chain)
             (olds if old else prices).append(v)
+        if not prices and olds:  # "regular-price" is the only price of a product that is not reduced
+            prices, olds = [min(olds)], []
+        if not prices and net:
+            prices = [round(min(net) * (1 + VAT), 2)]
         if not prices:
             continue
         prices.sort()
@@ -907,6 +968,16 @@ BUILTIN_STORES = [
     {"id": "shopmania", "name": "ShopMania", "platform": "shopmania", "color": "#F4511E", "verified": True,
      "comparator": True, "search_url": "https://www.shopmania.ro/shopping?q={q+}",
      "homepage": "https://www.shopmania.ro"},
+    # shops that sell only certain things ("sells", see topics.py): not asked for anything else
+    {"id": "catmobile", "name": "CatMobile", "platform": "generic", "color": "#F57C00", "verified": True, "sells": "phone-parts",
+     "search_url": "https://catmobile.ro/cautare?q={q+}", "homepage": "https://catmobile.ro"},
+    {"id": "optimusdigital", "name": "Optimus Digital", "platform": "prestashop", "color": "#1565C0", "verified": True, "sells": "modules",
+     "search_url": "https://www.optimusdigital.ro/ro/cautare?controller=search&orderby=position&orderway=desc&search_query={q+}",
+     "homepage": "https://www.optimusdigital.ro"},
+    {"id": "jocurinoi", "name": "JocuriNoi", "platform": "opencart", "color": "#C62828", "verified": True, "sells": "games",
+     "search_url": "https://www.jocurinoi.ro/toate-jocurile?search={q+}", "homepage": "https://www.jocurinoi.ro"},
+    {"id": "kitchenshop", "name": "KitchenShop", "platform": "generic", "color": "#6D4C41", "verified": True, "sells": "kitchen",
+     "search_url": "https://www.kitchenshop.ro/filterSearch?q={q+}", "homepage": "https://www.kitchenshop.ro"},
     # second hand: searched only when the "Second hand" switch is on
     {"id": "olx", "name": "OLX", "platform": "olx", "color": "#002F34", "kind": "sh", "verified": True,
      "search_url": "https://www.olx.ro/oferte/q-{q-}/", "homepage": "https://www.olx.ro"},
@@ -918,6 +989,9 @@ BUILTIN_STORES = [
      "search_url": "https://www.vinted.ro/catalog?search_text={q+}", "homepage": "https://www.vinted.ro"},
     {"id": "ebay", "name": "eBay", "platform": "ebay", "color": "#E53238", "kind": "sh",
      "search_url": "https://www.ebay.com/sch/i.html?_nkw={q+}&_ipg=60", "homepage": "https://www.ebay.com"},
+    {"id": "interlink", "name": "Interlink", "platform": "opencart", "color": "#0277BD", "kind": "sh", "verified": True, "sells": "computers",
+     "notes": "Shop with second-hand and refurbished computers, with warranty",
+     "search_url": "https://www.interlink.ro/index.php?route=product/search&search={q+}", "homepage": "https://www.interlink.ro"},
     {"id": "okazii", "name": "Okazii", "platform": "generic", "color": "#F7931E", "kind": "sh",
      "search_url": "https://www.okazii.ro/cautare/{q+}.html", "homepage": "https://www.okazii.ro"},
 ]
@@ -927,7 +1001,29 @@ BUILTIN_STORES = [
 # depends on where the server runs. The admin "Suggested stores" button tests each one from the user's own
 # server and adds only the ones that really return products. "url" is a search address with {q+} when we know
 # it, otherwise the home page (the app then finds the search form by itself).
+# With "platform" the address is already known to work; the others are looked for on the site.
 SUGGESTED_STORES = [
+    {"id": "ipon", "name": "iPon", "url": "https://ipon.ro/search?q={q+}", "platform": "generic", "color": "#F9A825"},
+    {"id": "senetic", "name": "Senetic", "url": "https://www.senetic.ro/search?q={q+}", "platform": "generic", "color": "#00838F", "sells": "computers"},
+    {"id": "laptopdirect", "name": "Laptop-Direct", "url": "https://laptop-direct.ro/catalogsearch/result/?q={q+}", "platform": "magento",
+     "color": "#2E7D32", "sells": "computers"},
+    {"id": "mobiup", "name": "MobiUp", "url": "https://www.mobiup.ro/catalogsearch/result/?q={q+}", "platform": "magento", "color": "#7B1FA2",
+     "sells": "phone-parts"},
+    {"id": "xgadget", "name": "xGadget", "url": "https://xgadget.ro/cauta?q={q+}", "platform": "generic", "color": "#FF6F00", "try": ["xiaomi"]},
+    {"id": "sculeshop", "name": "SculeShop", "url": "https://sculeshop.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10",
+     "platform": "shopify", "color": "#EF6C00", "sells": "tools", "try": ["polizor"]},
+    {"id": "scule365", "name": "Scule365", "url": "https://www.scule365.ro/cautare?q={q+}", "platform": "generic", "color": "#5D4037",
+     "sells": "tools", "try": ["polizor"]},
+    {"id": "evostore", "name": "Evostore", "url": "https://www.evostore.ro/cautare?q={q+}", "platform": "generic", "color": "#37474F",
+     "sells": "tools", "try": ["bosch"]},
+    {"id": "ardushop", "name": "ArduShop", "url": "https://ardushop.ro/ro/cautare?controller=search&s={q+}", "platform": "prestashop",
+     "color": "#00979D", "sells": "modules", "try": ["arduino"]},
+    {"id": "sigmanortec", "name": "Sigmanortec", "url": "https://sigmanortec.ro/cautare?controller=search&s={q+}", "platform": "prestashop",
+     "color": "#455A64", "sells": "modules", "try": ["arduino"]},
+    {"id": "noriel", "name": "Noriel", "url": "https://noriel.ro/catalogsearch/result/?q={q+}", "platform": "magento", "color": "#D81B60",
+     "sells": "toys,games,baby", "try": ["lego"]},
+    {"id": "petmart", "name": "PetMart", "url": "https://www.petmart.ro/catalogsearch/result?q={q+}", "platform": "magento", "color": "#558B2F",
+     "sells": "pets", "try": ["royal canin"]},
     {"id": "elefant", "name": "Elefant", "url": "https://www.elefant.ro/search?SearchTerm={q+}", "color": "#E4002B"},
     {"id": "carrefour", "name": "Carrefour", "url": "https://carrefour.ro/catalogsearch/result/?q={q+}", "color": "#004E9F"},
     {"id": "kaufland", "name": "Kaufland", "url": "https://www.kaufland.ro/s/?search_value={q+}", "color": "#E10915"},
@@ -935,7 +1031,8 @@ SUGGESTED_STORES = [
     {"id": "mathaus", "name": "Mathaus", "url": "https://mathaus.ro", "color": "#E30613"},
     {"id": "decathlon", "name": "Decathlon", "url": "https://www.decathlon.ro", "color": "#0082C3"},
     {"id": "carturesti", "name": "Cărturești", "url": "https://carturesti.ro", "color": "#1A1A1A"},
-    {"id": "libris", "name": "Libris", "url": "https://www.libris.ro", "color": "#C8102E"},
+    {"id": "libris", "name": "Libris", "url": "https://www.libris.ro/search?iv.q={q+}", "platform": "generic", "color": "#C8102E", "sells": "books,toys",
+     "try": ["harry potter"]},
     {"id": "quickmobile", "name": "Quickmobile", "url": "https://www.quickmobile.ro", "color": "#FF6600"},
     {"id": "notebook", "name": "Notebook.ro", "url": "https://www.notebook.ro", "color": "#1976D2"},
     {"id": "avstore", "name": "AVStore", "url": "https://www.avstore.ro", "color": "#263238"},

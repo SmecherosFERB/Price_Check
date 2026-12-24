@@ -393,7 +393,7 @@ async def _fetch(store: dict, q: str, settings: dict, use_cache: bool, respect_c
     stale = cache_get(key, settings["stale_ttl"])
     if stale:
         return {"items": stale[1], "error": error, "seconds": seconds, "source": "stale", "age": time.time() - stale[0]}
-    return {"items": [], "error": error, "seconds": seconds, "source": "live"}
+    return {"items": [], "error": error, "seconds": seconds, "source": "live", "blocked": blocked}
 
 
 async def _get_checked(url: str, allow, timeout: float) -> httpx.Response | None:
