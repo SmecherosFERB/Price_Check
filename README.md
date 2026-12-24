@@ -42,7 +42,8 @@ To update: in Dockge, press **Update** on the stack.
   "telefon samsung galaxy s24" (the brand and words like phone/headphones/laptop may be missing when the model matches).
 - **No color duplicates:** the same offer in 5 colors at the same price shows once, with "+4 colors".
 - **Short retry:** if a store finds nothing for "samsung galaxy s24 256gb negru", it also searches "samsung galaxy s24",
-  then "galaxy s24" (at most two extra requests; the results are still filtered exactly).
+  then "galaxy s24" (at most two extra requests; the results are still filtered exactly). A store that knows a thing under another
+  name is asked again with that one: "bormasina" / "masina de gaurit", "flex" / "polizor unghiular", "foen" / "uscator de par".
 - **Explains what it hides:** "is iphone 15 pro, not iphone 15", "missing 128gb", "accessory"; a "Search more broadly" link when nothing matches,
   and "Looking for more?" buttons that also search second hand or show refurbished and out-of-stock products.
 - **Knows what is not the product:** spare parts, empty boxes, batteries sold alone, games for a console, laptops that only

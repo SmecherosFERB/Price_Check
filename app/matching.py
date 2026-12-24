@@ -759,6 +759,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # "KVM Switch 2 PC 3 Monitoare"
     if "telefon" in qwords and "telefon" in words and not FOR_A_PHONE & qwords and FOR_A_PHONE & set(words[:words.index("telefon")]):
         return True  # "Ulanzi M02 Lampa LED Telefon", "Casca galena de telefon fix"
+    if "microfon" in qwords and not {"casti", "casca"} & qwords and words[:1] and words[0] in {"casti", "casca", "modulator", "headset"}:
+        return True  # "Casti telefon cu microfon"
     if "acvariu" in qwords and "acvariu" in words and (IN_AQUARIUM - qwords) & set(words[:words.index("acvariu")]):
         return True  # "Pietre decor acvariu", "Pompa aer acvariu"
     if is_part(words, qwords):

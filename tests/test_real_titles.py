@@ -848,3 +848,8 @@ def test_things_for_a_phone(title, query, ok):
 ])
 def test_things_made_for_something_when_they_are_what_is_searched(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_headphones_with_a_microphone_are_not_a_microphone():
+    assert reject_reason("Casti telefon cu microfon ALB, M1", "microfon telefon", False) == "accessory"
+    assert reject_reason("Casti cu microfon Logitech", "casti microfon", False) is None

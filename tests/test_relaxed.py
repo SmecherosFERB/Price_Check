@@ -81,3 +81,17 @@ def test_a_code_with_a_slash_is_asked_without_it(monkeypatch):
         asyncio.run(app.fetch_store({"id": "x"}, q, {"relaxed_retry": True}))
         assert "friteuza" not in " ".join(asked)  # the code is enough, no second name is tried
     assert asked[0] == "philips hd9880" and "samsung sm-s921b" in asked and "iphone 15 128/256" in asked
+
+
+def test_never_more_than_two_extra_requests(monkeypatch):
+    import app
+    asked = []
+
+    async def fake(s, q, settings, use_cache=True):
+        asked.append(q)
+        return {"items": [], "error": None, "seconds": 0.1, "source": "live"}
+    monkeypatch.setattr(app.fetcher, "fetch", fake)
+    for q in ("bormasina bosch gsr 120 albastru", "frigider samsung 256gb negru rb38", "samsung galaxy s24 256gb negru"):
+        asked.clear()
+        asyncio.run(app.fetch_store({"id": "x"}, q, {"relaxed_retry": True}))
+        assert 1 <= len(asked) <= 3, asked

@@ -152,7 +152,7 @@ async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -
             return {**again, "relaxed": other, "seconds": round(res.get("seconds", 0) + again.get("seconds", 0), 2),
                     "items": (res.get("items") or []) + again["items"]}
     seconds = res.get("seconds", 0)
-    for short in fallback_queries(q):
+    for short in fallback_queries(q, 1 if other else 2):  # never more than two extra requests to a store
         if res.get("items") or res.get("error") or res.get("source") not in ("live", "cache", "list"):
             break
         again = await ask(short)
