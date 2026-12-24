@@ -904,7 +904,7 @@ function spark(points){if(!points||points.length<2)return '';const ys=points.map
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="34" aria-hidden="true"><path d="${points.map((p,i)=>(i?'L':'M')+(i*W/(points.length-1)).toFixed(1)+','+(H-3-(p.best-lo)/sp*(H-6)).toFixed(1)).join('')}" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>`}
 let ALL='';  // text shown while all the watched products are checked
 /** Target reached first, then the ones that got cheaper, then the rest in their order. */
-const rankWatch=w=>w.best==null||w.offers===0?3:w.target&&w.best<=w.target?0:w.prev_best!=null&&w.best<w.prev_best?1:2;
+const rankWatch=w=>w.best==null||w.offers===0?3:w.target&&aim(w)<=w.target?0:w.prev_best!=null&&w.best<w.prev_best?1:2;
 /** One after the other: the stores must not be asked for everything at once. */
 async function checkAll(){
   const ids=WATCHES.map(w=>w.id); let done=0;
@@ -917,10 +917,10 @@ function renderWatches(){
   if(!WATCHES.length||state.data||ctrl){$('watch').innerHTML='';return}
   $('watch').innerHTML=`<h2>Watched products <span class="tag">${WATCHES.length}</span>${WATCHES.length>1?`<button type="button" class="hist" data-all style="margin-left:auto" ${ALL?'disabled':''}>${ALL||'Check all now'}</button>`:''}</h2><div class="wgrid">`+[...WATCHES].sort((a,b)=>rankWatch(a)-rankWatch(b)).map(w=>{
     const ch=w.best!=null&&w.prev_best!=null&&w.prev_best!==w.best?w.best-w.prev_best:0;
-    const hit=w.target&&w.best!=null&&w.best<=w.target, silent=(w.missing||'').split(', ').filter(Boolean);
+    const hit=w.target&&w.best!=null&&aim(w)<=w.target, silent=(w.missing||'').split(', ').filter(Boolean);
     return `<div class="wc"><button type="button" class="q" data-q="${esc(w.q)}">${esc(w.q)}</button>
       <div class="p"><b>${w.best!=null?fmt(w.best)+' RON':'—'}</b>${ch<0?`<span class="down">▼ ${fmt(-ch)}</span>`:ch>0?`<span class="up">▲ ${fmt(ch)}</span>`:''}${hit?'<span class="hit">Target reached</span>':''}</div>
-      <span class="meta" style="margin:0">${w.offers===0?'<span>not on sale at the last check</span>':''}${w.best_store?`<span class="store" style="--c:var(--good)">${esc(w.best_store)}</span>`:''}${w.target?`<span>target ${fmt(w.target)}</span>`:''}${w.lowest?`<span>lowest ${fmt(w.lowest)}</span>`:''}<span>checked ${ago(w.last_run)}</span></span>
+      <span class="meta" style="margin:0">${w.offers===0?'<span>not on sale at the last check</span>':''}${w.best_store?`<span class="store" style="--c:var(--good)">${esc(w.best_store)}</span>`:''}${w.target?`<span>target ${fmt(w.target)}${w.opts?.target_new?' new':''}</span>`:''}${w.lowest?`<span>lowest ${fmt(w.lowest)}</span>`:''}<span>checked ${ago(w.last_run)}</span></span>
       ${w.split?.shop&&w.split?.sh?`<div class="duo">${[['shop','New'],['sh','Second hand']].map(([k,t])=>`<a href="${esc(w.split[k].url)}" target="_blank" rel="noopener noreferrer" title="${esc(w.split[k].store)}">${t}<b>${fmt(w.split[k].price)}</b></a>`).join('')}</div>`:''}
       ${silent.length?`<span class="meta" style="margin:0" title="${esc(silent.join(', '))}">${pl(silent.length,'store','stores')} did not answer</span>`:''}
       ${spark(w.points)}
@@ -947,17 +947,20 @@ function openWatch(w){
   if(o.stores?.length)p.set('in',o.stores.join(',')); if(o.sh_stores?.length)p.set('shin',o.sh_stores.join(','));
   history.pushState(null,'','?'+p); applyLink(); $('q').value=w.q; run({push:false});
 }
+/** With stores and second hand together, a used one is below the target from the first day. */
+const newBox=on=>`<label class="ck"><input type="checkbox" id="wnew"${on?' checked':''}> The target is for a new product, from stores</label>`;
+const aim=w=>w.opts?.target_new&&w.opts.sh&&w.opts.shops!==false?w.split?.shop?.price:w.best;
 const adsBox=on=>`<label class="ck"><input type="checkbox" id="wn"${on?' checked':''}> Also tell me about every new second-hand ad (with a target: only ads at or below it)</label>`;
 function askTarget(w){
   if(!w)return;
   openModal('Target price: '+w.q,`<form id="wf"><label for="wt" style="display:block;color:var(--mut);margin:0 0 8px">You are told when the price reaches this amount, in RON. Leave it empty for no target.</label>
     <input id="wt" type="text" inputmode="decimal" autocomplete="off" placeholder="${w.best!=null?'now '+fmt(w.best):''}" value="${w.target??''}" style="width:100%">
-    ${w.opts?.sh?adsBox(w.opts.new_ads):''}
+    ${w.opts?.sh&&w.opts.shops!==false?newBox(w.opts.target_new):''}${w.opts?.sh?adsBox(w.opts.new_ads):''}
     <p class="werr" id="we" role="alert"></p>
     <div style="display:flex;align-items:center;gap:6px;margin-top:18px"><button class="btn" id="wsave">Save</button><button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
   $('wt').focus(); $('wt').select(); $('wcancel').onclick=closeModal;
   $('wf').onsubmit=async e=>{e.preventDefault();$('wsave').disabled=true;$('we').textContent='';
-    try{await api('api/watches/'+w.id,{...post({target:$('wt').value.trim(),...($('wn')?{new_ads:$('wn').checked}:{})}),method:'PATCH'});closeModal();await loadWatches();$('watch').querySelector(`[data-t="${w.id}"]`)?.focus()}
+    try{await api('api/watches/'+w.id,{...post({target:$('wt').value.trim(),...($('wn')?{new_ads:$('wn').checked}:{}),...($('wnew')?{target_new:$('wnew').checked}:{})}),method:'PATCH'});closeModal();await loadWatches();$('watch').querySelector(`[data-t="${w.id}"]`)?.focus()}
     catch(err){$('we').textContent=err.message;$('wsave').disabled=false}};
 }
 function askWatch(q,existing){
@@ -965,14 +968,14 @@ function askWatch(q,existing){
   openModal('Watch price: '+q,`<p style="color:var(--mut)">The app searches again automatically every few hours and shows the best price here and how much it changed. The current filters are used (stores, accessories, refurbished).</p>
     <form id="wf"><label for="wt" style="display:block;font-weight:600;margin:10px 0 5px">Target price in RON (optional)</label>
     <input id="wt" type="text" inputmode="decimal" autocomplete="off" placeholder="${best?'e.g. '+Math.floor(best*0.9):''}" value="${existing?.target??''}" style="width:100%">
-    ${$('sh').checked?adsBox(existing?.opts?.new_ads):''}
+    ${$('sh').checked&&$('shopsOn').checked?newBox(existing?.opts?.target_new):''}${$('sh').checked?adsBox(existing?.opts?.new_ads):''}
     <p class="werr" id="we" role="alert"></p>
     <div style="display:flex;align-items:center;gap:6px;margin-top:18px"><button class="btn" id="wsave">${existing?'Save':'Watch'}</button>
     ${existing?`<button type="button" class="ghost" id="wdel">Stop watching</button>`:''}<button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
   $('wt').focus(); $('wcancel').onclick=closeModal;
   const act=async(b,busy,f)=>{const t=b.textContent;b.disabled=true;b.textContent=busy;$('we').textContent='';
     try{await f();await loadWatches();render();closeModal()}catch(e){$('we').textContent=e.message;b.disabled=false;b.textContent=t}};
-  $('wf').onsubmit=e=>{e.preventDefault();act($('wsave'),'Checking the price now…',()=>api('api/watches',post({q,exact:true,target:$('wt').value.trim(),stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,sh:$('sh').checked,sh_stores:[...shSelected],shops:$('shopsOn').checked,new_ads:!!$('wn')?.checked})))};
+  $('wf').onsubmit=e=>{e.preventDefault();act($('wsave'),'Checking the price now…',()=>api('api/watches',post({q,exact:true,target:$('wt').value.trim(),stores:[...selected],per_store:+$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,sh:$('sh').checked,sh_stores:[...shSelected],shops:$('shopsOn').checked,new_ads:!!$('wn')?.checked,target_new:!!$('wnew')?.checked})))};
   if(existing)$('wdel').onclick=()=>act($('wdel'),'Removing…',()=>api('api/watches/'+existing.id,{method:'DELETE'}));
 }
 

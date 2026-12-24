@@ -278,7 +278,7 @@ def watch_opts(o) -> dict:
     """The options kept with a watched product, whatever was sent: one wrong value would break every later check."""
     o = o if isinstance(o, dict) else {}
     ids = {k: [i for i in o[k] if isinstance(i, str)][:200] for k in ("stores", "sh_stores") if isinstance(o.get(k), list)}
-    flags = {k: bool(o[k]) for k in ("accessories", "refurb", "sh", "shops", "new_ads") if o.get(k) is not None}
+    flags = {k: bool(o[k]) for k in ("accessories", "refurb", "sh", "shops", "new_ads", "target_new") if o.get(k) is not None}
     try:
         per_store = {"per_store": int(o["per_store"])} if o.get("per_store") is not None else {}
     except (TypeError, ValueError, OverflowError):
@@ -314,6 +314,17 @@ async def refresh_watch(w: dict, settings: dict):
         await tell_new_ads(w, data, settings, told)
 
 
+def target_is_for_new(w: dict) -> bool:
+    """The target is about the new product in stores: a used one is below it from the first day."""
+    o = watch_opts(w["opts"])
+    return bool(o.get("target_new") and o.get("sh") and o.get("shops") is not False)
+
+
+def target_reached(w: dict) -> bool:
+    price = ((w.get("split") or {}).get("shop") or {}).get("price") if target_is_for_new(w) else w.get("best")
+    return bool(w.get("target") and price and price <= w["target"] and w.get("offers") != 0)
+
+
 async def follow_stores(w: dict, data: dict, settings: dict, told: str | None):
     """With second hand on, an ad is nearly always the cheapest: a drop of the new product in stores would go unseen."""
     stores = {o["url"]: o["store"] for o in data["offers"]}
@@ -330,10 +341,12 @@ async def follow_stores(w: dict, data: dict, settings: dict, told: str | None):
     if said and new["price"] > said * 1.01 and old.get("store") not in silent:
         said = None
     drop = old and (old["price"] - new["price"]) / old["price"] * 100 >= max(0.1, float(settings["notify_drop_percent"]))
-    if drop and new["url"] != told and not (said and new["price"] >= said * 0.999):
+    target = w.get("target") if target_is_for_new(w) else None
+    hit = target and new["price"] <= target and not (old and old["price"] <= target)
+    if (drop or hit) and new["url"] != told and not (said and new["price"] >= said * 0.999):
         said = new["price"]
         await notify(settings, f"PretRadar: {w['q']}", f"{w['q']}, new in stores: {new['price']:.2f} RON at {new['store']} "
-                     f"(dropped from {old['price']:.2f} RON).", new["url"])
+                     + (f"(reached your target of {target:.2f} RON)." if hit else f"(dropped from {old['price']:.2f} RON)."), new["url"])
     if said:
         new["said"] = said
     db.set_split(w["id"], split)
@@ -357,7 +370,7 @@ async def check_price(w: dict, settings: dict) -> tuple[dict, str | None]:
         return data, None
     if not best.get("price_from") and not best.get("via"):
         db.record_prices([best])
-    price, target, notified = best["price"], w.get("target"), w.get("notified")
+    price, target, notified = best["price"], None if target_is_for_new(w) else w.get("target"), w.get("notified")
     if notified and price > notified * 1.01 and w.get("best_store") not in silent:
         notified = None  # the price really went up, so the next drop is news again
         db.watch_notified(w["id"], None)
@@ -399,7 +412,7 @@ def daily_summary(watches: list[dict], now: float) -> str:
         change = w["best"] - before if before else 0
         lines.append(f"{w['q']}: " + (f"{w['best']:.2f} RON at {w['best_store']}" if w.get("offers") != 0 else f"not on sale now (last {w['best']:.2f} RON)")
                      + (f" ({'down' if change < 0 else 'up'} {abs(change):.2f})" if abs(change) >= 0.01 else "")
-                     + (" - target reached" if w.get("target") and w["best"] <= w["target"] and w.get("offers") != 0 else ""))
+                     + (" - target reached" if target_reached(w) else ""))
     return "\n".join(lines[:40] + ([f"and {len(lines) - 40} more"] if len(lines) > 40 else []))
 
 
@@ -1025,8 +1038,9 @@ async def api_change_watch(watch_id: int, body: dict = Body(...)):
     target = target_price(body.get("target")) if "target" in body else w["target"]
     if target != w["target"]:
         db.set_target(watch_id, target)
-    if "new_ads" in body:
-        db.set_watch_opts(watch_id, {**watch_opts(w["opts"]), "new_ads": bool(body["new_ads"])})
+    changed = {k: bool(body[k]) for k in ("new_ads", "target_new") if k in body}
+    if changed:
+        db.set_watch_opts(watch_id, {**watch_opts(w["opts"]), **changed})
     if target != w["target"] or not body.get("new_ads", True):
         db.forget_ads(watch_id)  # the ads already there under another limit are not news: start again
     return next(w for w in db.watches() if w["id"] == watch_id)

@@ -182,6 +182,35 @@ def test_a_drop_in_stores_is_told_even_when_ads_are_cheaper(monkeypatch):
     db.delete_watch(wid)
 
 
+def test_a_target_for_the_new_product_ignores_used_ones(monkeypatch):
+    sent.clear()
+    setup(100)
+    db.x("DELETE FROM stores")
+    for sid, kind in (("shop1", "shop"), ("ads", "sh")):
+        db.x("INSERT INTO stores(id,name,search_url,platform,color,enabled,kind) VALUES(?,?,?,'olx','#000',1,?)", (sid, sid, f"https://{sid}.test/{{q}}", kind))
+    db.save_settings({"notify_url": "https://ntfy.sh/t", "notify_drop_percent": 50})
+    prices = {"shop1": 3000, "ads": 2000}
+
+    async def fetch(s, q, settings, use_cache=True):
+        return {"error": None, "seconds": 0, "items": [
+            {"title": "Canon EOS R50", "url": f"https://{s['id']}.test/1", "price": prices[s["id"]], "store": s["id"], "store_id": s["id"],
+             "color": "#000", "image": None, "stock": None, "old_price": None}]}
+    monkeypatch.setattr(appmod, "fetch_store", fetch)
+    wid = db.add_watch("canon eos r50", {"sh": True, "target_new": True}, 2800)
+    watch = lambda: next(x for x in db.watches() if x["id"] == wid)
+    refresh = lambda: asyncio.run(appmod.refresh_watch(watch(), db.settings()))
+    refresh()
+    assert not sent and not appmod.target_reached(watch())
+    prices["shop1"] = 2750
+    refresh()
+    assert len(sent) == 1 and b"2750.00 RON at shop1 (reached your target of 2800.00" in sent[0].content and appmod.target_reached(watch())
+    refresh()
+    assert len(sent) == 1
+    asyncio.run(appmod.api_change_watch(wid, {"target_new": False}))
+    assert not watch()["opts"]["target_new"] and appmod.target_reached(watch())
+    db.delete_watch(wid)
+
+
 def test_daily_backup_is_kept_a_week_and_can_be_restored(monkeypatch, tmp_path):
     monkeypatch.setattr(appmod, "BACKUP_DIR", str(tmp_path / "backups"))
     wid = db.add_watch("backup product", {"sh": True}, 123)
