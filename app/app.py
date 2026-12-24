@@ -242,7 +242,14 @@ async def run_search(q: str, opts: dict, settings: dict, store_ids: set | None =
     chosen, _ = topics.split(chosen, q)
     opts = {**opts, "chosen": chosen, "sh_ids": {s["id"] for s in chosen if s.get("kind") == "sh"}}
     names = {s["id"]: s["name"] for s in chosen}
-    res = await asyncio.gather(*(fetch_store(s, q, settings) for s in chosen))
+
+    async def one(s):
+        try:
+            return await fetch_store(s, q, settings)
+        except Exception as e:  # noqa: BLE001 - one broken store must not stop the check of a price
+            fetcher.log_event(s, "error", f"internal error: {type(e).__name__}: {e}")
+            return {"items": [], "error": f"internal error ({type(e).__name__})", "seconds": 0, "source": "live"}
+    res = await asyncio.gather(*(one(s) for s in chosen))
     results = {s["id"]: r for s, r in zip(chosen, res)}
     await comparator_fallback(q, results, chosen, settings, time.time() + float(settings["store_timeout"]))
     data = aggregate(q, results, opts, settings, names)
@@ -387,8 +394,7 @@ async def check_price(w: dict, settings: dict) -> tuple[dict, str | None]:
     db.update_watch(w["id"], best, data["total"] if known else None, ", ".join(silent))
     if not best:
         return data, None
-    if not best.get("price_from") and not best.get("via"):
-        db.record_prices([best] + [o for o in data["offers"] if not o.get("price_from") and not o.get("via") and not o.get("suspect")])
+    db.record_prices([o for o in data["offers"] if not o.get("price_from") and not o.get("via") and (o is best or not o.get("suspect"))])
     price, target, notified = best["price"], None if target_is_for_new(w) else w.get("target"), w.get("notified")
     if notified and price > notified * 1.01 and w.get("best_store") not in silent:
         notified = None  # the price really went up, so the next drop is news again
@@ -1105,13 +1111,13 @@ async def api_unsave(body: dict = Body(...)):
 
 # ---------- shopping list ----------
 
-def basket_answer() -> dict:
+async def basket_answer() -> dict:
     items = db.basket()
     stores = {s["id"]: s for s in db.stores()}
     for i in items:
         i["offers"] = [o for o in i["offers"] if o["store_id"] in stores]  # a store removed since then
     guess = float(db.settings()["delivery_guess"])
-    out = basket.plan(items, stores, guess)
+    out = await asyncio.to_thread(basket.plan, items, stores, guess)  # a long list takes a moment
     return {"items": [{"id": i["id"], "q": i["q"], "qty": i["qty"], "ts": i["ts"], "stores": len({o["store_id"] for o in i["offers"]}),
                        "best": min((o["price"] for o in i["offers"]), default=None), "silent": i["silent"] or ""} for i in items],
             "guess": guess, **out}
@@ -1152,7 +1158,7 @@ def basket_item(item_id: int) -> dict:
 
 @app.get("/api/basket")
 async def api_basket():
-    return basket_answer()
+    return await basket_answer()
 
 
 @app.post("/api/basket")
@@ -1176,33 +1182,33 @@ async def api_basket_add(request: Request, body: dict = Body(...)):
     item = basket_item(db.basket_add(q, qty, {k: v for k, v in watch_opts(body).items() if k in ("stores", "accessories", "refurb")}))
     if body.get("search", True):
         await refresh_basket(item, settings)
-    return basket_answer()
+    return await basket_answer()
 
 
 @app.post("/api/basket/{item_id}/refresh")
 async def api_basket_refresh(item_id: int, request: Request):
     check_watch_rate(request, "basket")
     await refresh_basket(basket_item(item_id), db.settings())
-    return basket_answer()
+    return await basket_answer()
 
 
 @app.patch("/api/basket/{item_id}")
 async def api_basket_change(item_id: int, body: dict = Body(...)):
     basket_item(item_id)
     db.basket_qty(item_id, quantity(body.get("qty")))
-    return basket_answer()
+    return await basket_answer()
 
 
 @app.delete("/api/basket/{item_id}")
 async def api_basket_remove(item_id: int):
     db.basket_remove(item_id)
-    return basket_answer()
+    return await basket_answer()
 
 
 @app.delete("/api/basket")
 async def api_basket_clear():
     db.basket_remove()
-    return basket_answer()
+    return await basket_answer()
 
 
 MAX_WATCHES = 200
@@ -1556,6 +1562,8 @@ async def admin_test_suggested(sid: str):
     if not res["items"]:
         return {"id": sid, "status": "failed", "search_url": info["search_url"],
                 "error": res["error"] or "no products found (the search address may be different)"}
+    if site_key(sug["url"].split("{")[0]) in _known_hosts():  # pressed twice: the other test was faster
+        return {"id": sid, "status": "exists"}
     saved = db.add_store({**info, "name": sug["name"], "color": sug["color"], "verified": True, "kind": "shop"})
     return {"id": sid, "status": "added", "found": len(res["items"]), "search_url": saved["search_url"],
             "sample": [{k: i.get(k) for k in ("title", "price")} for i in res["items"][:2]]}

@@ -9,6 +9,7 @@
 """
 import asyncio
 import hashlib
+import ipaddress
 import re
 import time
 from collections import OrderedDict, deque
@@ -45,10 +46,48 @@ def log_event(store: dict, kind: str, text: str):
     EVENTS.appendleft({"ts": time.time(), "store": store.get("name"), "kind": kind, "text": text})
 
 
+MAX_PAGE = 12 * 1024 * 1024  # a results page is under 2 MB; without a limit, a wrong address could fill the memory
+
+
+class TooLarge(httpx.HTTPError):
+    pass
+
+
+class _Capped(httpx.AsyncByteStream):
+    def __init__(self, stream):
+        self.stream = stream
+
+    async def __aiter__(self):
+        size = 0
+        async for chunk in self.stream:
+            size += len(chunk)
+            if size > MAX_PAGE:
+                raise TooLarge("the page is too large")
+            yield chunk
+
+    async def aclose(self):
+        await self.stream.aclose()
+
+
+def is_private(host: str) -> bool:
+    try:
+        return not ipaddress.ip_address(host.strip("[]")).is_global
+    except ValueError:
+        return host == "localhost" or host.endswith((".local", ".internal", ".lan"))
+
+
+async def _check_response(r: httpx.Response):
+    """No page may be endless, and a store may not send us to an address inside the user's own network."""
+    if r.next_request is not None and is_private(r.next_request.url.host) and not is_private(r.request.url.host):
+        raise httpx.ConnectError("redirected into the local network")
+    if not r.request.extensions.get("large"):
+        r.stream = _Capped(r.stream)
+
+
 def client() -> httpx.AsyncClient:
     global _client
     if _client is None:
-        _client = httpx.AsyncClient(follow_redirects=True,
+        _client = httpx.AsyncClient(follow_redirects=True, event_hooks={"response": [_check_response]},
                                     limits=httpx.Limits(max_connections=80, max_keepalive_connections=30))
     return _client
 
@@ -133,12 +172,16 @@ async def _polite_slot(host: str, settings: dict):
     sem = _host_sem[host]
     await sem.acquire()
     lock = _host_lock.setdefault(host, asyncio.Lock())
-    async with lock:
-        wait = _host_last.get(host, 0) + float(settings["per_host_interval"]) - time.time()
-        if wait > 0:
-            await asyncio.sleep(wait)
-        _host_last[host] = time.time()
-        _host_hits.setdefault(host, deque()).append(time.time())
+    try:
+        async with lock:
+            wait = _host_last.get(host, 0) + float(settings["per_host_interval"]) - time.time()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            _host_last[host] = time.time()
+            _host_hits.setdefault(host, deque()).append(time.time())
+    except BaseException:
+        sem.release()  # cancelled while waiting: the place must not stay taken
+        raise
     return sem
 
 
@@ -162,6 +205,8 @@ def explain(status: int | None = None, exc: Exception | None = None, prot: str |
     if exc is not None:
         if isinstance(exc, httpx.TimeoutException):
             return "timed out"
+        if isinstance(exc, TooLarge):
+            return "the page is too large"
         if isinstance(exc, httpx.ConnectError):
             return "cannot connect"
         if isinstance(exc, httpx.ProxyError):

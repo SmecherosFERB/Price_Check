@@ -347,7 +347,7 @@ async def refresh(store_id: str) -> dict | None:
             headers = {**fetcher.HTML_HEADERS, "Accept": "text/csv,application/xml,text/xml,*/*;q=0.8"}
             if feed["count"]:
                 headers |= {h: feed[k] for h, k in (("If-None-Match", "etag"), ("If-Modified-Since", "modified")) if feed[k]}
-            async with asyncio.timeout(1200), fetcher.client().stream("GET", feed["url"], headers=headers,
+            async with asyncio.timeout(1200), fetcher.client().stream("GET", feed["url"], headers=headers, extensions={"large": True},
                                                                       timeout=httpx.Timeout(30, read=90)) as r:
                 if r.status_code == 304:
                     db.x("UPDATE feeds SET updated=?, error=NULL WHERE store_id=?", (time.time(), store_id))
