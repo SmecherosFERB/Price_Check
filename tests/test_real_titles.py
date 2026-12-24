@@ -601,3 +601,11 @@ def test_an_ipad_sold_with_a_pencil_is_an_ipad():
     assert reject_reason("IPad mini 7 A17 Pro 128GB + Apple Pencil Pro + Husă Originală Apple", "apple pencil pro", False)
     for title in ("Apple Pencil Pro for iPad Pro 13", "APPLE Pencil Pro alb", "Stylus Apple Pencil Pro pentru iPad Air 13"):
         assert reject_reason(title, "apple pencil pro", False) is None, title
+
+
+def test_services_and_garages_are_not_the_machine():
+    for title, q in (("Asamblare PC gaming si Service PC/laptop", "laptop gaming"), ("tuns gazon iarba cu masina electrica FARA ZGOMOT", "masina de tuns iarba"),
+                     ("Garaj masina tuns iarba, strat inaltat, 110x80x60 cm", "masina de tuns iarba")):
+        assert reject_reason(title, q, False), title
+    assert reject_reason("Masina Tuns Iarba Einhell GC-ET 4530 Rosu", "masina de tuns iarba", False) is None
+    assert reject_reason("Garaj metalic 3x5 m", "garaj metalic", False) is None

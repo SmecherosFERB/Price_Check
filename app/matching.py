@@ -508,7 +508,7 @@ LEAD_WORDS = {"vand", "vind", "vanzare", "de", "se", "vinde", "doar", "numai", "
 PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie", "detergent", "condensator", "condensatori", "pinion", "topcase", "joycon", "receiver", "tigaie", "tigai", "oala", "cratita", "maner", "extensie", "suporturi", "suporti", "mufa", "conector", "buzzer", "sonerie", "ventilator",
               "montaj", "montez", "montam", "instalare", "igienizare", "mentenanta", "inchiriez", "inchiriem", "inchiriere",
               "touchscreen", "service", "reparatie", "reparatii", "reparam", "schimbare",
-              "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
+              "asamblare", "asamblez", "garaj", "adeziv", "spate", "decodare", "deblocare", "cos", "laveta", "lavete", "sac", "saci"}
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
@@ -555,6 +555,8 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
         i += 1
     if i >= len(words):
         return False
+    if words[i] in {"tuns", "tund", "cosit", "cosesc"} and "masina" in qwords and qwords & {"iarba", "gazon"}:
+        return True  # "Tuns gazon cu masina electrica": a service
     if words[i] in PART_WORDS and words[i] not in qwords and not (words[i] == "flex" and "polizor" in words):
         return True
     psu = "sursa" if re.search(r"\b(?:rm|hx|sf|cx|ax|tx)\d{3,4}[a-z]?\b|\b\d{3,4}w\b", " ".join(qwords)) else None
