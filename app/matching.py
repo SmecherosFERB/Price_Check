@@ -549,7 +549,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "controler", "banc", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "incalzire", "controler", "banc", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -605,6 +605,8 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
 COMPONENT_QUERY = re.compile(r"\b(rtx|gtx|radeon|geforce|ryzen|threadripper|rx \d{4}|i[3579] \d{4,5}\w*|core ultra|"
                              r"ssd|nvme|ddr[45]|9[789]0 (?:pro|evo)|8[67]0 (?:evo|qvo))\b")
 KEEPSAKES = {"martisor", "brosa", "pin", "insigna", "figurina", "breloc", "tricou", "cana", "sticker", "abtibild", "poster", "tablou", "felicitare", "puzzle", "cercei", "pandantiv"}
+IN_AQUARIUM = {"pietre", "piatra", "pietris", "planta", "plante", "pesti", "peste", "lampa", "lampi", "pompa", "filtru", "decor", "decoratiune", "nisip", "hrana",
+               "incalzitor", "termometru", "sifon", "fundal", "alge", "melci", "creveti", "sol", "substrat", "curatare"}
 BOILER_PARTS = {"placa", "pompa", "vas", "vana", "schimbator", "senzor", "ventilator", "rezistenta", "anod", "termostat", "arzator", "presostat", "robinet"}
 COMPONENT_LEAD = {"ssd", "memorie", "memorii", "ram", "placa", "procesor", "solid", "cooler", "kit"}
 COMPUTER_WORDS = {"laptop", "laptopuri", "notebook", "ultrabook", "desktop", "pc", "sistem", "calculator", "workstation",
@@ -748,6 +750,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     qwords = set(qn)
     if words[:1] and words[0] in KEEPSAKES - qwords and not (words[0] == "pin" and "usb" in words):
         return True  # "Martisor Brosa Chitara Electrica"
+    if "acvariu" in qwords and "acvariu" in words and (IN_AQUARIUM - qwords) & set(words[:words.index("acvariu")]):
+        return True  # "Pietre decor acvariu", "Pompa aer acvariu"
     if is_part(words, qwords):
         return True
     if qwords & GAMES:  # "Joc GTA V PS4"

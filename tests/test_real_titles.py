@@ -801,3 +801,12 @@ def test_keepsakes_and_amplifiers(title, query, ok):
 def test_broken_ads_in_the_plural(title, shown):
     from app import sh_reject_reason
     assert (sh_reject_reason(title) is None) == shown
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Pietre decor acvariu Tatrapet Deep Ocean", "acvariu", False), ("Pompa aer acvariu cu accesorii", "acvariu", False),
+    ("Acvariu Bol Finezja Sticla", "acvariu", True), ("Vand set acvariu Fluval Edge, filtru ascuns", "acvariu", True),
+    ("Pompa aer acvariu", "pompa acvariu", True), ("Incalzire cusca caine", "cusca caine", False),
+])
+def test_what_goes_in_an_aquarium(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
