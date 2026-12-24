@@ -495,6 +495,15 @@ def best_points(qn: str, days: int = 90) -> dict[str, list[dict]]:
     return out
 
 
+def first_seen(urls: list[str]) -> dict[str, str]:
+    """The first day each of these offers was seen."""
+    out = {}
+    for i in range(0, len(urls), 400):
+        chunk = urls[i:i + 400]
+        out.update({r["url"]: r["d"] for r in q(f"SELECT url, MIN(day) AS d FROM prices WHERE url IN ({','.join('?' * len(chunk))}) GROUP BY url", tuple(chunk))})
+    return out
+
+
 def title_of(url: str) -> str | None:
     row = q("SELECT title FROM prices WHERE url=? ORDER BY day DESC LIMIT 1", (url,))
     return row[0]["title"] if row else None

@@ -239,6 +239,7 @@ def variant_tags(title: str) -> dict[str, str]:
     """What tells apart the offers of one product: {"storage": "256 GB", "color": "Black", "size": "46 mm"}."""
     out, words = {}, norm(title)
     # "8GB 256GB": the memory is the small one; "16GB 1TB" too
+    words = re.sub(r"\b(\d{2,4}) ?(?:giga|gigabytes?|ssd)\b", r"\1gb", re.sub(r"\bssd ?(\d{2,4})\b(?! ?(?:gb|tb))", r"\1gb", words))
     sizes = {int(n) * (1024 if u == "tb" else 1) for n, u in re.findall(r"\b(\d{1,4}) ?(gb|tb)\b", words)}
     storage = [n for n in sizes if n >= 64 and n in {64, 120, 128, 240, 250, 256, 480, 500, 512, 960, 1000} or n and n % 1024 == 0 and n <= 32768]
     if len(storage) == 1:  # several: the ad lists more versions, or two disks

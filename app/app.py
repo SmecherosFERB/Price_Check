@@ -583,6 +583,18 @@ def record_best(q: str, data: dict, opts: dict):
     db.record_best(norm(q), {kind: (b["price"], stores.get(b["url"], "")) for kind, b in (data.get("best") or {}).items()})
 
 
+def mark_new_ads(offers: list[dict]):
+    """Ads seen today for the first time, on a site where this search already found ads on an earlier day."""
+    today = db.local_time()
+    ads = [o for o in offers if o.get("sh")]
+    first = db.first_seen([o["url"] for o in ads])
+    known_sites = {o["store_id"] for o in ads if first.get(o["url"], today) < today}
+    for o in ads:
+        if o["store_id"] in known_sites and first.get(o["url"], today) == today:
+            o["is_new"] = True
+            o.setdefault("tags", {})["ad"] = "New since last time"
+
+
 def price_trend(q: str, best: dict) -> dict:
     """How the best price of today stands among those of the last 90 days: {"shop": {"low", "day", "store", "days"}}."""
     out = {}
@@ -606,6 +618,7 @@ def finish(q: str, data: dict, opts: dict):
             h = hist.get(o["url"])
             if h and h["days"] >= 2:
                 o["history"] = h
+        mark_new_ads(data["offers"])
         db.record_prices([o for o in data["offers"] if not o.get("price_from") and not o.get("via")])
         names = [model_name(t) for t in [o["title"] for o in data["offers"] if not o.get("sh")] + titles[:300]
                  if not is_accessory(t, q)]

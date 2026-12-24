@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from matching import norm
+from matching import ACCESSORY_GROUPS, COLOR_OF, norm
 
 _NUM = r"(\d{1,3}(?:[. ]\d{3})+|\d{2,7})(?:[.,]\d{1,2})?"
 _CUR = r"(?:\s*(?:de\s+)?(?:lei|ron)\b)"
@@ -68,10 +68,15 @@ def with_limits(q: str, limits: dict) -> str:
     return " ".join(parts)
 
 
+def _same(word: str) -> set[str]:
+    """"-negru" leaves out "black" too, "-husa" also "huse" and "case"."""
+    return {word} | COLOR_OF.get(word, set()) | next((set(g) for g in ACCESSORY_GROUPS if word in g), set())
+
+
 def limit_reason(title: str, limits: dict) -> str | None:
     if limits.get("without"):
         words = set(norm(title).split())
-        if any(w in words for w in limits["without"]):
+        if any(words & _same(w) for w in limits["without"]):
             return "excluded word"
     return None
 

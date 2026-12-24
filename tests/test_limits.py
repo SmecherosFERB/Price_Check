@@ -81,6 +81,9 @@ def test_an_offer_hidden_by_the_user_stays_out_of_its_search_only():
     ("Laptop Lenovo 16GB RAM SSD 512GB", {"storage": "512 GB"}),
     ("Apple Watch Series 10 46mm Black", {"size": "46 mm", "color": "Black"}),
     ("Obiectiv Canon RF 45mm", {}),
+    ("Iphone 15 -128giga", {"storage": "128 GB"}),
+    ("ThinkPad T14 I5 RAM16, SSD256", {"storage": "256 GB"}),
+    ("ThinkPad T14 16GB 256 SSD", {"storage": "256 GB"}),
 ])
 def test_variant_tags(title, tags):
     from matching import variant_tags
@@ -102,3 +105,25 @@ def test_price_trend_of_a_search(monkeypatch):
     assert search(4800, "2026-05-03")["trend"] == {"shop": {"low": 4500, "day": "2026-05-02", "store": "A", "days": 3}}
     assert [p["price"] for p in db.best_points("canon eos r7")["shop"]] == [5000, 4500, 4800]
     assert search(4700, "2026-05-03") and [p["price"] for p in db.best_points("canon eos r7")["shop"]][-1] == 4700
+
+
+def test_new_ads_are_marked_only_where_older_ones_are_known(monkeypatch):
+    day = ["2026-05-01"]
+    monkeypatch.setattr(db, "local_time", lambda ts=None, fmt="%Y-%m-%d": day[0] if ts is None else "2026-01-01")
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx", "pub"}}
+
+    def search(olx, pub=()):
+        items = {s: {"items": [{**_item(f"Canon EOS R8 {n}", 4000 + n, n), "url": f"https://{s}.t/{n}", "store_id": s} for n in l]} for s, l in (("olx", olx), ("pub", pub))}
+        return [o["url"] for o in appmod.finish("Canon EOS R8", appmod.aggregate("Canon EOS R8", items, opts, db.DEFAULT_SETTINGS, {}), opts)["offers"] if o.get("is_new")]
+    assert search([101, 102]) == [] and search([101, 102, 103]) == []     # the first day everything is new
+    day[0] = "2026-05-03"
+    assert search([101, 104], [101]) == ["https://olx.t/104"]             # the other site is seen for the first time
+    assert search([101, 104], [101]) == ["https://olx.t/104"]             # still new during the same day
+    day[0] = "2026-05-04"
+    assert search([101, 104], [101]) == []
+
+
+def test_excluded_words_cover_their_synonyms():
+    from limits import limit_reason
+    for title, word, out in [("iPhone 15 Black", "negru", True), ("iPhone 15 Black", "alb", False), ("Case iPhone 15", "husa", True), ("PS5 Digital", "digital", True)]:
+        assert bool(limit_reason(title, {"without": [word]})) is out
