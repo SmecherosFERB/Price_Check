@@ -170,3 +170,15 @@ def test_a_price_inside_a_variant(tmp_path):
      <s:variant><id>1</id><title>Default Title</title><s:price currency="EUR">100.00</s:price></s:variant></entry></feed>"""
     p, = products(write(tmp_path, text))
     assert p["title"] == 'Televizor LG 55"' and p["url"] == "https://a.ro/products/tv" and p["price"] == round(100 * feeds.FX_RON["EUR"], 2)
+
+
+def test_older_lists_follow_new_matching_rules(served):
+    sid = db.add_store({"name": "Veche", "search_url": "feed://veche/{q}", "platform": "feed"})["id"]
+    feeds.attach(sid, "https://net.ro/f.csv")
+    asyncio.run(feeds.refresh(sid))
+    db.x("UPDATE feed_items SET words='rules of long ago' WHERE store_id=?", (sid,))
+    assert feeds.search(sid, "casti jbl") == []
+    db.set_value("feed_rules", "old")
+    feeds.renew_words()
+    assert len(feeds.search(sid, "casti jbl")) == 1
+    db.delete_store(sid)

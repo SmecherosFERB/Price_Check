@@ -6,6 +6,7 @@ appears in the log, in error texts or outside the admin."""
 import asyncio
 import csv
 import gzip
+import hashlib
 import html
 import json
 import os
@@ -397,11 +398,31 @@ def due(hours: float) -> list[str]:
             if f["url"] and (f["tried"] or 0) < time.time() - wait(f) * 3600]
 
 
+def renew_words():
+    """After an update that changed how names are compared, the lists already here follow it."""
+    with open(matching.__file__, "rb") as f:
+        rules = hashlib.sha1(f.read()).hexdigest()
+    if db.get_value("feed_rules") == rules:
+        return
+    last = 0
+    while rows := db.q("SELECT rowid, data FROM feed_items WHERE rowid>? ORDER BY rowid LIMIT 1000", (last,)):
+        changes = [(matching.norm(json.loads(r["data"])["title"]), r["rowid"]) for r in rows]
+        with db.transaction() as c:
+            c.executemany("UPDATE feed_items SET words=? WHERE rowid=?", changes)
+        last = rows[-1]["rowid"]
+        time.sleep(0.002)
+    db.set_value("feed_rules", rules)
+
+
 async def loop():
     for name in os.listdir(db.DATA_DIR) if os.path.isdir(db.DATA_DIR) else []:
         if name.startswith("feed-"):  # left by a stop in the middle of a download
             _clean(os.path.join(db.DATA_DIR, name))
     await asyncio.sleep(5)
+    try:
+        await asyncio.to_thread(renew_words)
+    except Exception:  # noqa: BLE001 - the lists still work with the older rules
+        pass
     while True:
         try:
             for store_id in due(float(db.settings()["feed_refresh_hours"])):

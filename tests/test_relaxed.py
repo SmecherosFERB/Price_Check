@@ -50,3 +50,20 @@ def test_fetch_store_tries_without_brand_last(monkeypatch, tmp_path):
     res = asyncio.run(appmod.fetch_store({"id": "x"}, "samsung galaxy s24 256gb negru", {}))
     assert calls == ["samsung galaxy s24 256gb negru", "samsung galaxy s24", "galaxy s24"]
     assert res["relaxed"] == "galaxy s24"
+
+
+def test_a_store_that_uses_another_name_is_asked_again(monkeypatch):
+    import app
+    asked = []
+
+    async def fake(s, q, settings, use_cache=True):
+        asked.append(q)
+        title = "Masina de gaurit Bosch PSB 500" if "gaurit" in q else "Burghie Bosch"
+        return {"items": [{"title": title, "price": 100.0}], "error": None, "seconds": 0.1, "source": "live"}
+    monkeypatch.setattr(app.fetcher, "fetch", fake)
+    res = asyncio.run(app.fetch_store({"id": "x"}, "bormasina bosch", {"relaxed_retry": True}))
+    assert asked == ["bormasina bosch", "masina de gaurit bosch"] and res["relaxed"] == "masina de gaurit bosch" and len(res["items"]) == 2
+    asked.clear()
+    asyncio.run(app.fetch_store({"id": "x", "kind": "sh"}, "bormasina bosch", {"relaxed_retry": True}))
+    asyncio.run(app.fetch_store({"id": "x"}, "bormasina bosch", {"relaxed_retry": False}))
+    assert asked == ["bormasina bosch"] * 2

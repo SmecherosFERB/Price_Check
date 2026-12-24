@@ -25,7 +25,7 @@ import fetcher
 import fx
 from links import IS_LINK, name_from_link
 from limits import limit_reason, outside, split_limits, with_limits
-from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock,
+from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock, other_name,
                       is_refurbished, lists_models, missing_group, model_name, names_a_model, often_copied, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, variant_tags, word_set)
 from units import add_unit_prices
@@ -139,6 +139,12 @@ async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -
     res = await ask(q)
     if not settings.get("relaxed_retry", True):
         return res
+    other = other_name(q) if s.get("kind") != "sh" and not res.get("error") else None
+    if other and not any(reject_reason(i["title"], q, False) is None for i in res.get("items") or []):
+        again = await ask(other)  # "bormasina" here is "masina de gaurit" there
+        if again.get("items"):
+            return {**again, "relaxed": other, "seconds": round(res.get("seconds", 0) + again.get("seconds", 0), 2),
+                    "items": (res.get("items") or []) + again["items"]}
     seconds = res.get("seconds", 0)
     for short in fallback_queries(q):
         if res.get("items") or res.get("error") or res.get("source") not in ("live", "cache", "list"):

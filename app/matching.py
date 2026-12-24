@@ -108,9 +108,33 @@ def by_ear(text: str) -> str:
     return text
 
 
+# two names for the same thing: what stores write -> how it is compared (and what people search)
+_SAME_THING = [(re.compile(p, re.I), name) for p, name in (
+    (r"\bma[sș]in[aăi]?i? (?:de |electric[aă] de )?g[aă]uri(?:t|re)\b", "bormasina"),
+    (r"\bpolizo(?:r|are) unghiular(?:e)?\b", "polizor flex"),
+    (r"\b(?:moto|electro)?-?fer[aă]str[aă]u cu lan[tț]\b|\bmoto-?fi?er[aă]str[aă]u\b", "drujba"),
+    (r"\busc[aă]toa?re? (?:de |pentru )?p[aă]r\b", "foen"),
+    (r"\bpantofi sport\b|\bpantofi (?:de |pentru )?alergare\b|\badida[sș]i\b", "sneakers"),
+    (r"\bciocan (?:de )?lipit\b|\bpistol (?:de )?lipit\b(?! (?:la )?cald)", "letcon"))]
+# the other name, asked for when a store knows nothing under the one searched
+OTHER_NAMES = {"bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
+               "adidasi": "pantofi sport", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "airfryer": "friteuza cu aer cald"}
+
+
+def other_name(q: str) -> str | None:
+    """"bormasina bosch" -> "masina de gaurit bosch"."""
+    words = q.split()
+    for i, w in enumerate(words):
+        if w.lower() in OTHER_NAMES:
+            return " ".join(words[:i] + [OTHER_NAMES[w.lower()]] + words[i + 1:])
+    return None
+
+
 @lru_cache(maxsize=20000)  # the same titles come back every time another store answers
 def norm(text: str) -> str:
     text = by_ear(text or "")
+    for rx, name in _SAME_THING:
+        text = rx.sub(name, text)
     text = re.sub(r"\[[^\]]*\bcases?\]", " ", text or "", flags=re.I)  # "[IPHONE 15 CASES]": the category, not the product
     text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
     text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
@@ -298,7 +322,7 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"polizor", "flex"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
                   {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
@@ -519,7 +543,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),

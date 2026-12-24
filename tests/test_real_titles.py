@@ -721,3 +721,20 @@ def test_titles_escaped_twice():
 ])
 def test_furniture(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Mașină de găurit și înșurubat Bosch GSR 120", "bormasina bosch", True),
+    ("Bormasina Bosch PSB 500", "masina de gaurit bosch", True),
+    ("Set perii carbune bormasina Black+Decker", "bormasina", False),
+    ("Polizor unghiular Makita GA5030", "flex makita", True),
+    ("Flex Makita", "polizor unghiular makita", True),
+    ("Uscător de păr Dyson Supersonic", "foen dyson", True),
+    ("Uscator de rufe Dyson", "foen dyson", False),
+    ("Pantofi sport Nike Revolution barbati", "adidasi barbati nike", True),
+    ("Pantofi sport Nike Samba", "adidas samba", False),
+    ("Motofierastrau Stihl MS 170", "drujba stihl ms 170", True),
+    ("Banda flex incarcare iPhone 13", "iphone 13", False),
+])
+def test_two_names_for_the_same_thing(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
