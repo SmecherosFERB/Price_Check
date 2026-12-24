@@ -161,3 +161,12 @@ def test_wrong_requests():
     assert c.post("/api/admin/feeds", json={"store_id": "nu"}).status_code == 404
     assert c.put("/api/admin/feeds/nu/file", content=b"x").status_code == 404
     assert c.post("/api/admin/stores", json={"name": "x", "platform": "feed", "search_url": "feed://../{q}/x"}).status_code == 400
+
+
+def test_a_price_inside_a_variant(tmp_path):
+    """The Atom list of a Shopify store."""
+    text = """<feed xmlns="http://www.w3.org/2005/Atom" xmlns:s="http://jadedpixel.com/-/spec/shopify"><title>Shop</title><entry>
+     <link rel="alternate" href="https://a.ro/products/tv"/><title>Televizor LG 55&quot;</title><author><name>Shop</name></author>
+     <s:variant><id>1</id><title>Default Title</title><s:price currency="EUR">100.00</s:price></s:variant></entry></feed>"""
+    p, = products(write(tmp_path, text))
+    assert p["title"] == 'Televizor LG 55"' and p["url"] == "https://a.ro/products/tv" and p["price"] == round(100 * feeds.FX_RON["EUR"], 2)

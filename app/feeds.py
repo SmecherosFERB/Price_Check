@@ -178,11 +178,19 @@ def read_xml(path: str):
     tags = [f"{{*}}{t}" for t in ITEM_TAGS] + [f"{{*}}{t.capitalize()}" for t in ITEM_TAGS] + ["{*}SHOPITEM", "{*}PRODUCT", "{*}ITEM"]
     for _, el in etree.iterparse(path, events=("end",), tag=tags, resolve_entities=False, no_network=True, load_dtd=False,
                                  huge_tree=False, recover=True):
-        pairs = []
+        pairs, inner = [], []
         for child in el:
-            if isinstance(child.tag, str):
-                text = "".join(child.itertext()).strip() or child.get("href") or ""
-                pairs.append((column_name(child.tag), text))
+            if not isinstance(child.tag, str):
+                continue
+            name = column_name(child.tag)
+            pairs.append((name, "".join(child.itertext()).strip() or child.get("href") or ""))
+            for part in (child, *child):  # <price currency="RON">, and <variant><price>…</price></variant>
+                if isinstance(part.tag, str) and part.get("currency"):
+                    inner.append(("currency", part.get("currency")))
+            if len(child) and name not in _OUR_NAME:
+                inner += [(column_name(p.tag), "".join(p.itertext()).strip()) for p in child if isinstance(p.tag, str)]
+        said = {_OUR_NAME[n][0] for n, _ in pairs if n in _OUR_NAME}
+        pairs += [(n, v) for n, v in inner if n in _OUR_NAME and _OUR_NAME[n][0] not in said]
         names |= {n for n, _ in pairs}
         row = _pick(pairs)
         if "title" in row or "url" in row:
