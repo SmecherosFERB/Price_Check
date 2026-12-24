@@ -1107,3 +1107,13 @@ def test_extras_for_consoles_drones_and_kitchen_machines(title, query, ok):
 ])
 def test_mouse_feet_coolers_and_sound_cards(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("EINHELL GC-ET 4530 cap de motocoasă", "motocoasa", False), ("Motocoasa pe benzina 8.3cp, 58cc, accesorii incluse", "motocoasa", True),
+    ("carucior aparat sudura tras tabla spotter", "aparat sudura", False), ("Aparat de sudura invertor URAL MMA 300", "aparat sudura", True),
+    ("Lant drujba Stihl MS 170", "drujba stihl", False), ("Lant drujba Stihl MS 170", "lant drujba stihl", True), ("Disc polizor 125mm", "polizor", False),
+    ("Polizor unghiular (flex) 2200W, disc 125mm", "polizor unghiular", True), ("Motocoasa cu cap de trimmer si disc", "motocoasa", True),
+])
+def test_heads_chains_and_discs_of_garden_tools(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

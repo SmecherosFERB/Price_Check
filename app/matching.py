@@ -810,8 +810,9 @@ _NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|supo
 _LAPTOP_PART = re.compile(r"^(?:set )?(?:tastatura|cooler|baterie|acumulator|display|ecran|balama|balamale|incarcator|alimentator|carcasa|ventilator|mufa|touchpad|rama|capac|palmrest|placa de baza|placa baza"
                           r"|radiator|cablu|panglica|difuzoare|boxe|webcam|taste|tasta) (?:\w+ )?(?:laptop|notebook)\b")
 # "Tava picurare espressor Delonghi Magnifica", "Placi Waffe Tefal Optigrill"
-_MACHINE_PART = re.compile(r"^(?:set )?(?:grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta) "
-                           r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer)\b")
+_MACHINE_PART = re.compile(r"^(?:set )?(?:grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
+                           r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer|sudura|motocoasa|motocoase|drujba|motofierastrau|bormasina|polizor|generator|compresor)\b")
+_HEAD_OF = re.compile(r"\b(?:cap|disc|tambur|lant|ham) (?:de |pentru )?(motocoasa|trimmer|drujba|polizor|bormasina)\b")
 _SAMSUNG_EXTRA = re.compile(r"\b(?:ET|EF|EP|GP|EJ|EE|EB|EI)-[A-Z0-9]{5,}")  # the codes of Samsung's straps, cases, chargers and pens
 _COMES_WITH = re.compile(r"\b(?:cu|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
 
@@ -978,6 +979,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if "cloud" in qwords and re.search(r"\bplaca de sunet\b|\bsound card\b", " ".join(words)) and not {"placa", "sound"} & qwords:
         return True  # "Placa de Sunet Externa USB HyperX Cloud II"
+    if (part := _HEAD_OF.search(" ".join(words))) and part[1] in qwords and not set(part[0].split()[:1]) & qwords and "cu" not in words[:4]:
+        return True  # "EINHELL GC-ET 4530 cap de motocoasa"
     if words[:2] == ["tech", "protect"] and "protect" not in qwords:
         return True
     if "stand" not in qwords and STAND_RE.search(" ".join(words)):
