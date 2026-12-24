@@ -91,9 +91,26 @@ _INCH_RE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:\"|''|\u201d|\u2033|inch(?:es)?\b|
 _SLASH_GB_RE = re.compile(r"\b(\d{1,2})\s*(?:gb)?\s*/\s*(\d{2,4})\s*(gb|tb)\b", re.I)
 
 
-@lru_cache(maxsize=20000)
-@lru_cache(16384)  # the same titles come back every time another store answers
+# names written by ear, in searches and in ads ("Vand ifon 13"): such ads are easy to miss, so they are often cheap
+BY_EAR = ((re.compile(r"\b(?:a?if+on|iphon|ipone|ihpone|iphne|iphome|aiphone|ajfon|i phone)(?=\d|\b)", re.I), "iphone"),
+          (re.compile(r"\b(?:airpod|air pods|e[iy]rpods?|erpods?|airpords?)\b", re.I), "airpods"),
+          (re.compile(r"\b(?:ple[iy] ?ste[iy]s?[ht]?ion|playst?ation|play station|playsation)\b", re.I), "playstation"),
+          (re.compile(r"\b(?:samsug|samung|samsumg|samsng|sansung|sumsung|samsun)\b", re.I), "samsung"),
+          (re.compile(r"\b(?:xiaomy|xiomi|xaomi|siaomi|xiami|shaomi)\b", re.I), "xiaomi"),
+          (re.compile(r"\b(?:huawey|huwei|hauwei|huavei|huawai)\b", re.I), "huawei"),
+          (re.compile(r"\bleptop\b", re.I), "laptop"))
+_EAR_HINT = re.compile(r"fon|pho|ipo|pod|por|ple|play|sam|sum|san|xi|xa|si|sha|hu|ha|lept", re.I)
+
+
+def by_ear(text: str) -> str:
+    for wrong, right in BY_EAR if _EAR_HINT.search(text) else ():
+        text = wrong.sub(lambda m: m[0] if m[0].lower() == right else right, text)
+    return text
+
+
+@lru_cache(maxsize=20000)  # the same titles come back every time another store answers
 def norm(text: str) -> str:
+    text = by_ear(text or "")
     text = re.sub(r"\[[^\]]*\bcases?\]", " ", text or "", flags=re.I)  # "[IPHONE 15 CASES]": the category, not the product
     text = _INCH_RE.sub(lambda m: re.sub(r"[.,]", "p", m.group(1)) + "inch ", text or "")  # 15.6" -> 15p6inch
     text = _SLASH_GB_RE.sub(r"\1gb \2\3", text)  # "8/256GB" -> "8gb 256gb"
@@ -164,7 +181,8 @@ FILLER_WORDS = {"pret", "preturi", "pretul", "ieftin", "ieftina", "ieftine", "ie
 
 
 # how people shorten names; stores only know the full ones
-SHORT_NAMES = ((re.compile(r"\bxm([3-6])\b", re.I), r"1000xm\1"),
+SHORT_NAMES = (*BY_EAR,
+               (re.compile(r"\bxm([3-6])\b", re.I), r"1000xm\1"),
                (re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \1"),
                (re.compile(r"\bmbp\b", re.I), "macbook pro"), (re.compile(r"\bmba\b", re.I), "macbook air"),
                (re.compile(r"\b(s2[1-9]|note ?20)u\b", re.I), r"\1 ultra"), (re.compile(r"\bsg (s\d\d|a\d\d)\b", re.I), r"samsung galaxy \1"),
@@ -1029,7 +1047,7 @@ def rank_suggestions(query: str, candidates, limit: int = 8, min_score: float = 
     for c in candidates:
         name = model_name(c) if len(c) > 40 or "," in c else c.strip()
         key = norm(name)
-        if not key or key in seen or key == norm(query):
+        if not key or key in seen or key == norm(query) and by_ear(query) == query:
             continue
         seen.add(key)
         s = _score(name, query, strict)
@@ -1198,7 +1216,7 @@ def correct_query(q: str, vocab: dict[str, int]) -> str:
             changed = True
         else:
             out.append(w)
-    return " ".join(out) if changed else q
+    return " ".join(out) if changed else by_ear(q)
 
 
 def fallback_queries(q: str, limit: int = 2) -> list[str]:

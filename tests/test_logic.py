@@ -142,3 +142,16 @@ def test_real_words_are_not_corrected():
         assert correct_query(q, {}) == q
     assert correct_query("kindel paperwhite", {}) == "kindle paperwhite"
     assert correct_query("roborok s8", {}) == "roborock s8"
+
+
+@pytest.mark.parametrize("typed,meant", [
+    ("ifon 16", "iphone 16"), ("aifon 15 pro", "iphone 15 pro"), ("eirpods pro", "airpods pro"), ("pleistation 5", "playstation 5"),
+    ("samsug s24", "samsung s24"), ("xiaomy redmi note 14", "xiaomi redmi note 14"), ("leptop asus", "laptop asus"), ("Apple AirPods 4", "Apple AirPods 4")])
+def test_names_written_by_ear(typed, meant):
+    assert correct_query(typed, {}) == meant
+
+
+def test_ads_written_by_ear_are_found():
+    assert matches("Vand ifon 13 pro 128gb", "iphone 13 pro", False) and matches("Vând iphon13", "iphone 13", False)
+    assert not matches("Vand ifon 13 pro 128gb", "iphone 13", False)
+    assert not matches("Microfon 13", "iphone 13", False) and not matches("Telefon 13", "iphone 13", False)

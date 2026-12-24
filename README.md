@@ -32,7 +32,8 @@ To update: in Dockge, press **Update** on the stack.
 - **Near you:** write your city in the Second hand list; ads from there are always shown, even over the per-store limit, and have
   their own filter.
 - **Link button:** copies a link that opens the same search with the same options and filters.
-- **Fixes typos:** "samsng galaxi s24" is searched as "samsung galaxy s24" (with a link for the exact text).
+- **Fixes typos:** "samsng galaxi s24" is searched as "samsung galaxy s24" (with a link for the exact text), and names
+  written by ear are understood in searches and in ads: "ifon 13", "eirpods", "pleistation 5".
 - **Short names work:** "ip 15 pro", "s25u", "mbp 14 m4", "sony xm5" are searched under their full names.
 - **Finds incomplete titles too:** "iPhone 16 128GB" for "apple iphone 16", "Galaxy S24" for
   "telefon samsung galaxy s24" (the brand and words like phone/headphones/laptop may be missing when the model matches).
@@ -47,7 +48,7 @@ To update: in Dockge, press **Update** on the stack.
 - **Refurbished / second-hand** hidden by default; **out of stock** at the end or hidden.
 - **Check the price** badge on prices that are suspiciously low compared with the other offers (second-hand ads are compared
   with each other, and with the price of a new product, which shows up copies; general searches such as "lego technic" are treated more loosely).
-- **Price per piece, kilogram or litre** for things sold in packs (nappies, coffee, detergent), with sorting by it; the pack with
+- **Price per piece, kilogram or litre** (also per roll or wash) for things sold in packs, such as nappies, coffee or detergent, with sorting by it; the pack with
   the best unit price of each store is kept even when its total price is higher.
 - **Other currencies** are converted with the daily rates of the European Central Bank.
 - **Per-store limit**, no duplicates; a list of everything that was hidden and why.

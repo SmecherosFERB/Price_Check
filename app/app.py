@@ -918,7 +918,8 @@ async def api_suggest(request: Request, q: str = Query("", max_length=100), loca
         popular = [p["q"] for p in db.popular_searches(8, with_results=True)]
         return {"query": q, "suggestions": [], "popular": popular}
     known = db.names_like(words[:-1] + ([words[-1]] if len(words[-1]) >= 2 else []))
-    searched = [p["q"] for p in db.popular_searches(200, with_results=True)]
+    # "huse iphone 16" was searched before, but who types "iphone 16" wants the phone
+    searched = [p["q"] for p in db.popular_searches(200, with_results=True) if not is_accessory(p["q"], q)]
     known += searched
     best = complete(q, searched)
     remote = []
