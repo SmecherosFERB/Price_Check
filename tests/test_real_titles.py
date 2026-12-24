@@ -1073,3 +1073,25 @@ def test_what_a_thing_really_is_stands_at_the_end(title, query, ok):
 ])
 def test_laptop_parts_and_samsung_extras(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("BIGBEN DualSense Thumb Grips (3 perechi) pentru controller PS5", "dualsense", False), ("Shoot & Drive Pack For Dualsense Controller Lexip", "dualsense", False),
+    ("Playstation Portal & Dualsense Controllers Charger", "dualsense", False), ("Controller Wireless PlayStation 5 (PS5) DualSense V2, White", "dualsense", True),
+    ("Meta Quest 3 Touch Plus Controller Active Straps", "meta quest 3", False), ("Meta Quest 3 Fit Kit", "meta quest 3", False),
+    ("Meta Quest 3 Facial Interface & Head Strap Blue", "meta quest 3", False), ("Meta Quest 3 512GB VR + Accesorii BOBOVR", "meta quest 3", True),
+    ("FREEWELL DJI Mini 4 Pro Gradient Filters 2 buc.", "dji mini 4 pro", False), ("FREEWELL DJI MINI 4 PRO - ALL DAY - 6PACK set de filtre", "dji mini 4 pro", False),
+    ("Drona DJI Mavic Mini 4 Pro cu RC 2", "dji mini 4 pro", True), ("Mop de colț de rezervă original Roborock - S8 MaxV Ultra, 2 buc", "roborock s8", False),
+    ("Grilaj tava espressor Delonghi Magnifica s Ecam21-22", "delonghi magnifica", False), ("Tava picurare-scurgere espressor Delonghi Magnifica", "delonghi magnifica", False),
+    ("robinet espressor Delonghi magnifica-duza lapte", "delonghi magnifica", False), ("DELONGHI ECAM 22.115B Magnifica espressor automat 1450W", "delonghi magnifica", True),
+    ("Placi Waffe Tefal Optigrill + 2 Bucati Negru", "tefal optigrill", False), ("KONIX MYTHICS PS5 Dualsense Controller Geantă de călătorie + set", "dualsense", False),
+    ("Tefal baking tray XA725870, for OptiGrill (anthracite, 1.6 liters)", "tefal optigrill", False), ("Gratar electric Tefal OptiGrill+ GC706D34", "tefal optigrill", True),
+    ("PHILIPS HD9959/00 Airfryer XXL accesoriu pentru grătar negru", "philips airfryer xxl", False),
+    ("PHILIPS HD9953/00 Airfryer XXL Profi set pentru coacerea pizzei", "philips airfryer xxl", False),
+    ("Friteuza Aer Cald Philips Combi XXL Airfryer HD9880/90", "philips airfryer xxl", True), ("Aspirator Roborock S8 cu statie si set de filtre", "roborock s8", True),
+    ("Masina de spalat vase incorporabila Bosch Serie 6", "bosch serie 6 masina de spalat", False), ("Masina de spalat vase Beko", "masina de spalat vase beko", True),
+    ("Masina de spalat rufe Bosch Serie 6", "bosch serie 6 masina de spalat", True),
+    ("Masina de tuns iarba Bosch", "masina de tuns philips", False), ("Masina de tuns iarba Bosch", "masina de tuns iarba bosch", True), ("Masina de tuns gazon Bosch", "masina de tuns iarba bosch", True),
+])
+def test_extras_for_consoles_drones_and_kitchen_machines(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

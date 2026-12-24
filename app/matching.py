@@ -350,7 +350,7 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"polizor", "flex"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"iarba", "gazon"}, {"polizor", "flex"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
                   {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"gimbal", "stabilizator"}, {"perna", "pernuta", "perne"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
@@ -803,11 +803,15 @@ NOT_ACCESSORY = re.compile(r"\bskin (?=pro\b|i ?expert|expert)|\bcover (?=stitch
 
 _NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|suport (?:vertical|de incarcare|incarcare|perete|de perete|auto|birou)|statie (?:de )?incarcare"
                          r"|sticla (?:de )?protectie|sticla securizata|telecomanda pentru|protectie (?:ecran|obiectiv|lentila)|set (?:de )?(?:grip|butoane)|user guide|user manual"
-                         r"|guide (?:for|to)|manual (?:the|for|de utilizare))\b")
+                         r"|guide (?:for|to)|manual (?:the|for|de utilizare)|(?:active |head |wrist )?straps?|fit kit|facial interface|thumb grips?|charg(?:e|ing) cable|gun(?:s|s? kit| grips?)|modul pentru|backschale|(?:gradient |nd |uv |cpl )?filters|(?:gradient|nd|uv|cpl) filter"
+                         r"|set (?:de )?filtre|filtre nd|chargers?|(?:de )?rezerva|(?:baking|grill|drip) tray|pack for|accesoriu(?: pentru)?|set pentru)\b")
 _LAPTOP_PART = re.compile(r"^(?:set )?(?:tastatura|cooler|baterie|acumulator|display|ecran|balama|balamale|incarcator|alimentator|carcasa|ventilator|mufa|touchpad|rama|capac|palmrest|placa de baza|placa baza"
                           r"|radiator|cablu|panglica|difuzoare|boxe|webcam|taste|tasta) (?:\w+ )?(?:laptop|notebook)\b")
+# "Tava picurare espressor Delonghi Magnifica", "Placi Waffe Tefal Optigrill"
+_MACHINE_PART = re.compile(r"^(?:set )?(?:grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta) "
+                           r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer)\b")
 _SAMSUNG_EXTRA = re.compile(r"\b(?:ET|EF|EP|GP|EJ|EE|EB|EI)-[A-Z0-9]{5,}")  # the codes of Samsung's straps, cases, chargers and pens
-_COMES_WITH = re.compile(r"\b(?:cu|plus|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
+_COMES_WITH = re.compile(r"\b(?:cu|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
 
 
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
@@ -878,6 +882,10 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         if "cu" not in words[:at] and at < 5 and at + 1 < len(words) and words[at + 1] in qwords | {w for x in qwords for w in SYNONYMS.get(x, ())}:
             return True
     own = searched_accessory(query)
+    if own and (CONTROLLERS | {"dualsense", "dualshock"}) & qwords and not _NAMED_LAST.search(" ".join(qn)):  # "Shoot & Drive Pack For Dualsense", "Dualsense Controller Geanta"
+        part = _NAMED_LAST.search(norm(re.split(r",|;|\(|\s[+|]\s", title)[0]))
+        if part and part[0] not in {"charger", "chargers"} | {"set pentru"} and (part[0] == "pack for" or not _COMES_WITH.search(part.string[:part.start()])) or "controllers charger" in " ".join(words):
+            return True
     if own:  # an accessory is what is searched: the title only has to name it before any other accessory
         for i, w in enumerate(words[:7]):
             if w in own and not (i and words[i - 1] in WITH_WORDS | {"si"} | FOR_WORDS):
@@ -997,11 +1005,13 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return False
     if (part := _LAPTOP_PART.match(" ".join(words))) and not set(part[0].split()[:2]) & (qwords | plural):
         return True  # "Tastatura Laptop Lenovo LEGION 5" for "lenovo legion 5"
+    if (part := _MACHINE_PART.match(" ".join(words))) and not {part[0].removeprefix("set ").split()[0]} & (qwords | plural):
+        return True
     if "samsung" in words and _SAMSUNG_EXTRA.search(title) and {"galaxy", "tab", "watch"} & qwords and not (ACCESSORY_WORDS | set(ACCESSORY_NAMES)) & qwords:
         return True  # "SAMSUNG ET-SOL30SPEGEU Galaxy Watch7 curea sport"
     # "KONIX Nintendo Switch/OLED rucsac Gaming", "SONY PlayStation 5 Slim suport vertical": what it really is stands at the end
-    if ((PRODUCT_LINES | BRANDS | {"kindle"}) & qwords or names_a_model(query)) and _NAMED_LAST.search(own_part := norm(re.split(r",|;|\(|\s[+|]\s", title)[0])) \
-            and not _NAMED_LAST.search(norm(query)) and not _COMES_WITH.search(own_part[:_NAMED_LAST.search(own_part).start()]):
+    if ((PRODUCT_LINES | BRANDS | OTHER_BRANDS | {"kindle", "dualsense", "delonghi", "meta", "karcher", "nespresso", "krups"}) & qwords or names_a_model(query)) and _NAMED_LAST.search(own_part := norm(re.split(r",|;|\(|\s[+|]\s", title)[0])) \
+            and not _NAMED_LAST.search(norm(query)) and ("pack for" in own_part or not _COMES_WITH.search(own_part[:_NAMED_LAST.search(own_part).start()])):
         return True
     # "AirPods Pro Case", "Galaxy S24 Cover": cases/protectors named after the product (but not "charging case")
     # "Apple Watch Series 9 GPS 45mm Case Aluminium": the body of the watch
@@ -1047,6 +1057,10 @@ KINDS = [{"telefon", "telefoane", "smartphone"}, {"tableta", "tablete", "tab", "
 
 def other_kind(words: list[str], asked: list[str]) -> bool:
     """"tableta samsung s10" is not the phone Galaxy S10, when the title itself says "Telefon"."""
+    text = " ".join(words)
+    for a, b in (("spalat", "vase"), ("spalat", "geamuri"), ("spalat", "pardoseli"), ("tuns", "iarba"), ("tuns", "gazon")):  # a dishwasher is not a "masina de spalat", a mower not a "masina de tuns"
+        if a in asked and b not in asked and not {"iarba", "gazon"} & set(asked) and re.search(rf"\b{a} (?:de )?{b}\b", text):
+            return True
     want = [k for k in KINDS if k & set(asked)]
     if len(want) != 1 or want[0] & set(words):
         return False
