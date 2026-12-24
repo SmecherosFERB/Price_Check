@@ -114,3 +114,14 @@ def test_links_that_are_not_web_pages_are_dropped():
 def test_pause_hour_is_romanian_time():
     ts = 1767225600  # 2026-01-01 00:00 UTC
     assert db.local_time(ts, "%H:%M") == "02:00"
+
+
+def test_font_and_icons_come_from_the_app_itself(client):
+    """The pages may load nothing from outside, so the font has to be served here."""
+    for name, kind in (("figtree.woff2", "font/woff2"), ("figtree-ext.woff2", "font/woff2"),
+                       ("favicon.ico", "image/svg+xml"), ("icon-192.png", "image/png")):
+        r = client.get("/" + name)
+        assert r.status_code == 200 and r.headers["content-type"] == kind and len(r.content) > 200, name
+    for page in ("/", "/admin"):
+        html = client.get(page).text
+        assert "url(figtree.woff2)" in html and "fonts.googleapis" not in html

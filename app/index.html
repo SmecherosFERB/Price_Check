@@ -78,7 +78,7 @@ body.results .hero{position:absolute;width:1px;height:1px;overflow:hidden;clip-p
 .chip.tg .sw i{width:26px;height:15px;border-radius:99px;background:var(--line2);position:relative;transition:background .15s;flex:none}
 .chip.tg .sw i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .chip.tg.on{color:var(--txt);background:var(--panel)}
-.chip.tg.on .sw i{background:var(--tg)}.chip.tg.on .sw i::after{left:13px}
+.chip.tg.on .sw i{background:var(--tg)}.chip.tg.on .sw i::after{left:13px;background:var(--panel)}
 .chip.tg .sites{height:100%;display:inline-flex;align-items:center;gap:5px;padding:0 13px 0 10px;border:0;border-left:1px solid var(--line);background:none;font-size:inherit;font-weight:500;color:var(--mut);cursor:pointer;border-radius:0 99px 99px 0}
 .chip.tg .sites b{font-weight:500}
 .chip.tg .sites:hover{color:var(--txt)}
@@ -106,7 +106,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .pills{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 16px}
 .pill{font-size:12.5px;color:var(--mut);display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--line2)}
-.pill b{color:var(--txt);font-weight:550;font-variant-numeric:tabular-nums} .pill.ok::before{background:var(--good)} .pill.err{color:var(--mut)} .pill.err::before{background:var(--bad)} .pill.err b{color:var(--bad);font-weight:500} .pill.wait{opacity:.55}
+.pill b{color:var(--txt);font-weight:550;font-variant-numeric:tabular-nums} .pill.ok::before{background:var(--good)}.pill.nil::before{background:var(--line2)}.pill.nil b{color:var(--mut)} .pill.err{color:var(--mut)} .pill.err::before{background:var(--bad)} .pill.err b{color:var(--bad);font-weight:500} .pill.wait{opacity:.55}
 .pill.stale::before{background:var(--warn)}
 .pill.more{border:0;padding:0;background:none;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .pill.more::before{display:none}
@@ -125,10 +125,10 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .pop .hint,.near{white-space:normal}.near{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 10px 8px;font-size:12.5px}.pop .near label{font-weight:550;padding:0}.near input{width:100%;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--txt);font:inherit}.near .hint{padding:0}
 .bm{margin-top:10px}.bm .star{height:28px;padding:0 12px;font-size:12.5px;margin:0 3px;cursor:grab;text-decoration:none;color:var(--txt)}body.results .bm{display:none}@media(hover:none){.bm{display:none}}
 .nads{display:grid;gap:3px;font-size:12.5px;min-width:0}.nads span{color:var(--sh);font-weight:600}.nads a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);text-decoration:none}.nads a:hover{text-decoration:underline}
-.ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mut);cursor:pointer}.ck input{width:15px;height:15px;min-height:0;margin:2px 0 0;flex:none}
+.ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mut);cursor:pointer}.ck input,.modal .ck input{width:16px;height:16px;min-height:0;margin:2px 0 0;padding:0;flex:none}
 .lims{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;color:var(--mut);font-size:13px}.lims b{color:var(--txt);font-weight:550;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:3px 12px}
 .dym button:hover{border-color:var(--line2)}
-.also{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0 0;font-size:12.5px;color:var(--mut)}
+#rEmpty:has(.empty)~#rMore .also{justify-content:center}.also{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0 0;font-size:12.5px;color:var(--mut)}
 .also button{height:32px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--txt);cursor:pointer;font-size:13px;font-weight:500}.also button:hover{border-color:var(--line2)}
 .toolbar.none>:not(#watchBtn){display:none!important}
 .toolbar{display:flex;gap:8px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
@@ -152,11 +152,13 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .thumb img{max-width:86%;max-height:86%;object-fit:contain}
 .t{font-weight:600;font-size:15px;letter-spacing:-.1px;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
 .thumb.ph img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}[data-theme=dark] .thumb.ph img{mix-blend-mode:normal}
+.thumb:empty{background:var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a96b0' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M12 3 4.500 7v10L12 21l7.500-4V7L12 3ZM4.500 7 12 11l7.500-4M12 11v10'/%3E%3C/svg%3E") center/28px no-repeat;border-color:transparent}
+.price .hist{display:block;margin:2px 0 0 auto}
 .t:hover{color:var(--acc)}
 .meta{margin-top:6px;display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
 .store{display:inline-flex;align-items:center;gap:6px;color:var(--txt);font-weight:600;font-size:13px}
 .store::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c,var(--mut));box-shadow:0 0 0 1px color-mix(in srgb,var(--txt) 12%,transparent)}
-[data-theme=dark] .store::before{box-shadow:0 0 0 1.5px rgba(255,255,255,.4)}
+[data-theme=dark] .store::before,[data-theme=dark] .dot{box-shadow:0 0 0 1.5px rgba(255,255,255,.4)}
 .b{font-size:12px;font-weight:600;padding:0 9px;border-radius:99px;line-height:21px}
 .b.best{background:var(--good-bg);color:var(--good)}
 .b.sh{background:var(--sh-bg);color:var(--sh)}
@@ -182,16 +184,16 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .hist{border:0;padding:0;background:none;font-size:12px;color:var(--mut);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;display:inline-block;margin-top:2px}
 .go{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:99px;background:var(--acc-bg);font-size:13px;font-weight:650;color:var(--acc);text-decoration:none;transition:background .15s,color .15s}
 .go:hover,.item.best .go{background:var(--acc);color:var(--on)}.item.best .go:hover{background:var(--acc-d)}
-.empty{color:var(--mut);text-align:center;padding:48px 16px;font-size:13.5px}
+.empty{color:var(--mut);text-align:center;text-wrap:balance;padding:34px 20px;font-size:14.5px;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--soft)}.empty .hist{font-size:14.5px;color:var(--acc)}.empty:empty{display:none}
 details.hidden{scroll-margin-top:80px;margin-top:16px;border:1px solid var(--line);border-radius:22px;padding:13px 20px}
 details.hidden summary{cursor:pointer;font-size:13px;color:var(--mut)}
 details.hidden summary:hover{color:var(--txt)}
-details.hidden .r{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;align-items:center;font-variant-numeric:tabular-nums}
+details.hidden .r{display:grid;grid-template-columns:minmax(0,1fr) auto 220px;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;align-items:center;font-variant-numeric:tabular-nums}
 details.hidden .r a{text-decoration:none}
-.hf{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 6px}.hf button{background:none;height:26px;display:inline-flex;align-items:center;font-size:12px;padding:0 9px;border-radius:7px;border:1px solid var(--line);cursor:pointer;color:var(--mut);text-decoration:none}.hf button.on{background:var(--panel2);color:var(--txt);border-color:var(--line2)}
-.why{font-size:11.5px;padding:0 6px;border-radius:5px;background:var(--panel2);color:var(--mut);white-space:nowrap;line-height:18px}
+.hf{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 6px}.hf button{background:none;height:26px;display:inline-flex;align-items:center;font-size:12.5px;padding:0 11px;border-radius:99px;border:1px solid var(--line);cursor:pointer;color:var(--mut);text-decoration:none}.hf button.on{background:var(--panel2);color:var(--txt);border-color:var(--line2)}
+.why{font-size:12px;color:var(--mut);overflow-wrap:anywhere}
 .foot{color:var(--faint);font-size:12.5px;margin:32px auto 0;text-align:center;max-width:80ch;text-wrap:balance}
-.modal{position:fixed;inset:0;background:rgba(10,12,16,.45);backdrop-filter:blur(2px);display:none;place-items:center;z-index:60;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(16,26,51,.42);backdrop-filter:blur(3px);display:none;place-items:center;z-index:60;padding:16px}
 .modal.open{display:grid}
 .modal .card{position:relative;max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border-radius:26px;padding:24px 26px;width:min(600px,100%);box-shadow:var(--pop)}
 .modal .x{position:absolute;top:16px;right:16px;width:32px;padding:0;justify-content:center}
@@ -200,7 +202,9 @@ details.hidden .r a{text-decoration:none}
 .modal h3{margin:0 36px 6px 0;font-size:18px;font-weight:700;letter-spacing:-.3px}
 .modal input{height:38px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);outline:none}
 .modal input:focus{border-color:var(--acc)}
-.skel{height:100px;background:linear-gradient(90deg,var(--panel) 0%,var(--panel2) 50%,var(--panel) 100%);background-size:200% 100%;animation:sk 1.2s infinite}
+#rNote .list{margin-top:10px}body.results .quick{margin:0}body.results .progress{margin:8px 0 2px}
+.skel{display:grid;grid-template-columns:72px 1fr 190px;gap:18px;align-items:center;padding:14px 20px 14px 16px}.skel i{display:block;border-radius:99px;height:12px;background:linear-gradient(90deg,var(--panel2) 30%,var(--line) 50%,var(--panel2) 70%);background-size:300% 100%;animation:sk 1.6s infinite linear}.skel>i:first-child{height:72px;border-radius:16px}.skel>i:last-child{height:34px}.skel span i+i{margin-top:12px;width:38%}.skel span i{width:64%}
+@media(max-width:760px){.skel{grid-template-columns:60px 1fr;gap:14px;padding:14px}.skel>i:first-child{height:60px}.skel>i:last-child{display:none}}
 .skel+.skel{border-top:1px solid var(--line)}
 @keyframes sk{to{background-position:-200% 0}}
 .quick{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.quick span{font-size:12px;color:var(--faint);align-self:center;margin-right:4px}
@@ -225,9 +229,15 @@ details.hidden .r a{text-decoration:none}
   .opts{gap:8px 6px}.chip.tg{font-size:12.5px}.chip.tg .sw{padding:0 8px 0 9px;gap:6px}.chip.tg .sites{padding:0 9px 0 7px;gap:4px}.sites .w{display:none}#optMore{width:var(--h);padding:0;justify-content:center;display:inline-flex}#optMore[aria-expanded=true]{background:var(--panel2);color:var(--txt)}
   .opts:not(.open):has(.x input:checked) #optMore{color:var(--acc);border-color:var(--acc)}
   .pills:not(:has(.errs.open)){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px 0 10px}
-  body.results .quick{margin:0}body.results .progress{margin:8px 0 2px}
+  .hf{gap:6px}details.hidden{padding:13px 16px}.price .hist{margin-left:0}details.hidden .r{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0}details.hidden .why{grid-column:1/-1}
   .tags{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-20px;padding-right:20px}.tags .tg{flex-wrap:nowrap;flex:none}
   body.results .stats{margin:4px 0 6px}body.results .opts{margin:10px 0 2px}body.results .pills{margin:6px 0 8px}.toolbar{margin-bottom:8px}.tags{margin-bottom:10px}}
+/* what opens grows from the place it was opened */
+@keyframes grow{from{opacity:0;transform:translateY(-6px) scale(.985)}}@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.ac,.pop{animation:grow .16s cubic-bezier(.2,.8,.3,1);transform-origin:top}.modal .card,.snack{animation:rise .2s cubic-bezier(.2,.8,.3,1)}.drawer{animation:grow .18s cubic-bezier(.2,.8,.3,1)}
+.pt.in{animation:ping .35s cubic-bezier(.2,.8,.3,1)}@keyframes ping{from{opacity:0;scale:0}}
+/* the radar turns while the stores are asked */
+.mark path{transform-origin:16px 16px}body.busy .mark path{animation:turn 1.6s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -456,7 +466,7 @@ $('q').addEventListener('keydown',e=>{
 // ---------- search (live results, as the stores answer) ----------
 let ctrl=null, exactNext=false;
 const homeTitle=document.title;
-function searching(on){$('b').textContent=on?'Stop':'Search';$('b').classList.toggle('stop',on);$('b').title=on?'Stop and keep the offers found so far':''}
+function searching(on){$('b').textContent=on?'Stop':'Search';$('b').classList.toggle('stop',on);document.body.classList.toggle('busy',on);$('b').title=on?'Stop and keep the offers found so far':''}
 /** Leave the results and go back to the first page. */
 function home(){
   ctrl?.abort(); ctrl=null; searching(false); state.data=null; document.body.classList.remove('results'); clearOut(); setProgress(1,1,''); $('q').value=''; document.title=homeTitle; renderWatches(); renderSaved(); loadQuick();
@@ -480,7 +490,7 @@ async function run({push=true,quiet=false}={}){
   quiet=quiet&&!!state.data&&q===state.q;
   if(!quiet)Object.assign(state,{q,data:null,more:0,hf:''});
   ctrl?.abort(); const mine=ctrl=new AbortController(); searching(true);
-  if(!quiet){$('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"></div>'.repeat(4)+'</div>');
+  if(!quiet){$('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"><i></i><span><i></i><i></i></span><i></i></div>'.repeat(5)+'</div>');
   setProgress(0,1,'Starting the search…')}
   const p=new URLSearchParams({q,limit:300,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
@@ -549,7 +559,7 @@ function priceRange(){
 const PARTS={};
 function part(id,html){if(PARTS[id]===html)return false;PARTS[id]=html;$(id).innerHTML=html;return true}
 const ROWS=new Map();  // offer url -> {html, el}
-function clearOut(){['rNote','rStats','rTrend','rPills','rDym','rTags','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
+function clearOut(){['rNote','rStats','rTrend','rPills','rDym','rTags','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();DOTS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function visible(d){
   const range=priceRange(), words=plain(state.filter).split(/\s+/).filter(Boolean);
@@ -562,7 +572,7 @@ const short=e=>/paused/.test(e)?'paused':/blocked/.test(e)?'blocked':/timed out|
 function pillHtml(st,shown){
   const bad=st.error&&!st.found, sh=shown[st.id]||0;
   const tip=`${st.found} products found, ${st.matched} matching${st.matched>sh?`, ${sh} shown (per-store limit)`:''} · ${st.seconds}s${st.source==='cache'?' · from cache':''}${st.source==='stale'?' · older results':''}${st.via?` · the store did not answer; prices taken from ${st.via}`:''}${st.relaxed?' · searched as “'+st.relaxed+'”':''}${st.error?' · '+st.error:''}`;
-  return `<span class="pill ${bad?'err':st.source==='stale'?'stale':st.source==='comparator'?'comparator':'ok'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):(st.matched>sh?`${sh}/${st.matched}`:st.matched)}</b>${st.source==='stale'?' (old)':''}${st.via?` <span class="via">via ${esc(st.via)}</span>`:''}</span>`;
+  return `<span class="pill ${bad?'err':st.source==='stale'?'stale':st.source==='comparator'?'comparator':st.matched?'ok':'nil'}" title="${esc(tip)}">${esc(st.store)}: <b>${bad?esc(short(st.error)):(st.matched>sh?`${sh}/${st.matched}`:st.matched)}</b>${st.source==='stale'?' (old)':''}${st.via?` <span class="via">via ${esc(st.via)}</span>`:''}</span>`;
 }
 function rowHtml(o,d){
   const isBest=o.url===d.best_url, isTop=d.best?.[o.sh?'sh':'shop']?.url===o.url, dp=disc(o), h=o.history;
@@ -578,7 +588,7 @@ function rowHtml(o,d){
           ${o.location?`<span${o.near?' class="b sh" title="From the city or county you chose"':''}>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="The price in the ad; converted to RON at the current exchange rate">(${esc(o.orig_price)})</span>`:''}
           ${o.several?'<span class="b sus" title="The ad lists several models with one price, which may not be the price of the one you search for.">Several models</span>':o.suspect?'<span class="b sus" title="The price is far below the other offers. It may be an accessory, another model or a mistake.">Check the price</span>':''}
           ${lowNow?'<span class="b low">30-day low</span>':''}${drop>=3?`<span class="b low" title="Compared with the highest price seen in the last 30 days (${fmt(h.max)} RON)">↓ ${drop}%</span>`:''}
-          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>· ${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn sv" aria-pressed="${SAVED.has(o.url)}" title="Keep this offer on the first page">${SAVED.has(o.url)?'Saved':'Save'}</button><button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></div></div>
+          ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>${esc(o.seller)}</span>`:''}${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn sv" aria-pressed="${SAVED.has(o.url)}" title="Keep this offer on the first page">${SAVED.has(o.url)?'Saved':'Save'}</button><button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></div></div>
       <div class="price"><div>${o.price_from?'<span class="from">from</span>':''}<b>${fmt(o.price)}</b><small>RON</small>
         ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
         ${delivery(o)!=null?`<div class="old">${delivery(o)?`${fmt(o.price+delivery(o))} with delivery`:'free delivery'}</div>`:''}
@@ -626,9 +636,9 @@ function radar(d){
   const pts=d.offers.filter(o=>!o.suspect&&!o.out_of_stock), ps=pts.map(o=>o.price), lo=Math.min(...ps), hi=Math.max(...ps);
   if(pts.length<2||hi<=lo)return {lane:(k,head)=>`<div class="lane solo" data-k="${k}">${head}</div>`,axis:''};
   const log=hi/lo>8, f=log?Math.log:x=>x, a=f(lo), b=f(hi), at=p=>3+94*(f(p)-a)/(b-a), shown=new Set(visible(d).map(o=>o.url));
-  const lane=(k,head)=>{const last=[], mine=pts.filter(o=>!!o.sh===(k==='sh')).sort((x,y)=>x.price-y.price), med=d.best?.[k]?.median;
+  const lane=(k,head)=>{const fresh=o=>DOTS.has(o.url)?'':(DOTS.add(o.url),'in'), last=[], mine=pts.filter(o=>!!o.sh===(k==='sh')).sort((x,y)=>x.price-y.price), med=d.best?.[k]?.median;
     const dots=mine.map(o=>{const x=at(o.price), free=[0,1,2,3,4].findIndex(l=>!(x-last[l]<1.9)), l=free<0?4:free, y=[0,-13,13,-26,26][l]; last[l]=x;  // close prices: one above the other
-      return `<span class="pt ${d.best?.[o.sh?'sh':'shop']?.url===o.url||o.url===d.best_url?'top':''} ${shown.has(o.url)?'':'off'}" data-pt="${esc(o.url)}" style="left:${x.toFixed(2)}%;top:calc(50% + ${y}px)" title="${esc(fmt(o.price)+' RON, '+o.store+'\n'+o.title)}"></span>`}).join('');
+      return `<span class="pt ${fresh(o)} ${d.best?.[o.sh?'sh':'shop']?.url===o.url||o.url===d.best_url?'top':''} ${shown.has(o.url)?'':'off'}" data-pt="${esc(o.url)}" style="left:${x.toFixed(2)}%;top:calc(50% + ${y}px)" title="${esc(fmt(o.price)+' RON, '+o.store+'\n'+o.title)}"></span>`}).join('');
     return `<div class="lane" data-k="${k}">${head}<div class="plot" aria-hidden="true">${med>=lo&&med<=hi&&mine.length>2?`<span class="med" style="left:${at(med).toFixed(2)}%" title="Median: ${fmt(med)} RON"></span>`:''}${dots}</div></div>`};
   const ticks=[];
   if(log)for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of [1,2,5]){const v=m*10**e;if(v>=lo&&v<=hi)ticks.push(v)}
@@ -636,6 +646,7 @@ function radar(d){
   return {lane,axis:`<div class="axis" aria-hidden="true">${ticks.map(v=>`<span style="left:${at(v).toFixed(2)}%">${fmt0(v)}</span>`).join('')}</div>`};
 }
 /** A dot and its row light up together; a click on the dot goes to the row. */
+const DOTS=new Set();  // dots already drawn: only a new one pops in
 const ptOf=u=>[...document.querySelectorAll('.pt')].find(p=>p.dataset.pt===u);
 $('rStats').addEventListener('pointerover',e=>{const p=e.target.closest('.pt');document.querySelectorAll('.item.at').forEach(x=>x.classList.remove('at'));if(p)ROWS.get(p.dataset.pt)?.el.classList.add('at')});
 $('rStats').addEventListener('click',e=>{const u=e.target.closest('.pt')?.dataset.pt, el=u&&ROWS.get(u)?.el;if(el){el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});el.classList.add('at');setTimeout(()=>el.classList.remove('at'),2500)}else if(u)snack('This offer is further down: press “Show more” or clear the filters.')});
@@ -660,7 +671,7 @@ function render(){
   const lm=d.limits||{}, asked=d.asked||d.query;
   if(lm.min||lm.max||lm.without?.length)dym+=`<div class="lims"><span>Only offers</span>${lm.min&&lm.max?`<b>${fmt0(lm.min)} – ${fmt0(lm.max)} RON</b>`:lm.max?`<b>up to ${fmt0(lm.max)} RON</b>`:lm.min?`<b>from ${fmt0(lm.min)} RON</b>`:''}${(lm.without||[]).map(w=>`<b>without “${esc(w)}”</b>`).join('')}<button type="button" class="hist" data-q="${esc(d.query)}">Remove the limits</button></div>`;
   if(d.corrected_from)dym+=`<div class="dym">Showing results for “<b>${esc(d.query)}</b>” (you typed “${esc(d.corrected_from)}”). <button type="button" data-exact="${esc(d.corrected_from)}">Search exactly “${esc(d.corrected_from)}”</button></div>`;
-  if((d.did_you_mean?.length||d.broader)&&d.type==='final')dym+=`<div class="dym">No exact match for “${esc(d.query)}”.${d.did_you_mean?.length?` Did you mean:<br>${d.did_you_mean.map(x=>`<button type="button" data-q="${esc(x)}">${esc(x)}</button>`).join('')}`:''}${d.broader?`<br><span style="color:var(--mut)">or</span> <button type="button" data-q="${esc(d.broader)}">Search more broadly: ${esc(d.broader)}</button>`:''}</div>`;
+  if((d.did_you_mean?.length||d.broader)&&d.type==='final')dym+=`<div class="dym">No exact match for “${esc(d.query)}”.${d.did_you_mean?.length?` Did you mean:<br>${d.did_you_mean.map(x=>`<button type="button" data-q="${esc(x)}">${esc(x)}</button>`).join('')}`:''}${d.broader?`${d.did_you_mean?.length?'<br><span style="color:var(--mut)">or</span>':'<br>'} <button type="button" data-q="${esc(d.broader)}">Search more broadly: ${esc(d.broader)}</button>`:''}</div>`;
   part('rDym',dym);
 
   // the toolbar stays in place; only its texts change
@@ -675,7 +686,7 @@ function render(){
   $('csvBtn').hidden=d.type!=='final'||!all.length; $('linkBtn').hidden=d.type!=='final'; $('watchBtn').hidden=d.type!=='final';
   $('watchBtn').classList.toggle('on',!!watched); $('watchTxt').textContent=watched?'Watching':'Watch price';
   part('rTags',tagsHtml(d));
-  part('rEmpty',list.length?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:!okS.length&&d.stores.length?'None of the stores answered this time. Try again in a few minutes.':d.hidden?.counts?.['outside your price range']?`${pl(d.hidden.counts['outside your price range'],'offer is','offers are')} outside this price range. <button type="button" class="hist" data-q="${esc(d.query)}">Show without limits</button>`:d.did_you_mean?.length||d.broader?'No matching offers.':`No matching offers. Try a shorter name${Object.keys(d.hidden?.counts||{}).length?' or see below what was hidden':''}.`}</div>`);
+  part('rEmpty',list.length||(dym.includes('No exact match')&&!filtered)?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:!okS.length&&d.stores.length?'None of the stores answered this time. Try again in a few minutes.':d.hidden?.counts?.['outside your price range']?`${pl(d.hidden.counts['outside your price range'],'offer is','offers are')} outside this price range. <button type="button" class="hist" data-q="${esc(d.query)}">Show without limits</button>`:d.did_you_mean?.length||d.broader?'No matching offers.':`No matching offers. Try a shorter name${Object.keys(d.hidden?.counts||{}).length?' or see below what was hidden':''}.`}</div>`);
   renderList(list,d);
   $('more').hidden=list.length>=all.length; $('more').textContent=`Show ${Math.min(+$('lim').value,all.length-list.length)} more`;
 
@@ -695,7 +706,7 @@ function render(){
   let h='';
   if(hn&&d.type==='final')h=`<details class="hidden"><summary>${pl(hn,'hidden result','hidden results')} — ${Object.entries(hc).map(([k,v])=>`${v} ${esc(v===1?k:PLURAL[k]||k)}`).join(', ')}</summary>`+
       (Object.keys(hc).length>1&&d.hidden.items.length?`<div class="hf"><button type="button" class="on" data-f="">All</button>${Object.entries(hc).map(([k,v])=>`<button type="button" data-f="${esc(k)}">${esc(k)} (${v})</button>`).join('')}</div>`:'')+
-      d.hidden.items.map(x=>`<div class="r" data-r="${esc(x.reason)}"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut)">· ${esc(x.store)}</span></a><b>${fmt(x.price)} RON</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(${esc(x.missing)})</span>`:''}${x.reason==='hidden by you'?` <button type="button" class="hist" data-unhide="${esc(x.url)}">Show again</button>`:''}</span></div>`).join('')+'</details>';
+      d.hidden.items.map(x=>`<div class="r" data-r="${esc(x.reason)}"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} <span style="color:var(--mut);margin-left:6px">${esc(x.store)}</span></a><b>${fmt(x.price)} RON</b><span class="why">${esc(x.reason)}${x.missing?` <span style="opacity:.75">(${esc(x.missing)})</span>`:''}${x.reason==='hidden by you'?` <button type="button" class="hist" data-unhide="${esc(x.url)}">Show again</button>`:''}</span></div>`).join('')+'</details>';
   part('rHidden',h);
 }
 $('optMore').onclick=e=>e.currentTarget.setAttribute('aria-expanded',document.querySelector('.opts').classList.toggle('open'));
@@ -930,7 +941,7 @@ function askTarget(w){
     <input id="wt" type="text" inputmode="decimal" autocomplete="off" placeholder="${w.best!=null?'now '+fmt(w.best):''}" value="${w.target??''}" style="width:100%">
     ${w.opts?.sh?adsBox(w.opts.new_ads):''}
     <p class="werr" id="we" role="alert"></p>
-    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="wsave">Save</button><button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
+    <div style="display:flex;align-items:center;gap:6px;margin-top:18px"><button class="btn" id="wsave">Save</button><button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
   $('wt').focus(); $('wt').select(); $('wcancel').onclick=closeModal;
   $('wf').onsubmit=async e=>{e.preventDefault();$('wsave').disabled=true;$('we').textContent='';
     try{await api('api/watches/'+w.id,{...post({target:$('wt').value.trim(),...($('wn')?{new_ads:$('wn').checked}:{})}),method:'PATCH'});closeModal();await loadWatches();$('watch').querySelector(`[data-t="${w.id}"]`)?.focus()}
@@ -943,7 +954,7 @@ function askWatch(q,existing){
     <input id="wt" type="text" inputmode="decimal" autocomplete="off" placeholder="${best?'e.g. '+Math.floor(best*0.9):''}" value="${existing?.target??''}" style="width:100%">
     ${$('sh').checked?adsBox(existing?.opts?.new_ads):''}
     <p class="werr" id="we" role="alert"></p>
-    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="wsave">${existing?'Save':'Watch'}</button>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:18px"><button class="btn" id="wsave">${existing?'Save':'Watch'}</button>
     ${existing?`<button type="button" class="ghost" id="wdel">Stop watching</button>`:''}<button type="button" class="ghost" id="wcancel">Cancel</button></div></form>`);
   $('wt').focus(); $('wcancel').onclick=closeModal;
   const act=async(b,busy,f)=>{const t=b.textContent;b.disabled=true;b.textContent=busy;$('we').textContent='';
