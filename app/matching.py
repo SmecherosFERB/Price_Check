@@ -133,6 +133,11 @@ def norm(text: str) -> str:
     text = re.sub(r"\b([a-z]+\d+[a-hj-z]?)(iii|ii|iv)\b", r"\1 \2", text)  # "A7IV" = "A7 IV" (not "R50V", another camera)
     text = re.sub(r"\btab s ?(\d{1,2})[.,](\d)\b", r"tab s \1p\2inch", text)  # "Galaxy Tab S 10.5" (2014) is not the Tab S10
     text = re.sub(r"\bms ?(\d{3}) ?c\b", r"ms \1", text)  # Stihl "MS 180C"
+    text = re.sub(r"\b(\d{2,3})(?:x| x )(\d{2,3})(?: ?cm\b)?(?![\d.]| ?(?:x|mm|gb))", r"\1x\2", text)  # "160 x 200 cm"
+    text = re.sub(r"\bframe (43|50|55|65|75|85)\b(?! ?inch)", r"frame \1inch", text)  # the sizes of the Samsung Frame TV
+    text = re.sub(r"\b(?:qe|ue|gq|tq)?(43|50|55|65|75|85)(ls\d\d\w*)", r"\1inch \2", text)  # "QE55LS03HW"
+    text = re.sub(r"\bsonicare (?:series )?(?:diamond ?clean )?(?:series )?(?=\d{4}\b)", "sonicare ", text)
+    text = re.sub(r"\bactive noise cancell?(?:ing|ation)\b", "anc", re.sub(r"\bnuc(?=\d)", "nuc ", text))
     text = re.sub(r"\bmagnificas\b", "magnifica s", re.sub(r"\bde\W?longhi\b", "delonghi", text))
     text = re.sub(r"\b([dhtu][a-z]{2}\d{3})(?:z[a-z]{0,2}|r[a-z]{1,2})\b", r"\1", text)  # Makita "DDF485Z": the same tool, without batteries
     if "xiaomi" in text and re.search(r"\bscooter\b|\btrotinet", text):  # "Xiaomi Electric Scooter 4 Pro", "Trotineta Xiaomi Mi 4 Pro"
@@ -293,7 +298,7 @@ def has_digit(tok: str) -> bool:
 
 def is_spec(tok: str) -> bool:
     """"55inch", "256gb", "9kg": a specification, not a model."""
-    return bool(re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE, tok))
+    return bool(re.fullmatch(r"\d+(?:p\d)?" + UNIT_RE + r"|\d{2,3}x\d{2,3}", tok))
 
 
 # "televizor lg oled 55", "monitor dell 27": the number is the screen size, not part of the model name
@@ -501,6 +506,10 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
         at = next(i for i, w in enumerate(words) if w in ("dock", "docking"))
         if words[at - 1] not in WITH_WORDS and at < next((i for i, w in enumerate(words) if w in qwords), 0):  # "iVANKY Gaming Dock ROG Ally"
             return True
+    if "saltea" in qwords and not {"pat", "topper"} & qwords and {"pat", "topper", "protectie", "cearceaf", "somiera"} & set(words[:2]):
+        return True
+    if words[:2] == ["screen", "guard"]:
+        return True
     if {"synology", "qnap"} & qwords and {"memorie", "ram", "hdd", "sertar", "caddy", "tray"} & set(words[:2]):
         return True
     if re.search(r"\bplaca (?:cu )?(?:conector|mufa|incarcare)\b", " ".join(words)) and not {"placa", "conector"} & qwords:
