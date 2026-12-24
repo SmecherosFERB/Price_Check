@@ -547,3 +547,25 @@ def test_another_maker_is_not_the_searched_brand():
                      ("Casti Galaxy Buds 3 compatibile iPhone", "samsung galaxy buds 3"), ("Redmi Note 14 8/256", "xiaomi redmi note 14"),
                      ("Consola Xbox Series X 1TB", "microsoft xbox series x"), ("Casti WH-1000XM5 negre", "sony wh-1000xm5")):
         assert ok(title, q), title
+
+
+def test_set_numbers_sizes_and_unnamed_laptops():
+    import matching as m
+    ok = lambda title, q: m.reject_reason(title, q, False) is None
+    assert ok("LEGO Technic Ferrari Daytona SP3 42143 – complet", "lego 42143")
+    assert not ok("LEGO Technic Bugatti Chiron 42083", "lego 42143")
+    assert ok("Pampers active baby pants nr 4", "pampers 4") and ok("Scutec Chilotel de noapte Pampers Night, marimea 4, 9 - 15 kg", "pampers 4")
+    assert not ok("Pampers Premium Care Pants nr. 3 (6-11 kg)", "pampers 4") and not ok("Servetele Pampers, 4 x 80 bucati", "pampers 4")
+    assert not ok("ASUS G16 I9 14900HX + RTX 5070 | 32GB RAM | 1T SSD | QHD 240Hz", "rtx 5070")
+    assert ok("Placa Video MSI GeForce RTX 5070 VENTUS 2X OC 12GB", "rtx 5070")
+
+
+def test_a_category_said_twice_is_shown_once():
+    import json
+    import stores
+    page = lambda name: '<script type="application/ld+json">' + json.dumps({"@type": "ItemList", "itemListElement": [
+        {"@type": "Product", "name": n, "url": f"https://x.ro/{i}", "offers": {"price": 100 + i}} for i, n in enumerate((name, "Alt produs oarecare"))]}) + "</script>"
+    first = lambda name: stores.parse_store("generic", page(name), "https://x.ro/")[0]["title"]
+    assert first("Smartwatch Smartwatch Garmin Fenix 8") == "Smartwatch Garmin Fenix 8"
+    assert first("Friteuza cu aer cald Friteuza cu aer cald Philips XXL") == "Friteuza cu aer cald Philips XXL"
+    assert first("Smart Smartwatch Garmin") == "Smart Smartwatch Garmin"

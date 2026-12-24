@@ -940,6 +940,9 @@ def is_json(platform: str) -> bool:
     return PLATFORMS.get(platform, {}).get("json", False)
 
 
+TWICE = re.compile(r"(\S.{3,60}?) \1(?= \S)", re.I)
+
+
 def parse_store(platform: str, body: str, url: str) -> list[dict]:
     """The platform parser, and if it finds nothing in an HTML page, the generic parser."""
     cfg = PLATFORMS.get(platform) or PLATFORMS["generic"]
@@ -952,5 +955,9 @@ def parse_store(platform: str, body: str, url: str) -> list[dict]:
             continue
         if i.get("image") and not _is_web_link(i["image"]):
             i["image"] = None
+        # some stores put the category before a name that already starts with it: "Smartwatch Smartwatch Garmin"
+        title = " ".join(str(i["title"]).split())
+        twice = TWICE.match(title)
+        i["title"] = title[twice.end(1) + 1:] if twice else title
         out.append(i)
     return out

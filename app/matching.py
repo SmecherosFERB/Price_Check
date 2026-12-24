@@ -373,6 +373,9 @@ def is_variant_word(w: str) -> bool:
     return w in VARIANT_WORDS or w in ROMAN or w in SUFFIX_WORDS or (len(w) == 1 and w.isalpha())
 
 
+SIZE_WORDS = {"marimea", "marime", "masura", "nr", "numarul", "numar", "size"}
+
+
 def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool:
     if _group_in_title(words, group, qwords):
         return True
@@ -384,6 +387,10 @@ def group_in_title(words: list[str], group: list[str], qwords: set[str]) -> bool
                 return True
             if not (re.fullmatch(r"\d{1,2}e?", w) or w in VARIANT_WORDS or w == group[0]):
                 break
+    # sizes: "pampers 4" finds "Pampers Active Baby marimea 4", "Pampers Pants nr. 4"
+    if len(group) == 2 and re.fullmatch(r"\d{1,2}", group[1]) and any(w.startswith(group[0]) for w in words) and any(
+            a in SIZE_WORDS and b == group[1] or b == "nr" + group[1] for a, b in zip([""] + words, words)):
+        return True
     # "HyperX Cloud 3" = "Cloud III"
     if len(group) == 2 and (group[1] in ROMAN_DIGITS or group[1] in ROMAN_DIGITS.values()) and not has_digit(group[0]):
         other = ROMAN_DIGITS.get(group[1]) or next(d for d, r in ROMAN_DIGITS.items() if r == group[1])
@@ -553,6 +560,8 @@ def is_whole_computer(title: str, query: str) -> bool:
     if any(w in COMPONENT_LEAD for w in [w for w in words if w not in LEAD_WORDS][:2]):
         return False  # "Memorie laptop Corsair DDR5"
     computer = next((i for i, w in enumerate(words) if w in COMPUTER_WORDS), None)
+    if computer is None and {"ram", "ssd"} <= set(words) and not {"ram", "ssd"} & set(nq.split()):
+        return True  # "ASUS G16 i9 14900HX + RTX 5070, 32GB RAM, 1TB SSD" is a laptop, even if it does not say so
     if computer is None or re.search(r"\b(pentru|din|for) (pc|laptop|desktop|calculator)\b", nt):
         return False
     # "Laptop ... RTX 4060" is a laptop, "RTX 4060 testata pe PC" is the card
@@ -818,7 +827,7 @@ CATEGORY_WORDS = {"telefon", "telefoane", "smartphone", "mobil", "casti", "lapto
 BRANDS = {"apple", "samsung", "xiaomi", "huawei", "honor", "oppo", "realme", "oneplus", "motorola", "nokia", "google",
           "sony", "microsoft", "nintendo", "lenovo", "asus", "acer", "dell", "hp", "msi", "gigabyte", "logitech", "razer",
           "canon", "nikon", "fujifilm", "panasonic", "gopro", "dji", "garmin", "philips", "jbl", "bose", "sennheiser",
-          "lg", "tcl", "hisense", "dyson", "bosch", "anker", "huawei", "vivo", "nothing", "lensbaby"}
+          "lg", "tcl", "hisense", "dyson", "bosch", "anker", "vivo", "nothing", "lensbaby", "lego"}
 
 
 # product lines that tell the brand by themselves: "Galaxy S24" for "samsung galaxy s24"
