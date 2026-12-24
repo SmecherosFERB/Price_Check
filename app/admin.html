@@ -309,8 +309,8 @@ function drawStores(){
     b.classList.toggle('on',b.dataset.k===KIND);b.textContent=b.textContent.replace(/ \(\d+\)$/,'')+` (${n})`;b.onclick=()=>{KIND=b.dataset.k;drawStores()}});
   $('storeRows').innerHTML=list.map(s=>`<tr data-id="${esc(s.id)}">
     <td><label class="sw"><input type="checkbox" class="en" aria-label="Search ${esc(s.name)}" ${s.enabled?'checked':''}><span></span></label></td>
-    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">added</span>'}
-      <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" ${s.platform==='feed'?'><a href="#add">product list</a>':`title="${esc(s.search_url)}">${esc(s.search_url)}`}</div></td>
+    <td><span class="dot" style="background:${esc(s.color)}"></span><b>${esc(s.name)}</b> ${s.kind==='sh'?'<span class="tag">second hand</span>':''} ${s.comparator?'<span class="tag">comparator</span>':''} ${s.builtin?'':'<span class="tag">added</span>'} ${s.list?'<a class="tag" href="#add" title="Searched in its product list, not on its site">product list</a>':''}
+      <div class="mut" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" ${s.platform==='feed'?'>only through its list':`title="${esc(s.search_url)}">${esc(s.search_url)}`}</div></td>
     <td><span class="mut">${esc(PLAT[s.platform]||s.platform)}</span></td>
     <td>${stateTag(s)}</td>
     <td class="mut">${s.last_checked?ago(s.last_checked):'not tested yet'}${s.avg_seconds?', '+s.avg_seconds.toFixed(1)+'s':''}${s.ok_count+s.err_count?`<i class="br"></i>${s.ok_count} ok, ${pl(s.err_count,'error','errors')}`:''}${s.asked?`<i class="br"></i><span title="Searches in which this store really had the searched product"${s.asked>=20&&!s.useful?' style="color:var(--warn)"':''}>found it in ${s.useful} of ${s.asked}</span>`:''}</td>
@@ -333,7 +333,7 @@ async function testStore(id,btn){
       ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} RON</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
       ${r.list?`<p class="mut">Searched in the store's product list, not on its site.</p>`:`<div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b>${r.protection?' · protection: <b>'+esc(r.protection)+'</b>':''} · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · page title: <i>${esc(r.page_title||'—')}</i><br>
         <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>`}
-      ${r.hint?`<div class="alert">${esc(r.hint)}. It may work from your home server; if not, turn the store off — its offers often show up through ShopMania too.</div>`:''}
+      ${r.hint?`<div class="alert">${esc(r.hint)}. It may work from your home server. If not, <a href="#add">add its product list</a>, or turn the store off: its offers often show up through ShopMania too.</div>`:''}
       ${r.found||r.list?'':(r.hint?'':'<p class="mut">No products found. Check the search address (open the link above) or try the “Generic” platform.</p>')}
       <div class="actions" style="margin-top:12px"><button class="ghost" onclick="closeModal()">Close</button></div>`;
     openModal();

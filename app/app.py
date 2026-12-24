@@ -1276,7 +1276,8 @@ async def admin_password(body: dict = Body(...)):
 @app.get("/api/admin/stores", dependencies=[Depends(require_admin)])
 async def admin_stores():
     now = time.time()
-    return {"stores": [{**s, "paused": (s["cooldown_until"] or 0) > now} for s in db.stores()],
+    lists = {f["store_id"] for f in feeds.everything() if f["count"]}
+    return {"stores": [{**s, "paused": (s["cooldown_until"] or 0) > now and s["id"] not in lists, "list": s["id"] in lists} for s in db.stores()],
             "platforms": {k: v["label"] for k, v in PLATFORMS.items()}}
 
 
