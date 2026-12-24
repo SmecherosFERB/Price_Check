@@ -637,3 +637,10 @@ def test_one_earbud_and_what_only_fits_the_model():
     assert reject_reason("Casca dreapta Airpods 4", "casca dreapta airpods 4", False) is None
     assert reject_reason("Aparat de Maruntit 3-in-1 Bosch MUZ45XCG1 Compatibil cu Robotii de Bucatarie MUM4 si MUM5", "robot bucatarie bosch mum5", False)
     assert reject_reason("Robot de bucatarie Bosch MUM5 compatibil cu accesorii MUZ5", "robot bucatarie bosch mum5", False) is None
+
+
+def test_a_title_with_every_brand_has_no_price_of_its_own():
+    from matching import lists_models
+    assert lists_models("Vând cuptor cu microunde Samsung LG Beko Alaska Candy Heinner Whirlpool", "cuptor cu microunde samsung")
+    assert not lists_models("Cuptor cu microunde Samsung GE83X, 23 l, 800W", "cuptor cu microunde samsung")
+    assert not lists_models("Ceas Samsung Galaxy Watch 7 44mm compatibil Huawei Xiaomi Oppo Honor", "samsung galaxy watch 7")

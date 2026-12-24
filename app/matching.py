@@ -612,6 +612,11 @@ def lists_models(title: str, query: str) -> bool:
     words = norm(title).split()
     if "schimb" in words:
         words = words[:words.index("schimb")]
+    # "Cuptor cu microunde Samsung LG Beko Candy Whirlpool": one price for every brand
+    makers = BRANDS | OTHER_BRANDS | {"beko", "arctic", "candy", "whirlpool", "heinner", "indesit", "gorenje", "zanussi", "hotpoint", "siemens", "miele"}
+    own = next((i for i, w in enumerate(words) if w in {"compatibil", "compatibila", "pentru", "cu"} and i > 4), len(words))
+    if makers & set(norm(query).split()) and len(makers & set(words[:own])) >= 4:
+        return True
     for line in PRODUCT_LINES & set(norm(query).split()):  # "iPhone12 Pro Max iPhone 14 15"
         named = set(re.findall(rf"\b{line} ?(\d{{1,2}})\b", " ".join(words)))
         if len(named) >= 2 and not SYNONYMS["husa"] & set(words):
