@@ -266,7 +266,8 @@ details.hidden .r a{text-decoration:none}
       <label class="chip x">Sort <select id="sort">
         <option value="price">price: low to high</option><option value="price_desc">price: high to low</option><option value="relevance">best match</option>
         <option value="discount">discount</option><option value="store">store</option></select></label>
-      <button type="button" class="star x" id="csvBtn" hidden title="Download the offers as a CSV file (Excel)"><svg viewBox="0 0 16 16"><path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>CSV</button>
+      <button type="button" class="star x" id="linkBtn" aria-label="Copy link" hidden title="Copy a link to this search, with its options and filters"><svg viewBox="0 0 16 16"><path d="M6.5 9.5 9.5 6.5M7 4.5l1.3-1.3a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.3 1.3a2.8 2.8 0 0 1-4-4L5 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="star x" id="csvBtn" aria-label="Download CSV" hidden title="Download the offers as a CSV file (Excel)"><svg viewBox="0 0 16 16"><path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="star" id="watchBtn" hidden><svg viewBox="0 0 16 16"><path d="M8 2.2l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 10.9l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span id="watchTxt">Watch price</span></button></div>
     <div id="rTags"></div><div id="rEmpty"></div><div class="list" id="rList" hidden></div>
     <button type="button" class="star morebtn" id="more" hidden></button><div id="rMore"></div><div id="rHidden"></div>
@@ -335,7 +336,9 @@ async function loadConfig(){
 }
 /** A value set in the admin may not be among the choices: add it. */
 function setSelect(sel,v){sel.value=String(v);if(!sel.value){sel.add(new Option(v,v));sel.value=String(v)}}
-function saveOpts(){LS.set('opts',{per:+$('per').value,lim:+$('lim').value,instock:$('instock').checked,refurb:$('refurb').checked,acc:$('acc').checked,sh:$('sh').checked,shops:$('shopsOn').checked})}
+/** Options changed by hand replace those of the opened link. */
+function plainUrl(){const q=queryInUrl();if(q&&new URLSearchParams(location.search).size>1)history.replaceState(null,'','?q='+encodeURIComponent(q))}
+function saveOpts(){plainUrl();LS.set('opts',{per:+$('per').value,lim:+$('lim').value,instock:$('instock').checked,refurb:$('refurb').checked,acc:$('acc').checked,sh:$('sh').checked,shops:$('shopsOn').checked})}
 const storeRow=s=>`<span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}
       ${s.comparator?'<span class="tag">comparator</span>':''}${s.paused?'<span class="tag" title="It refused our last requests, so we leave it alone for a while">paused</span>':''}${s.verified?'':'<span class="tag" title="Not yet tested from your server">untested</span>'}`;
 /** One of the two lists of sites. An empty selection means all of them. */
@@ -355,11 +358,11 @@ function sitesPop(pop,count,sites,get,set,head,presets){
   draw();
 }
 function renderShPop(){
-  sitesPop($('shPop'),$('shCount'),SH,()=>shSelected,s=>{shSelected=s;LS.set('shStores',[...s])},
+  sitesPop($('shPop'),$('shCount'),SH,()=>shSelected,s=>{plainUrl();shSelected=s;LS.set('shStores',[...s])},
     '<div class="hint">Second-hand ad sites. They are searched only when the Second hand switch is on.</div>',[['All',()=>[]]]);
 }
 function renderStoresPop(){
-  sitesPop($('storesPop'),$('storesCount'),STORES,()=>selected,s=>{selected=s;LS.set('stores',[...s])},'',
+  sitesPop($('storesPop'),$('storesCount'),STORES,()=>selected,s=>{plainUrl();selected=s;LS.set('stores',[...s])},'',
     [['All',()=>[]],['Stores only (no comparators)',()=>STORES.filter(s=>!s.comparator).map(s=>s.id)]]);
 }
 const POPS=[['storesSites','storesPop'],['shSites','shPop']];
@@ -439,7 +442,7 @@ async function run({push=true,quiet=false}={}){
   if(!$('shopsOn').checked&&!$('sh').checked){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');note('<div class="empty">Stores and Second hand are both off. Turn on at least one of them to search.</div>');return}
   $('q').blur(); document.body.classList.add('results'); addRecent(q); document.title=`${q} — PretRadar`;
   const url='?q='+encodeURIComponent(q);
-  if(location.search!==url)history[push?'pushState':'replaceState'](null,'',url);
+  if(queryInUrl()!==q)history[push?'pushState':'replaceState'](null,'',url);
   if(q!==state.q){Object.assign(state,{filter:'',pmin:'',pmax:'',kind:'all',tags:{}})}  // filters belong to the product searched
   quiet=quiet&&!!state.data&&q===state.q;
   if(!quiet)Object.assign(state,{q,data:null,more:0,hf:''});
@@ -606,7 +609,7 @@ function render(){
   for(const [id,k] of [['flt','filter'],['pmin','pmin'],['pmax','pmax']]){if($(id).value!==state[k])$(id).value=state[k]}
   ['pmin','pmax'].forEach(id=>{$(id).classList.toggle('bad',range.bad);$(id).setAttribute('aria-invalid',range.bad)});
   $('rerr').hidden=!range.bad; $('clr').hidden=!filtered; $('kindChip').hidden=!hasSh; $('kindSel').value=state.kind; $('sort').value=state.sort;
-  $('csvBtn').hidden=d.type!=='final'||!all.length; $('watchBtn').hidden=d.type!=='final';
+  $('csvBtn').hidden=d.type!=='final'||!all.length; $('linkBtn').hidden=d.type!=='final'; $('watchBtn').hidden=d.type!=='final';
   $('watchBtn').classList.toggle('on',!!watched); $('watchTxt').textContent=watched?'Watching':'Watch price';
   part('rTags',tagsHtml(d));
   part('rEmpty',list.length?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:!okS.length&&d.stores.length?'None of the stores answered this time. Try again in a few minutes.':d.hidden?.counts?.['outside your price range']?`${pl(d.hidden.counts['outside your price range'],'offer is','offers are')} outside this price range. <button type="button" class="hist" data-q="${esc(d.query)}">Show without limits</button>`:d.did_you_mean?.length||d.broader?'No matching offers.':`No matching offers. Try a shorter name${Object.keys(d.hidden?.counts||{}).length?' or see below what was hidden':''}.`}</div>`);
@@ -648,6 +651,7 @@ $('out').addEventListener('click',e=>{
   else if(b.id==='more'){state.more+=+$('lim').value;render()}
   else if(b.id==='watchBtn'){const a=state.data.asked;askWatch(a,WATCHES.find(w=>w.q.toLowerCase()===a.toLowerCase()))}
   else if(b.id==='csvBtn')downloadCsv();
+  else if(b.id==='linkBtn')copyLink();
   else if(b.dataset.tag){const {tag,v}=b.dataset;if(state.tags[tag]===v)delete state.tags[tag];else state.tags[tag]=v;state.more=0;render();[...$('rTags').querySelectorAll('button')].find(x=>x.dataset.v===v)?.focus()}
   else if(b.classList.contains('xbtn')&&o)hideOffer(o);
   else if(b.dataset.unhide){const h=state.data.hidden.items.find(x=>x.url===b.dataset.unhide);if(h)hideOffer(h,true)}
@@ -676,6 +680,38 @@ async function hideOffer(o,undo=false){
   try{await api(undo?'api/unhide':'api/hide',post({q,url:o.url,title:o.title,store:o.store}))}catch(e){snack(e.message);return}
   if(state.data?.query===q)run({push:false,quiet:true});
   if(undo)snack('The offer is shown again.'); else snack('Offer hidden from this search.','Undo',()=>hideOffer(o,true));
+}
+// ---------- link to a search, with its options and filters ----------
+const LINK_CHECKS={acc:'acc',refurb:'refurb',stock:'instock',sh:'sh',shops:'shopsOn'}, LINK_FILTERS=['kind','filter','pmin','pmax','sort'];
+function searchLink(){
+  const p=new URLSearchParams({q:state.q,per:$('per').value});
+  for(const [k,id] of Object.entries(LINK_CHECKS))p.set(k,$(id).checked?1:0);
+  if($('shopsOn').checked&&selected.size)p.set('in',[...selected].join(','));
+  if($('sh').checked&&shSelected.size)p.set('shin',[...shSelected].join(','));
+  for(const k of LINK_FILTERS)if(state[k]&&state[k]!=='all')p.set(k,state[k]);
+  for(const [k,v] of Object.entries(state.tags))p.set('t_'+k,v);
+  return location.origin+location.pathname+'?'+p;
+}
+/** Use the options of an opened link, for this visit only: the ones kept in the browser stay as they are. */
+function applyLink(){
+  const p=new URLSearchParams(location.search); if(p.size<2)return;
+  for(const [k,id] of Object.entries(LINK_CHECKS))if(p.has(k))$(id).checked=p.get(k)==='1';
+  if(/^\d{1,3}$/.test(p.get('per')||''))setSelect($('per'),+p.get('per'));
+  const ids=(k,list)=>new Set((p.get(k)||'').split(',').filter(id=>list.some(s=>s.id===id)));
+  if(p.has('per')||p.has('in'))selected=ids('in',STORES); if(p.has('per')||p.has('shin'))shSelected=ids('shin',SH);
+  const num=v=>/^\d+(\.\d+)?$/.test(v||'')?v:'';
+  Object.assign(state,{q:queryInUrl().trim().replace(/\s+/g,' '),filter:(p.get('filter')||'').slice(0,80),pmin:num(p.get('pmin')),pmax:num(p.get('pmax')),
+    kind:['shop','sh'].includes(p.get('kind'))?p.get('kind'):'all',sort:Object.hasOwn(SORTS,p.get('sort')||'')?p.get('sort'):state.sort,
+    tags:Object.fromEntries(Object.keys(TAG_NAMES).filter(k=>p.get('t_'+k)).map(k=>[k,p.get('t_'+k).slice(0,20)]))});
+  syncChips(); renderStoresPop(); renderShPop();
+}
+async function copyLink(){
+  const url=searchLink();
+  try{await navigator.clipboard.writeText(url);snack('Link copied, with the options and filters.')}
+  catch{  // browsers allow copying only on https or localhost
+    openModal('Link to this search',`<p style="color:var(--mut)">It opens the same search, with the same options and filters. Press Ctrl+C to copy it.</p><input id="lk" type="text" readonly value="${esc(url)}" style="width:100%" aria-label="Link">`);
+    $('lk').focus();$('lk').select();
+    try{if(document.execCommand('copy')){closeModal();snack('Link copied, with the options and filters.')}}catch{}}
 }
 function downloadCsv(){
   const rows=[['Store','Product','Price (RON)','Old price','Stock','Seller','Link'],...shownList.map(o=>[o.store,o.title,o.price,o.old_price??'',o.stock??'',o.seller??'',o.url])];
@@ -806,7 +842,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeModal();togglePop(null)}
   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)&&!$('modal').classList.contains('open')){e.preventDefault();$('q').focus();$('q').select()}});
 const queryInUrl=()=>(new URLSearchParams(location.search).get('q')||'').slice(0,120);
-addEventListener('popstate',()=>{closeModal();const q=queryInUrl();if(q){$('q').value=q;run({push:false})}else home()});
+addEventListener('popstate',()=>{closeModal();const q=queryInUrl();if(q){applyLink();$('q').value=q;run({push:false})}else home()});
 async function loadQuick(){
   const rec=recent().slice(0,6), pop=((await api('api/suggest?q=').catch(()=>({}))).popular||[]).filter(p=>!rec.includes(p)).slice(0,6);
   if(state.data||ctrl)return;
@@ -816,7 +852,7 @@ async function loadQuick(){
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(b)pick(b.dataset.q)};
 async function start(){
   try{await loadConfig()}catch(e){clearOut();note(`<div class="empty">${esc(e.message)}<br><button type="button" class="star" id="again" style="margin-top:12px">Try again</button></div>`);$('again').onclick=()=>{note('');start()};return}
-  loadWatches(); const q=queryInUrl(); if(q){$('q').value=q;run({push:false})}else loadQuick();
+  loadWatches(); const q=queryInUrl(); if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
 }
 start();
 </script>
