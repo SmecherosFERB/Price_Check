@@ -892,3 +892,9 @@ def test_another_form_of_a_word_is_not_a_typo(query, fixed):
 ])
 def test_what_only_comes_with_another_product(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_a_projector_with_android_tv_is_not_a_tv():
+    assert reject_reason("Benq GV50 Videoproiector 500 Lumeni Android TV Alb", "tv android", False) == "accessory"
+    assert reject_reason("Televizor TCL 32S4K QLED Android TV", "tv android", False) is None
+    assert reject_reason("Videoproiector portabil Xgimi Android TV", "videoproiector android tv", False) is None

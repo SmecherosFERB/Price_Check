@@ -765,6 +765,9 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if at >= 2 and words[at - 1] == "cu" and words[0] not in MAY_COME_WITH and not has_digit(qn[0]) \
             and not (qwords | {s for w in qwords for s in SYNONYMS.get(w, ())}) - {"aer", "apa", "auto"} & set(words[:at - 1]):
         return True
+    if {"tv", "televizor", "televizoare"} & qwords and not {"proiector", "videoproiector", "box", "stick"} & qwords \
+            and {"proiector", "videoproiector"} & set(words) and "televizor" not in words[:3]:
+        return True  # "Videoproiector ... Android TV"
     if "webcam" in qwords and words[:1] and words[0] in {"monitor", "laptop", "sistem", "tableta"} - qwords:
         return True  # "Monitor Dell 23.8inch Webcam"
     if {"carcasa", "sursa"} & qwords and (words[:1] and words[0] in {"sistem", "calculator", "desktop"} - qwords or words[:2] == ["pc", "gaming"]):
