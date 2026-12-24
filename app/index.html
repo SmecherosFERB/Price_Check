@@ -170,7 +170,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .price b{font-size:21px;font-weight:700;letter-spacing:-.6px}.price small{color:var(--mut);margin-left:4px;font-size:12.5px;font-weight:500}
 .item.best .price b{color:var(--good)}
 .price .from{font-size:12px;color:var(--mut);margin-right:5px}
-.old{color:var(--faint);font-size:12.5px}.old s{margin-right:5px}.old em{font-style:normal;color:var(--good);font-weight:650}
+.old{color:var(--faint);font-size:12.5px}.old s{margin-right:5px}.old.ulow{color:var(--good);font-weight:600}.old em{font-style:normal;color:var(--good);font-weight:650}
 .hist:hover{color:var(--txt)}.empty .hist{font-size:inherit}
 .morebtn{display:flex;margin:14px auto 0}
 .ract{display:inline-flex;align-items:center;gap:10px;white-space:nowrap}
@@ -301,7 +301,7 @@ details.hidden .r a{text-decoration:none}
       <span class="rerr" id="rerr" role="alert" hidden>Minimum is higher than maximum</span>
       <label class="chip x" id="kindChip" hidden>Show <select id="kindSel"><option value="all">all</option><option value="shop">stores</option><option value="sh">second hand</option></select></label>
       <label class="chip x">Sort <select id="sort">
-        <option value="price">price: low to high</option><option value="total" hidden disabled>price with delivery</option><option value="price_desc">price: high to low</option><option value="relevance">best match</option>
+        <option value="price">price: low to high</option><option value="total" hidden disabled>price with delivery</option><option value="unit" hidden disabled>price per unit</option><option value="price_desc">price: high to low</option><option value="relevance">best match</option>
         <option value="discount">discount</option><option value="store">store</option></select></label>
       <button type="button" class="star x" id="linkBtn" aria-label="Copy link" hidden title="Copy a link to this search, with its options and filters"><svg viewBox="0 0 16 16"><path d="M6.5 9.5 9.5 6.5M7 4.5l1.3-1.3a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.3 1.3a2.8 2.8 0 0 1-4-4L5 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="star x" id="csvBtn" aria-label="Download CSV" hidden title="Download the offers as a CSV file (Excel)"><svg viewBox="0 0 16 16"><path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -539,7 +539,9 @@ const disc=o=>o.old_price&&o.old_price>o.price?(1-o.price/o.old_price)*100:0;
 /** What delivery adds to an offer: null when the cost of that store is not filled in (Admin > Stores > Edit). */
 let DELIV={};
 const delivery=o=>{const s=DELIV[o.store_id];return !s?null:s.free_from!=null&&o.price>=s.free_from?0:s.delivery};
+const PER={pc:'piece',kg:'kg',l:'litre'};
 const SORTS={
+  unit:(a,b)=>a.out_of_stock-b.out_of_stock||(a.unit?.price??1e9)-(b.unit?.price??1e9)||a.price-b.price,
   total:(a,b)=>a.out_of_stock-b.out_of_stock||(a.price+(delivery(a)||0))-(b.price+(delivery(b)||0)),
   price:(a,b)=>a.out_of_stock-b.out_of_stock||a.price-b.price,
   price_desc:(a,b)=>a.out_of_stock-b.out_of_stock||b.price-a.price,
@@ -597,6 +599,7 @@ function rowHtml(o,d){
           ${o.stock&&!o.out_of_stock?`<span>${esc(o.stock)}</span>`:''}${o.seller?`<span>${esc(o.seller)}</span>`:''}<span class="ract">${o.sh?`<button type="button" class="dbtn" aria-expanded="${OPEN.has(o.url)}" title="Show or hide the full description of the ad">Description<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}<button type="button" class="xbtn sv" aria-pressed="${SAVED.has(o.url)}" title="Keep this offer on the first page">${SAVED.has(o.url)?'Saved':'Save'}</button><button type="button" class="xbtn" title="Not the product you search for? Hide this offer from this search, from now on" aria-label="Hide this offer: ${esc(o.title)}">Hide</button></span></div></div>
       <div class="price"><div>${o.price_from?'<span class="from">from</span>':''}<b>${fmt(o.price)}</b><small>RON</small>
         ${dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
+        ${o.unit?`<div class="old${o.unit.price===d.unitLow?' ulow':''}" title="${fmt(o.price)} RON for ${o.unit.size} ${o.unit.per==='pc'?'pieces':o.unit.per}">${fmt(o.unit.price)} / ${PER[o.unit.per]}</div>`:''}
         ${delivery(o)!=null?`<div class="old">${delivery(o)?`${fmt(o.price+delivery(o))} with delivery`:'free delivery'}</div>`:''}
         ${h?`<button type="button" class="hist">30 days: ${fmt(h.min)} – ${fmt(h.max)}</button>`:''}
         ${o.price_from&&/shopmania\.ro\/.+\/p-/.test(o.url)?`<button type="button" class="hist offs">See ${esc((o.seller||'').replace(' on ShopMania',''))||'the offers'}</button>`:''}</div>
@@ -688,7 +691,10 @@ function render(){
   $('cnt').textContent=list.length<all.length?`${list.length} of ${all.length} offers shown`:pl(all.length,'offer shown','offers shown')+(filtered&&d.total>all.length?` (of ${d.total})`:'');
   for(const [id,k] of [['flt','filter'],['pmin','pmin'],['pmax','pmax']]){if($(id).value!==state[k])$(id).value=state[k]}
   ['pmin','pmax'].forEach(id=>{$(id).classList.toggle('bad',range.bad);$(id).setAttribute('aria-invalid',range.bad)});
-  $('rerr').hidden=!range.bad; $('clr').hidden=!filtered; $('kindChip').hidden=!hasSh; $('kindSel').value=state.kind; $('sort').value=state.sort;
+  $('rerr').hidden=!range.bad; $('clr').hidden=!filtered; $('kindChip').hidden=!hasSh; $('kindSel').value=state.kind; 
+  const units=d.offers.filter(o=>o.unit&&!o.out_of_stock&&!o.suspect), byUnit=$('sort').querySelector('[value=unit]');
+  byUnit.hidden=byUnit.disabled=!units.length; d.unitLow=Math.min(...units.map(o=>o.unit.price)); if(units.length)byUnit.textContent='price per '+PER[units[0].unit.per];
+  $('sort').value=state.sort==='unit'&&!units.length?'price':state.sort;
   $('csvBtn').hidden=d.type!=='final'||!all.length; $('linkBtn').hidden=d.type!=='final'; $('watchBtn').hidden=d.type!=='final';
   $('watchBtn').classList.toggle('on',!!watched); $('watchTxt').textContent=watched?'Watching':'Watch price';
   part('rTags',tagsHtml(d));
@@ -744,7 +750,7 @@ $('out').addEventListener('click',e=>{
     b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
     $('rHidden').querySelectorAll('.r').forEach(r=>r.style.display=!b.dataset.f||r.dataset.r===b.dataset.f?'':'none')}
 });
-$('sort').onchange=e=>{state.sort=e.target.value;LS.set('sort',state.sort);render()};
+$('sort').onchange=e=>{state.sort=e.target.value;if(state.sort!=='unit')LS.set('sort',state.sort);render()};
 $('kindSel').onchange=e=>{state.kind=e.target.value;state.more=0;render()};
 $('flt').oninput=()=>{state.filter=$('flt').value;state.more=0;render()};
 ['pmin','pmax'].forEach(id=>{const el=$(id);
@@ -822,7 +828,7 @@ async function copyLink(){
     try{if(document.execCommand('copy')){closeModal();snack('Link copied, with the options and filters.')}}catch{}}
 }
 function downloadCsv(){
-  const rows=[['Store','Product','Price (RON)','Delivery','Old price','Stock','Seller','Location','Condition','Link'],...shownList.map(o=>[o.store,o.title,o.price,delivery(o)??'',o.old_price??'',o.stock??'',o.seller??'',o.location??'',o.sh_state??'',o.url])];
+  const rows=[['Store','Product','Price (RON)','Delivery','Per unit','Old price','Stock','Seller','Location','Condition','Link'],...shownList.map(o=>[o.store,o.title,o.price,delivery(o)??'',o.unit?`${o.unit.price} / ${PER[o.unit.per]}`:'',o.old_price??'',o.stock??'',o.seller??'',o.location??'',o.sh_state??'',o.url])];
   const cell=v=>{let t=String(v);if(typeof v==='string'&&/^[=+\-@\t]/.test(t))t="'"+t;return `"${t.replace(/"/g,'""')}"`};  // a title must not run as an Excel formula
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download=`pretradar-${state.data.query.replace(/\W+/g,'-')}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);

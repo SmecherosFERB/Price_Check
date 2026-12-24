@@ -27,6 +27,7 @@ from limits import limit_reason, outside, split_limits, with_limits
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock,
                       is_refurbished, lists_models, missing_group, model_name, names_a_model, often_copied, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, variant_tags, word_set)
+from units import add_unit_prices
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
 
@@ -603,6 +604,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         if top:
             split[kind] = {"url": top["url"], "price": top["price"], "offers": len(mine),
                            "median": statistics.median([o["price"] for o in mine if not o["suspect"]])}
+    add_unit_prices(capped)
     asked_tags = variant_tags(q)
     for o in capped:
         o["tags"] = {k: v for k, v in variant_tags(o["title"]).items() if k not in asked_tags}
