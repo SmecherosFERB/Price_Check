@@ -853,3 +853,22 @@ def test_things_made_for_something_when_they_are_what_is_searched(title, query, 
 def test_headphones_with_a_microphone_are_not_a_microphone():
     assert reject_reason("Casti telefon cu microfon ALB, M1", "microfon telefon", False) == "accessory"
     assert reject_reason("Casti cu microfon Logitech", "casti microfon", False) is None
+
+
+@pytest.mark.parametrize("query,one", [
+    ("hartie copiator a4", False), ("samsung a5", True), ("multifunctionala a4 color", False), ("ups 1000va", False), ("router wifi 7", False),
+    ("cablu hdmi 2.1 3m", False), ("monitor 4k 144hz", False), ("laptop i5 16gb", False), ("iphone 15", True), ("ryzen 7 7800x3d", True),
+    ("intel core i5 14600k", True), ("sony wh-1000xm5", True), ("canon r50", True), ("ds224+", True),
+])
+def test_a_number_that_is_not_a_model(query, one):
+    from matching import names_a_model
+    assert names_a_model(query) == one
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Monitor Dell 23.8inch E2426HB Full HD Webcam", "webcam full hd", False), ("Webcam Full HD pentru monitor A4Tech", "webcam full hd", True),
+    ("Sistem PC Canvas, Intel Core i7, carcasa RGB", "carcasa pc", False), ("Carcasa PC Montech KING 95", "carcasa pc", True),
+    ("PC Gaming Alb i5-10400 GTX 1080 Sursa 750W", "sursa pc 750w", False), ("Sursa PC Inter-Tech 750W", "sursa pc 750w", True),
+])
+def test_computers_are_not_their_parts(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

@@ -759,6 +759,10 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # "KVM Switch 2 PC 3 Monitoare"
     if "telefon" in qwords and "telefon" in words and not FOR_A_PHONE & qwords and FOR_A_PHONE & set(words[:words.index("telefon")]):
         return True  # "Ulanzi M02 Lampa LED Telefon", "Casca galena de telefon fix"
+    if "webcam" in qwords and words[:1] and words[0] in {"monitor", "laptop", "sistem", "tableta"} - qwords:
+        return True  # "Monitor Dell 23.8inch Webcam"
+    if {"carcasa", "sursa"} & qwords and (words[:1] and words[0] in {"sistem", "calculator", "desktop"} - qwords or words[:2] == ["pc", "gaming"]):
+        return True  # "PC Gaming i5 GTX 1080, Sursa 750W"
     if "microfon" in qwords and not {"casti", "casca"} & qwords and words[:1] and words[0] in {"casti", "casca", "modulator", "headset"}:
         return True  # "Casti telefon cu microfon"
     if "acvariu" in qwords and "acvariu" in words and (IN_AQUARIUM - qwords) & set(words[:words.index("acvariu")]):
@@ -1003,8 +1007,17 @@ def often_copied(query: str) -> bool:
     return bool(COPIED & set(norm(query).split()))
 
 
+# numbers that say what kind of thing it is, not which one: "ups 1000va", "router wifi 7", "cablu hdmi 2.1", "monitor 4k", "laptop i5"
+KIND_NUMBER = re.compile(r"\b(?:\d+ ?va|(?:wifi|hdmi|usb|bluetooth) \d(?:[ .]\d)?|[48]k|i[3579]|ryzen [3579])\b(?! ?\d{4})")
+PAPER_SIZE = re.compile(r"\ba[3456]\b")
+PAPER_WORDS = {"hartie", "copiator", "imprimanta", "multifunctionala", "laminator", "caiet", "coli", "scanner", "agenda", "dosar", "foi"}
+
+
 def names_a_model(query: str) -> bool:
     """"iphone 13", "macbook air m3" are one product; "lego technic", "aspirator robot" are many, with many prices."""
+    query = KIND_NUMBER.sub(" ", norm(query))
+    if PAPER_WORDS & set(query.split()):
+        query = PAPER_SIZE.sub(" ", query)
     words = set(norm(query).split())
     return bool(PRODUCT_LINES & words and VARIANT_WORDS & words) or any(  # "airpods pro" is one product too
         has_digit("".join(g)) and not is_spec("".join(g)) for g in query_groups(query))
