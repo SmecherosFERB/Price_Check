@@ -601,6 +601,25 @@ def _state_en(state):
     return _STATES.get(key, state)
 
 
+_STOCK_EN = [(re.compile(p), en) for p, en in (
+    (r"limitat|ultim(?:ul|a|ele)|stoc redus|putine", "Last ones in stock"), (r"contacta|suna", "Ask the store about stock"),
+    (r"furnizor|depozit", "In stock at the supplier"), (r"verifica disponib", "Check the stock online"),
+    (r"precomanda", "Pre-order"), (r"la comanda", "On order"), (r"livrare gratuita|transport gratuit", "Free delivery"),
+    (r"disponibil in magazin|stoc magazin", "In stock in the shop"), (r"disponibil online", "Available online"),
+    (r"^(?:in stoc|pe stoc|disponibil|in stoc suficient|stoc suficient)$", "In stock"))]
+
+
+def stock_en(text: str | None) -> str | None:
+    """What the store says about stock and delivery, in the language of the app; unknown texts stay as they are."""
+    if not text:
+        return text
+    text = " ".join(str(text).split())
+    key = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c)).strip(" .!")
+    if re.fullmatch(r"\d+(?:[.,]\d+)? (?:ron|lei)", key):  # ShopMania shows the delivery cost in the same place
+        return "Delivery " + re.sub(r"[.,]00(?= )", "", text.replace("lei", "RON"))
+    return next((en for rx, en in _STOCK_EN if rx.search(key)), text)
+
+
 def _sh_item(title, url, price, currency="RON", image=None, location=None, condition=None, old=None):
     """A second-hand ad in the common format; a price in a foreign currency is converted to RON."""
     price, old = _num(price), _num(old)

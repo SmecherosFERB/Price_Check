@@ -586,3 +586,12 @@ def test_dualsense_is_the_controller():
         assert not ok(title, "dualsense"), title
     assert ok("Controler dualsense & dock incarcare PlayStation V", "dualsense") and ok("Controller Sony DualSense PS5 Wireless Alb", "dualsense")
     assert ok("DualSense Charging Station Sony PlayStation 5", "dualsense charging station")
+
+
+@pytest.mark.parametrize("said,shown", [
+    ("In stoc", "In stock"), ("in stoc depozit/furnizor", "In stock at the supplier"), ("in stoc limitat", "Last ones in stock"),
+    ("Verifică disponibilitatea online", "Check the stock online"), ("Disponibil online", "Available online"),
+    ("contactati-ne pentru info stoc", "Ask the store about stock"), ("20,00\xa0RON", "Delivery 20 RON"), ("Livrare gratuita", "Free delivery"),
+    ("In stock", "In stock"), ("Ceva necunoscut", "Ceva necunoscut"), (None, None)])
+def test_stock_texts_are_in_english(said, shown):
+    assert stores.stock_en(said) == shown

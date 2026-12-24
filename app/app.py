@@ -29,7 +29,7 @@ from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_me
                       relaxed_query, relevance, is_code, variant_tags, word_set)
 from units import add_unit_prices
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
-                    parse_shopmania, parse_shopmania_offers)
+                    parse_shopmania, parse_shopmania_offers, stock_en)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"over per-store limit": 0, "other color": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
@@ -494,6 +494,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                 it["url"] = ad_key(it["url"])  # one ad = one address, or hiding it and "New ad" would not hold
             it["refurbished"] = it.get("condition") == "second-hand" or is_refurbished(it["title"], q)
             it["out_of_stock"] = is_out_of_stock(it.get("stock"))
+            it["stock"] = stock_en(it.get("stock"))
             reason = reject_reason(it["title"], q, opts["accessories"], extra_acc, blocked)
             if reason is None:
                 reason = "hidden by you" if it["url"] in by_user else limit_reason(it["title"], limits)
@@ -1075,6 +1076,7 @@ async def api_offers(request: Request, url: str, q: str = ""):
     for o in offers:
         o["match"] = not q or reject_reason(o["title"], q, False, word_set(settings["extra_accessory_words"])) is None
         o["out_of_stock"] = is_out_of_stock(o.get("stock"))
+        o["stock"] = stock_en(o.get("stock"))
     offers.sort(key=lambda o: (not o["match"], o["out_of_stock"], o["total"] if o["total"] is not None else o["price"]))
     return {"url": url, "offers": offers}
 
