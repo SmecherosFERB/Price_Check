@@ -68,7 +68,7 @@ def test_cheap_products_are_not_suspicious_in_a_general_search(monkeypatch, tmp_
         d = appmod.aggregate(q, {"a": {"items": items}}, opts, db.settings(), {"a": "A"})
         return [o["price"] for o in d["offers"] if o["suspect"]]
     lego = [("LEGO Technic Buldoexcavator", 38), ("LEGO Technic Porsche", 550), ("LEGO Technic Ferrari", 300), ("LEGO Technic Volvo", 2400)]
-    assert suspects("lego technic", lego) == []  # median 425, so only under 42.5 x 0.2 ...
+    assert suspects("lego technic", lego) == []  # median 425: only what is under 5% of it
     pods = [("AirPods Pro", 90), ("Apple AirPods Pro", 1100), ("AirPods Pro Apple", 1150), ("Casti AirPods Pro", 1200)]
     assert suspects("airpods pro", pods) == [90]
 

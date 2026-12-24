@@ -539,7 +539,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     sh_med = statistics.median([p for _, p in sh_ref]) if len(sh_ref) >= 4 else None
     ratio = float(settings["suspect_ratio"])
     if not names_a_model(q):  # "lego technic": many products with many prices, so a cheap one is not suspicious
-        ratio *= 0.2
+        ratio *= 0.1
     # the lowest believable price of a used one, next to the new price. Little is known with one or two stores, and
     # a "ThinkPad T14" is also a five year old laptop: there only what is nearly given away is doubtful
     floor = 0.08 if not often_copied(q) else 0.18 if med else 0.12

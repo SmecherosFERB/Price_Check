@@ -76,6 +76,7 @@ def test_saved_offers_follow_the_price():
 
 
 def test_check_whether_a_saved_ad_is_still_there(monkeypatch):
+    appmod.db.seed_stores(appmod.BUILTIN_STORES, appmod.FIXED_TEMPLATES)  # done when the app starts
     c = TestClient(appmod.app)
     url = "https://www.olx.ro/d/oferta/x-IDabc.html"
     c.post("/api/saved", json={"q": "x y", "url": url, "title": "X", "store": "OLX", "price": 10, "sh": True})
