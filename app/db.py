@@ -147,6 +147,8 @@ def _migrate(c: sqlite3.Connection):
     if "notified" not in cols:  # the last price we sent an alert for, and the stores missing at the last check
         c.execute("ALTER TABLE watches ADD COLUMN notified REAL")
         c.execute("ALTER TABLE watches ADD COLUMN missing TEXT")
+    if "split" not in cols:  # the best price in stores and second hand, each with its store and link
+        c.execute("ALTER TABLE watches ADD COLUMN split TEXT")
     c.execute("CREATE INDEX IF NOT EXISTS watch_points_watch ON watch_points(watch_id, ts)")
 
 
@@ -617,6 +619,7 @@ def watches() -> list[dict]:
     for r in q("SELECT * FROM watches ORDER BY created DESC"):
         w = dict(r)
         w["opts"] = json.loads(w["opts"] or "{}")
+        w["split"] = json.loads(w["split"] or "{}")
         w["points"] = [dict(p) for p in q("SELECT ts, best FROM watch_points WHERE watch_id=? ORDER BY ts DESC LIMIT 60",
                                           (w["id"],))][::-1]
         w["new_ads"] = [dict(a) for a in q("SELECT url, title, price, store, first FROM watch_ads WHERE watch_id=? AND is_new=1 "
@@ -655,6 +658,10 @@ def new_ads(watch_id: int, ads: list[dict], sites: set[str]) -> list[dict]:
         x("INSERT INTO watch_ads(watch_id, url, first, last, is_new) VALUES(?,?,?,?,0) "
           "ON CONFLICT(watch_id, url) DO UPDATE SET last=excluded.last", (watch_id, f"site:{site}", now, now))
     return news
+
+
+def set_split(watch_id: int, split: dict):
+    x("UPDATE watches SET split=? WHERE id=?", (json.dumps(split), watch_id))
 
 
 def forget_ads(watch_id: int):

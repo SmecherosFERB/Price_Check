@@ -307,8 +307,35 @@ async def tell_new_ads(w: dict, data: dict, settings: dict, told: str | None):
 async def refresh_watch(w: dict, settings: dict):
     data, told = await check_price(w, settings)
     o = watch_opts(w["opts"])
+    if o.get("sh") and o.get("shops") is not False:
+        await follow_stores(w, data, settings, told)
     if o.get("new_ads") and o.get("sh"):
         await tell_new_ads(w, data, settings, told)
+
+
+async def follow_stores(w: dict, data: dict, settings: dict, told: str | None):
+    """With second hand on, an ad is nearly always the cheapest: a drop of the new product in stores would go unseen."""
+    stores = {o["url"]: o["store"] for o in data["offers"]}
+    old = (w.get("split") or {}).get("shop") or {}
+    split = {k: {"price": b["price"], "url": b["url"], "store": stores.get(b["url"], "")} for k, b in (data.get("best") or {}).items()}
+    new = split.get("shop")
+    if not new:
+        if old:
+            split["shop"] = old  # no store has it now, or none answered: the last known price stays the reference
+        db.set_split(w["id"], split)
+        return
+    silent = {s["store"] for s in data["stores"] if s["error"] and not s["found"]}
+    said = old.get("said")  # the price already told: a store that misses one check and comes back is not a new drop
+    if said and new["price"] > said * 1.01 and old.get("store") not in silent:
+        said = None
+    drop = old and (old["price"] - new["price"]) / old["price"] * 100 >= max(0.1, float(settings["notify_drop_percent"]))
+    if drop and new["url"] != told and not (said and new["price"] >= said * 0.999):
+        said = new["price"]
+        await notify(settings, f"PretRadar: {w['q']}", f"{w['q']}, new in stores: {new['price']:.2f} RON at {new['store']} "
+                     f"(dropped from {old['price']:.2f} RON).", new["url"])
+    if said:
+        new["said"] = said
+    db.set_split(w["id"], split)
 
 
 async def check_price(w: dict, settings: dict) -> tuple[dict, str | None]:

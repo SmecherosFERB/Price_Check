@@ -54,7 +54,8 @@ To update: in Dockge, press **Update** on the stack.
   press one of them to see only those offers.
 - **Watched products (☆):** automatic re-check every few hours and a notification (ntfy, Discord, Telegram, Gotify) when the price
   reaches the target, drops by at least X% or the product is available again; optionally also for **every new second-hand ad** at or
-  below the target. An optional daily summary lists them all. The notification URL and the summary hour go in Admin → Settings.
+  below the target. With second hand on, the card shows the best new and used price, and a drop in stores is told even when an ad is
+  cheaper. An optional daily summary lists them all. The notification URL and the summary hour go in Admin → Settings.
 - **Works from the keyboard and on a phone:** `/` jumps to the search box, arrows pick a suggestion, Escape closes; the browser's
   Back button returns to the previous search; "Add to home screen" gives it an icon.
 - **Best price over time** for each search, in stores and second hand, with the lowest one of the last 90 days.

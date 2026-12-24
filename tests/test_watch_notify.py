@@ -143,3 +143,40 @@ def test_daily_summary_once_a_day(monkeypatch):
         asyncio.run(appmod.send_summary(db.settings()))
     assert len(sent) == 1 and b"canon r50" in sent[0].content
     db.delete_watch(a), db.delete_watch(b)
+
+
+def test_a_drop_in_stores_is_told_even_when_ads_are_cheaper(monkeypatch):
+    sent.clear()
+    setup(100)
+    db.x("DELETE FROM stores")
+    for sid, kind in (("shop1", "shop"), ("shop2", "shop"), ("ads", "sh")):
+        db.x("INSERT INTO stores(id,name,search_url,platform,color,enabled,kind) VALUES(?,?,?,'olx','#000',1,?)", (sid, sid, f"https://{sid}.test/{{q}}", kind))
+    db.save_settings({"notify_url": "https://ntfy.sh/t", "notify_drop_percent": 5})
+    prices = {}
+
+    async def fetch(s, q, settings, use_cache=True):
+        p = prices.get(s["id"])
+        return {"error": None if p else "blocked", "seconds": 0, "items": [] if not p else [
+            {"title": "Canon EOS R50", "url": f"https://{s['id']}.test/1", "price": p, "store": s["id"], "store_id": s["id"],
+             "color": "#000", "image": None, "stock": None, "old_price": None}]}
+    monkeypatch.setattr(appmod, "fetch_store", fetch)
+    wid = db.add_watch("canon eos r50", {"sh": True}, None)
+
+    def refresh(**now):
+        prices.update(now)
+        asyncio.run(appmod.refresh_watch(next(x for x in db.watches() if x["id"] == wid), db.settings()))
+        return next(x for x in db.watches() if x["id"] == wid)["split"]
+
+    split = refresh(shop1=3000, shop2=3300, ads=2000)
+    assert (split["shop"]["price"], split["sh"]["price"], len(sent)) == (3000, 2000, 0)
+    refresh(shop1=2980)
+    assert not sent                                # less than 5%
+    refresh(shop1=2700)
+    assert len(sent) == 1 and b"new in stores: 2700.00 RON at shop1 (dropped from 2980.00" in sent[0].content
+    refresh(shop1=None)                            # shop1 does not answer: 3300 is now the best...
+    refresh(shop1=2700)                            # ...and its return is not a new drop
+    assert len(sent) == 1
+    refresh(shop1=3200)
+    refresh(shop1=2700)                            # it really went up in between
+    assert len(sent) == 2
+    db.delete_watch(wid)

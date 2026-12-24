@@ -861,6 +861,7 @@ function renderWatches(){
     return `<div class="wc"><button type="button" class="q" data-q="${esc(w.q)}">${esc(w.q)}</button>
       <div class="p"><b>${w.best!=null?fmt(w.best)+' RON':'—'}</b>${ch<0?`<span class="down">▼ ${fmt(-ch)}</span>`:ch>0?`<span class="up">▲ ${fmt(ch)}</span>`:''}${hit?'<span class="hit">Target reached</span>':''}</div>
       <span class="meta" style="margin:0">${w.offers===0?'not on sale at the last check · ':''}${w.best_store?esc(w.best_store)+' · ':''}${w.target?'target '+fmt(w.target)+' RON · ':''}${w.lowest?'lowest '+fmt(w.lowest)+' · ':''}checked ${ago(w.last_run)}</span>
+      ${w.split?.shop&&w.split?.sh?`<span class="meta" style="margin:0">${[['shop','new'],['sh','second hand']].map(([k,t])=>`<a href="${esc(w.split[k].url)}" target="_blank" rel="noopener noreferrer" title="${esc(w.split[k].store)}">${t} ${fmt(w.split[k].price)}</a>`).join('')}</span>`:''}
       ${silent.length?`<span class="meta" style="margin:0" title="${esc(silent.join(', '))}">${pl(silent.length,'store','stores')} did not answer</span>`:''}
       ${spark(w.points)}
       ${w.new_ads?.length?`<div class="nads"><span>New ads</span>${w.new_ads.slice(0,3).map(a=>`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" title="${esc(a.title)}"><b>${fmt0(a.price)} RON</b> ${esc(a.title)}</a>`).join('')}</div>`:''}
