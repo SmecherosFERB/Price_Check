@@ -22,6 +22,7 @@ import db
 import detect
 import fetcher
 import fx
+from limits import limit_reason, outside, split_limits, with_limits
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock,
                       is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, word_set)
@@ -31,7 +32,7 @@ from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTE
 HERE = os.path.dirname(os.path.abspath(__file__))
 REASON_ORDER = {"over per-store limit": 0, "other color": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
                 "duplicate": 4, "blocked word": 5, "out of stock": 1, "wanted-to-buy ad": 6,
-                "broken / for parts": 6, "not original": 6, "computer that contains it": 2,
+                "outside your price range": 0, "excluded word": 1, "hidden by you": 1, "broken / for parts": 6, "not original": 6, "computer that contains it": 2,
                 "comes with another product": 2}
 
 app = FastAPI(title="PretRadar", docs_url=None, redoc_url=None)
@@ -280,7 +281,8 @@ def watch_opts(o) -> dict:
 async def refresh_watch(w: dict, settings: dict):
     o = watch_opts(w["opts"])
     opts = parse_opts(5, o.get("per_store"), o.get("accessories"), o.get("refurb"), True, settings)
-    data = await run_search(w["q"], {**opts, "sh": bool(o.get("sh")), "shops": o.get("shops")}, settings, set(o.get("stores") or []),
+    q, limits = split_limits(w["q"])
+    data = await run_search(q, {**opts, "limits": limits, "sh": bool(o.get("sh")), "shops": o.get("shops")}, settings, set(o.get("stores") or []),
                             set(o.get("sh_stores") or []))
     best = next((x for x in data["offers"] if x["url"] == data["best_url"]), None)
     old = w.get("best")
@@ -380,6 +382,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     """Raw store results -> filtered, sorted offers without duplicates."""
     extra_acc = word_set(settings["extra_accessory_words"])
     blocked = word_set(settings["blocked_words"])
+    limits = opts.get("limits") or {}
     offers, hidden, all_titles, status = [], [], [], []
     sh_ids = opts.get("sh_ids") or set()
     for sid, res in results.items():
@@ -393,6 +396,8 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             it["refurbished"] = it.get("condition") == "second-hand" or is_refurbished(it["title"], q)
             it["out_of_stock"] = is_out_of_stock(it.get("stock"))
             reason = reject_reason(it["title"], q, opts["accessories"], extra_acc, blocked)
+            if reason is None:
+                reason = limit_reason(it["title"], limits)
             if reason is None and is_sh:
                 reason = sh_reject_reason(it["title"], it.get("url"))
             if reason is None and it["refurbished"] and not opts["refurb"] and not is_sh:
@@ -430,6 +435,11 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             o["suspect"] = True
         if lists_models(o["title"], q):
             o["several"] = o["suspect"] = True
+
+    # after the usual price is known (it needs all the offers), before the per-store limit keeps only the cheapest
+    if limits.get("min") or limits.get("max"):
+        hidden += [{**o, "reason": "outside your price range"} for o in offers if outside(o["price"], limits)]
+        offers = [o for o in offers if not outside(o["price"], limits)]
 
     offers.sort(key=lambda o: (o["out_of_stock"], o["suspect"], o["price"]))
     seen, uniq = set(), []
@@ -478,6 +488,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         top = next((o for o in mine if not o["suspect"]), None)
         if top:
             split[kind] = {"url": top["url"], "price": top["price"], "median": statistics.median([o["price"] for o in mine]), "offers": len(mine)}
+    broader = relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None)
     shown = capped[:opts["limit"]]
     tops = {v["url"] for v in split.values()}
     missing = [o for o in capped[opts["limit"]:] if o["url"] in tops]
@@ -486,17 +497,16 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         drop = {id(o) for o in others[max(0, len(others) - len(missing)):]}
         shown = [o for o in shown if id(o) not in drop] + missing
     return {
-        "query": q, "total": len(capped), "offers": shown, "stores": status,
+        "query": q, "asked": with_limits(q, limits), "limits": limits, "total": len(capped), "offers": shown, "stores": status,
         "best_url": best["url"] if best else None, "best": split,
         "summary": {"min": min(prices) if prices else None, "max": max(prices) if prices else None,
                     "median": statistics.median(prices) if prices else None, "offers": len(capped),
                     "stores_with_offers": len({o["store_id"] for o in capped})},
         "hidden": {"counts": counts, "items": [{k: h.get(k) for k in HIDDEN_KEYS if h.get(k) is not None}
                                                for h in hidden[:200]]},
-        "did_you_mean": did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300))
-        if final and not capped else [],
-        "broader": (relaxed_query(q) or (" ".join(q.split()[:-1]) if len(q.split()) >= 3 else None))
-        if final and not capped else None,
+        "did_you_mean": [with_limits(n, limits) for n in did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300))]
+        if final and not capped and not counts.get("outside your price range") else [],
+        "broader": with_limits(broader, limits) if final and not capped and broader and not counts.get("outside your price range") else None,
         "_all_titles": all_titles,
     }
 
@@ -571,16 +581,18 @@ async def api_search(request: Request, q: str = Query(..., min_length=2, max_len
                      per_store: int | None = None, accessories: bool | None = None, refurb: bool | None = None,
                      in_stock: bool | None = None, stores: str = "", stream: bool = False, fresh: bool = False,
                      exact: bool = False, sh: bool = False, sh_stores: str = "", shops: bool = True):
+    q, limits = split_limits(q)
     typed = clean_query(q, expand=False)
     q = typed if exact else clean_query(q)
     settings = db.settings()
     if not exact and settings.get("autocorrect", True):
         q = correct_query(q, db.vocabulary())
-    corrected_from = typed if q != typed else None
+    corrected_from = with_limits(typed, limits) if q != typed else None
     ip = request.client.host if request.client else "?"
     if rate_limited(ip, int(settings["api_rate_per_minute"])):
         raise HTTPException(429, "Too many searches in a minute. Please try again a little later.")
     opts = parse_opts(limit, per_store, accessories, refurb, in_stock, settings)
+    opts["limits"] = limits
     chosen = choose_stores(stores, sh, sh_stores, shops)
     if not chosen:
         raise HTTPException(400, "No store or second-hand site is selected.")
@@ -711,6 +723,7 @@ _suggest_cache: dict[str, tuple[float, list]] = {}
 @app.get("/api/suggest")
 async def api_suggest(request: Request, q: str = Query("", max_length=100), local: bool = False):
     """`local` answers at once from the names seen so far; without it ShopMania is asked too."""
+    q, limits = split_limits(q)
     q = full_names(q.strip())
     settings = db.settings()
     if settings.get("autocorrect", True) and len(q.split()) > 1:
@@ -742,7 +755,7 @@ async def api_suggest(request: Request, q: str = Query("", max_length=100), loca
     have = {norm(b) for b in best}
     more = [n for n in rank_suggestions(q, pool, limit=16) if norm(n) not in have and not SITE_NAME.search(n)
             and not (len(best) >= 3 and any(is_code(w) and norm(w) not in q.lower() for w in n.split()))]
-    return {"query": q, "suggestions": (best + more)[:8]}
+    return {"query": q, "suggestions": [with_limits(s, limits) for s in (best + more)[:8]]}
 
 
 MAX_WATCHES = 200
@@ -782,11 +795,13 @@ async def api_change_watch(watch_id: int, body: dict = Body(...)):
 @app.post("/api/watches")
 async def api_add_watch(request: Request, body: dict = Body(...)):
     check_watch_rate(request, "watch")
-    q = clean_query(" ".join(str(body.get("q") or "").split()))[:120]
+    q, limits = split_limits(str(body.get("q") or "")[:200])
+    q = clean_query(q)[:120]
     if len(q) < 2:
         raise HTTPException(400, "Search is too short")
     if not body.get("exact") and db.settings().get("autocorrect", True):
         q = correct_query(q, db.vocabulary())
+    q = with_limits(q, limits)
     target = target_price(body.get("target"))
     if len(db.watches()) >= MAX_WATCHES:
         raise HTTPException(400, f"At most {MAX_WATCHES} products can be watched. Remove one first.")
