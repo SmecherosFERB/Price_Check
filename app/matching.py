@@ -661,7 +661,17 @@ BEFORE_IT = {**{w: _BLADES for w in ("motocoasa", "trimmer", "drujba", "motofier
              "cort": {"cuie", "covor", "bete", "arcuri", "pavilion", "folie"},
              "acvariu": {"filtru", "pompa", "nisip", "plante"},
              "imprimanta": {"cartus", "toner", "cerneala", "hartie", "tambur", "unitate"},
-             "aspirator": {"sac", "saci", "filtru", "furtun", "perie", "mop", "mopuri"}}
+             "aspirator": {"sac", "saci", "filtru", "furtun", "perie", "mop", "mopuri"},
+             "birou": {"lampa", "lampi", "veioza", "ventilator", "brat", "scaun", "scaune", "suport", "organizator", "covoras", "mapa", "mousepad", "calendar", "pad", "corp", "ceas"},
+             "masa": {"fata", "lampa", "veioza", "ventilator", "fileu", "paleta", "palete", "mingi", "minge", "joc", "oglinda", "prosop", "naproane", "ceas", "robot"},
+             "pat": {"saltea", "lenjerie", "cearsaf", "noptiera", "noptiere", "cuvertura", "protectie", "somiera", "patura", "sertar", "perna", "perne", "masa"},
+             "canapea": {"husa", "perna", "perne", "cuvertura", "patura", "masuta"},
+             "chiuveta": {"baterie", "robinet", "sifon", "dop", "sita", "masca", "suport"},
+             "cada": {"paravan", "robinet", "baterie", "sifon", "covoras", "covor", "perna", "suport", "dop", "coloana"},
+             "wc": {"capac", "perie", "rezervor", "odorizant", "suport", "hartie", "covoras"},
+             "dulap": {"maner", "manere", "balama", "balamale", "organizator", "cutie"},
+             "usa": {"maner", "manere", "yala", "broasca", "balama", "balamale", "opritor", "suport", "perdea"},
+             "bicicleta": {"pompa", "casca", "suport", "anvelopa", "camera", "lant", "sa", "pedale", "pedala", "antifurt", "far", "scaun", "sonerie", "cos", "roata", "roti", "remorca"}}
 MEASURED_IN_CM = {"tigaie", "tigai", "oala", "cratita", "tava", "cutit", "wok", "capac", "forma", "ventilator", "lampa", "plafoniera", "ghiveci"}
 MAY_COME_WITH = {"dispozitiv", "aparat", "sistem", "set", "pachet", "kit", "combo", "modul", "vand", "vind", "ofer", "produs", "lot", "ansamblu", "articol"}
 BOILER_PARTS = {"placa", "pompa", "vas", "vana", "schimbator", "senzor", "ventilator", "rezistenta", "anod", "termostat", "arzator", "presostat", "robinet"}
@@ -827,8 +837,13 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if words[:1] and qn and qn[0] in OTHER_FIRST and words[0] in OTHER_FIRST[qn[0]] - qwords | ({"bicicleta", "trotineta"} & {words[0]} if qn[0] == "casca" else set()):
         return True
     for thing in qwords & set(BEFORE_IT):
+        skip = next((i for i, w in enumerate(words[:4]) if w not in LEAD_WORDS and w != "x" and not w.isdigit()), 0)
         at = next((i for i, w in enumerate(words[:12]) if w.startswith(thing)), 0)
-        part = next((i for i, w in enumerate(words[:min(at, 3)]) if w in BEFORE_IT[thing]), None)
+        if at > 1 and words[at - 1] == "de" and words[at - 2] not in LEAD_WORDS | {"set"}:
+            skip = max(0, at - 3)  # "Brat reglabil de suport pentru monitor de birou"
+            if words[at - 2] in COMPUTER_WORDS | {"monitor", "monitoare"} and thing == "birou":
+                return True
+        part = next((i for i, w in enumerate(words[:min(at, skip + 3)]) if i >= skip and w in BEFORE_IT[thing]), None)
         if part is not None and words[max(0, part - 1)] != "cu" and not any(w[:4] == p[:4] for w in qwords for p in BEFORE_IT[thing]):
             return True
     if qwords & {"arduino", "esp32", "esp8266"} and "dezvoltare" in words[:4] and not {"expansiune", "shield"} & set(words):
@@ -1006,7 +1021,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and w not in plural
            and not (w in FOR_WORDS and (i and words[i - 1] in qwords | plural or named(i)) and nxt_word(words, i) in qwords | plural)  # "Hrana pentru caini"
            and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
-           and not (w == "set" and ("lego" in qwords or any(len(x) >= 5 and x != "gaming" and "".join(words[i + 2 if nxt_word(words, i).isdigit() else i + 1:][:1]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
+           and not (w == "set" and ("lego" in qwords or any(len(x) >= 4 and x != "gaming" and "".join(words[i + 2 if nxt_word(words, i).isdigit() else i + 1:][:1]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
            for i, w in enumerate(words[:3])):
         return True
     # "Scaun Gaming Covor pentru scaun gaming": whatever stands before "for <the searched thing>" is made for it
@@ -1072,6 +1087,10 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
     for a, b in (("spalat", "vase"), ("spalat", "geamuri"), ("spalat", "pardoseli"), ("tuns", "iarba"), ("tuns", "gazon")):  # a dishwasher is not a "masina de spalat", a mower not a "masina de tuns"
         if a in asked and b not in asked and not {"iarba", "gazon"} & set(asked) and re.search(rf"\b{a} (?:de )?{b}\b", text):
             return True
+    if "cuptor" in asked and "microunde" not in asked and "microunde" in words[:4] and {"incorporabil", "electric", "gaz", "pizza"} & set(asked):
+        return True
+    if words[:2] == ["bucatarie", "copii"] and "copii" not in asked:
+        return True  # a toy with a "Robinet"
     want = [k for k in KINDS if k & set(asked)]
     if len(want) != 1 or want[0] & set(words):
         return False

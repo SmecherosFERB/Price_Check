@@ -1117,3 +1117,27 @@ def test_mouse_feet_coolers_and_sound_cards(title, query, ok):
 ])
 def test_heads_chains_and_discs_of_garden_tools(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Lampa de birou reglabila cu senzor tactil si USB,Fashion Wind", "birou reglabil", False), ("Mini Ventilator Delight USB Birou 5V Compact Reglabil", "birou reglabil", False),
+    ("GEMBIRD MA-DA1U-01 Braț reglabil de suport pentru monitor de birou", "birou reglabil", False), ("Vand 1 x Scaun birou negru, reglabil, cu brațe", "birou reglabil", False),
+    ("Birou copii reglabil in înăltime", "birou reglabil", True), ("Scaun birou negru, reglabil", "scaun birou", True), ("Lampă de birou LED 3W cu clemă", "lampa led birou", True),
+    ("Fileu Tenis De Masa", "masa ping pong", False), ("Fata de masa 160x200", "masa extensibila", False), ("Masa extensibila cu 4 scaune", "masa extensibila", True),
+    ("Set masa si 4 scaune bucatarie", "masa bucatarie", True), ("Lenjerie de pat dublu bumbac", "pat dublu", False), ("Pat dublu cu saltea si lada", "pat dublu", True),
+    ("Noptiera pat tapitat", "pat tapitat", False), ("Husa canapea 3 locuri", "canapea 3 locuri", False), ("Baterie chiuveta bucatarie", "chiuveta bucatarie", False),
+    ("Baterie chiuveta bucatarie", "baterie chiuveta", True), ("Chiuveta bucatarie granit cu baterie", "chiuveta bucatarie", True), ("Pompa bicicleta cu manometru", "bicicleta", False),
+    ("Scaun copil bicicleta Thule", "bicicleta copil", False), ("Scaun copil bicicleta Thule", "scaun bicicleta copil", True), ("Camera bicicleta 26", "bicicleta 26", False),
+    ("Bicicleta copii 20 inch cu roti ajutatoare si cos", "bicicleta copii 20 inch", True), ("Capac wc soft close", "capac wc", True), ("Vas wc suspendat cu capac", "wc suspendat", True),
+])
+def test_what_stands_on_a_desk_a_table_or_a_bed(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Cuptor microunde incorporabil Bosch BFL523MB4", "cuptor incorporabil bosch", False), ("Cuptor cu microunde Samsung 23L", "cuptor samsung", True),
+    ("Cuptor Incorporabil Bosch HBF133BR0 Electric 66L cu functie microunde", "cuptor incorporabil bosch", True),
+    ("Bucatarie Copii Procart Abur Rece Robinet Pompa Apa Accesorii", "robinet bucatarie", False), ("Robinet bucatarie Leziter Corin", "robinet bucatarie", True),
+])
+def test_an_oven_is_not_a_microwave(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
