@@ -569,3 +569,11 @@ def test_a_category_said_twice_is_shown_once():
     assert first("Smartwatch Smartwatch Garmin Fenix 8") == "Smartwatch Garmin Fenix 8"
     assert first("Friteuza cu aer cald Friteuza cu aer cald Philips XXL") == "Friteuza cu aer cald Philips XXL"
     assert first("Smart Smartwatch Garmin") == "Smart Smartwatch Garmin"
+
+
+def test_vacuum_brushes_and_toys_are_not_the_product():
+    import matching as m
+    ok = lambda title, q: m.reject_reason(title, q, False) is None
+    assert not ok("Perie Xiaomi Robot Vacuum S10/S12/X20", "xiaomi robot vacuum x20") and ok("Xiaomi Robot Vacuum X20 +", "xiaomi robot vacuum x20")
+    assert not ok("Casdon: Scaun auto roz pentru păpuși copii", "scaun auto copii") and ok("Scaun auto copii SK3000 Albastru", "scaun auto copii")
+    assert ok("Papusa Barbie Dreamhouse", "papusa barbie")

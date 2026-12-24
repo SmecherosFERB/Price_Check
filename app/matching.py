@@ -36,7 +36,7 @@ FAMILY_ACCESSORIES = (
     ({"airtag"}, {"strap", "holder", "breloc", "loop", "keyring", "inel"}),
     ({"nintendo", "switch", "ps4", "ps5", "xbox", "playstation"},
      {"camera", "card", "controller", "controler", "maneta", "manete", "volan", "joystick", "gamepad", "casti", "casca"}),
-    ({"roborock", "dreame", "dyson", "roomba", "deebot", "ecovacs", "tineco", "aspirator"},
+    ({"roborock", "dreame", "dyson", "roomba", "deebot", "ecovacs", "tineco", "aspirator", "vacuum"},
      {"filtre", "perie", "perii", "saci", "rola", "lavete", "furtun", "cap", "capat", "teava", "tub", "wand", "duza"}),
     ({"karcher"}, {"lance", "furtun", "racord", "duza", "perie", "pistol", "filtru", "piese", "spumare", "teava"}),
     ({"instax"}, {"album", "rama", "film", "filme", "hartie"}),
@@ -711,7 +711,7 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if re.fullmatch(r"\d+(huse|folii|baterii|cabluri)", words[0] if words else ""):  # "2Huse+5folii Xiaomi 14T Pro"
         return True
-    if "jucarie" in words and "jucarie" not in qwords:
+    if "jucarie" in words and "jucarie" not in qwords or any(w.startswith("papus") for w in words) and not any(w.startswith("papus") for w in qwords):
         return True
     if any(w.startswith("dezmembr") for w in words[:4]) or {"repar", "reparam"} & set(words) or is_console_game(words, qn):
         return True
@@ -851,6 +851,15 @@ def title_makers(words: list[str]) -> set[str]:
     """The brands a title starts with, said ("Amazfit") or implied ("Galaxy Watch"). What it is compatible with comes later."""
     head = words[:7]
     return {w for w in head if w in BRANDS or w in OTHER_BRANDS} | {LINE_BRAND[w] for w in head if w in LINE_BRAND}
+
+
+# small and expensive things, sold second hand as copies more often than not
+COPIED = {"airpods", "buds", "casti", "earbuds", "freebuds", "watch", "smartwatch", "ceas", "iphone", "galaxy", "boxa", "jbl", "bose", "beats", "marshall",
+          "airwrap", "supersonic", "dualsense", "parfum", "sony", "momentum", "xm4", "xm5", "xm6"}
+
+
+def often_copied(query: str) -> bool:
+    return bool(COPIED & set(norm(query).split()))
 
 
 def names_a_model(query: str) -> bool:

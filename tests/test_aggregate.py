@@ -113,3 +113,13 @@ def test_copies_are_not_original_but_a_copy_of_the_invoice_is_fine():
     import app as appmod
     assert appmod.SH_FAKE.search("Vand Boxa portabila JBL Flip 7 copie")
     assert not appmod.SH_FAKE.search("JBL Flip 7 cu copie factura")
+
+
+def test_old_generations_of_a_laptop_are_not_copies(monkeypatch, tmp_path):
+    """Seen live: stores have the ThinkPad T14 Gen 7, people sell the Gen 1 for a tenth of its price."""
+    import app as appmod
+    shop = [_item(f"Laptop Lenovo ThinkPad T14 Gen 7 var {n}", p, "shop", n) for n, p in enumerate((9388, 9749, 10339))]
+    ads = [_item("Lenovo ThinkPad T14 Gen 1 i5", 1000, "olx", 1), _item("Laptop ThinkPad T14 gen 2", 1679, "olx", 2), _item("ThinkPad T14", 90, "olx", 3)]
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx"}}
+    d = appmod.aggregate("thinkpad t14", {"shop": {"items": shop}, "olx": {"items": ads}}, opts, appmod.db.DEFAULT_SETTINGS, {})
+    assert [o["price"] for o in d["offers"] if o["suspect"]] == [90]

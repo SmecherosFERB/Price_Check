@@ -25,7 +25,7 @@ import fx
 from links import IS_LINK, name_from_link
 from limits import limit_reason, outside, split_limits, with_limits
 from matching import (COLOR_OF, clean_query, complete, correct_query, did_you_mean, fallback_queries, full_names, is_accessory, is_out_of_stock,
-                      is_refurbished, lists_models, missing_group, model_name, names_a_model, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
+                      is_refurbished, lists_models, missing_group, model_name, names_a_model, often_copied, norm, parse_price, searched_accessory, rank_suggestions, reject_reason,
                       relaxed_query, relevance, is_code, variant_tags, word_set)
 from stores import (BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PLATFORMS, SUGGESTED_STORES, host_of, parse_ad_description,
                     parse_shopmania, parse_shopmania_offers)
@@ -525,6 +525,9 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     ratio = float(settings["suspect_ratio"])
     if not names_a_model(q):  # "lego technic": many products with many prices, so a cheap one is not suspicious
         ratio *= 0.2
+    # the lowest believable price of a used one, next to the new price. Little is known with one or two stores, and
+    # a "ThinkPad T14" is also a five year old laptop: there only what is nearly given away is doubtful
+    floor = 0.08 if not often_copied(q) else 0.18 if med else 0.12
     # what the product costs new; with one or two stores, the lowest of them
     new_price = (med or (ref and min(p for _, p in ref)) or None) if names_a_model(q) and not searched_accessory(q) else None
     for o in offers:
@@ -532,7 +535,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         o["suspect"] = bool(m and o["price"] < m * ratio)
         # copies: "AirPods Pro 3" at 90 RON when stores ask 1190. The ads around it are just as false, so stores decide.
         # A used product may be cheap, a sealed one is not
-        if o["sh"] and new_price and o["price"] < new_price * (0.25 if SEALED.search(o["title"]) else 0.18 if med else 0.12):
+        if o["sh"] and new_price and o["price"] < new_price * (0.25 if SEALED.search(o["title"]) else floor):
             o["suspect"] = True
         if lists_models(o["title"], q):
             o["several"] = o["suspect"] = True
