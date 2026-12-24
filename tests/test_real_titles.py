@@ -932,3 +932,11 @@ def test_the_battery_or_the_filter_not_the_tool(title, query, ok):
 ])
 def test_the_device_with_a_part_not_the_part(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_parts_of_a_coffee_machine():
+    q = "espressor delonghi magnifica"
+    assert reject_reason("Tava picurare-scurgere espressor Delonghi Magnifica Esam 03/04", q, False) == "accessory"
+    assert reject_reason("robinet espressor Delonghi magnifica-duza lapte", q, False) == "accessory"
+    assert reject_reason("Espressor Automat Delonghi Magnifica S ECAM22.110", q, False) is None
+    assert reject_reason("Tava picurare espressor Delonghi Magnifica", "tava espressor delonghi magnifica", False) is None
