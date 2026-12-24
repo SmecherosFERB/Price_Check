@@ -187,9 +187,11 @@ section{display:none}section.on{display:block}
       <div class="actions" style="margin-top:12px"><button class="btn" id="savePw">Change password</button></div>
       <p class="mut">After the change, the browser will ask for the password again. The username can be anything.</p></div>
     <div class="card"><h2>Backup</h2>
-      <p class="mut">Export the settings and the store list to a JSON file, so you can move them to another server.</p>
+      <p class="mut">Export everything (settings, stores, watched, saved and hidden offers) to a file, so you can move it to another server.</p>
       <div class="actions"><a class="ghost" href="api/admin/export">Export</a>
-        <label class="ghost" style="cursor:pointer">Import<input type="file" id="imp" accept="application/json" style="display:none"></label></div></div>
+        <label class="ghost" style="cursor:pointer">Import<input type="file" id="imp" accept="application/json" style="display:none"></label></div>
+      <p class="mut" style="margin-top:14px">A backup is also made by itself every day and the last 7 are kept. Restoring brings back what is missing; it deletes nothing.</p>
+      <ul class="list" id="baks"></ul></div>
   </div>
 </section>
 
@@ -219,7 +221,7 @@ function openModal(){modalFrom=document.activeElement;$('modal').classList.add('
 function closeModal(){if(!$('modal').classList.contains('open'))return;$('modal').classList.remove('open');document.querySelector('.layout').inert=false;if(modalFrom?.isConnected)modalFrom.focus()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 addEventListener('unhandledrejection',e=>toast(e.reason?.message||'Something went wrong',true));  // a failed request is never silent
-const loaders={overview:()=>loadOverview(),stores:()=>loadStores(),add:()=>{loadPlatforms();loadSuggested()},settings:()=>loadSettings(),security:()=>loadOverview()};
+const loaders={overview:()=>loadOverview(),stores:()=>loadStores(),add:()=>{loadPlatforms();loadSuggested()},settings:()=>loadSettings(),security:()=>{loadOverview();loadBackups()}};
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 function show(s){if(!loaders[s])s='overview';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));
   document.querySelector('nav a.on').setAttribute('aria-current','page');document.querySelectorAll('nav a:not(.on)').forEach(a=>a.removeAttribute('aria-current'));
@@ -243,6 +245,13 @@ async function loadOverview(){
   $('recent').innerHTML=d.recent.map(p=>`<li><a href="/?q=${encodeURIComponent(p.q)}" target="_blank">${esc(p.q)}</a><span class="mut">${p.results} offers · ${ago(p.ts)}</span></li>`).join('')||'<li class="mut">Nothing yet.</li>';
 }
 
+async function loadBackups(){
+  const l=await api('backups').catch(()=>[]);
+  $('baks').innerHTML=l.map(b=>`<li><span>${esc(b.day)} <span class="mut">${b.kb} KB</span></span><button class="ghost" data-b="${esc(b.name)}" aria-label="Restore the backup of ${esc(b.day)}">Restore</button></li>`).join('')||'<li class="mut">The first one is made shortly after the app starts.</li>';
+  for(const b of $('baks').querySelectorAll('[data-b]'))b.onclick=async()=>{
+    if(!confirm('Restore this backup? The settings go back to that day, and missing stores, watched products and saved offers are added.'))return;
+    b.disabled=true; try{await api('backups/restore',{method:'POST',body:{name:b.dataset.b}});toast('The backup was restored');setTimeout(()=>location.reload(),900)}catch(e){toast(e.message,true);b.disabled=false}};
+}
 async function loadHidden(){
   const l=await api('hidden').catch(()=>[]); $('hidCard').style.display=l.length?'':'none';
   $('hid').innerHTML=l.slice(0,50).map((h,i)=>`<li><span><a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${esc(h.title||h.url)}</a> <span class="mut">${esc(h.store)} · in “${esc(h.qn)}”</span></span><button class="ghost" data-i="${i}">Show again</button></li>`).join('')+(l.length>50?`<li class="mut">and ${l.length-50} more</li>`:'');

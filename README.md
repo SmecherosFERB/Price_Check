@@ -71,7 +71,7 @@ To update: in Dockge, press **Update** on the stack.
 - **Overview:** most searched, recent searches, **searches with no results** (where a store is missing) and the log
   of blocks/pauses. For a blocked store the log names the anti-bot protection that answered.
 - **Version:** at the bottom of the admin menu (and in `/api/health`) the code fingerprint appears; after Update in Dockge it must change.
-- **Backup:** JSON export/import with settings, stores, watched products, saved and hidden offers (the file name carries the date); on import, stores
+- **Backup:** made by itself every day in `/data/backups` (the last 7 are kept, with a Restore button in the admin), plus JSON export/import with settings, stores, watched products, saved and hidden offers (the file name carries the date); on import, stores
   with invalid links are skipped and reported.
 
 ## Use it from other apps

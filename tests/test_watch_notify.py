@@ -180,3 +180,28 @@ def test_a_drop_in_stores_is_told_even_when_ads_are_cheaper(monkeypatch):
     refresh(shop1=2700)                            # it really went up in between
     assert len(sent) == 2
     db.delete_watch(wid)
+
+
+def test_daily_backup_is_kept_a_week_and_can_be_restored(monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "BACKUP_DIR", str(tmp_path / "backups"))
+    wid = db.add_watch("backup product", {"sh": True}, 123)
+    appmod.daily_backup()
+    name = appmod.backups()[0]["name"]
+    db.delete_watch(wid)
+    appmod.daily_backup()  # the same day: the first copy stays
+    out = asyncio.run(appmod.admin_restore({"name": name}))
+    assert out["ok"] and [w["target"] for w in db.watches() if w["q"] == "backup product"] == [123]
+    for bad in ("../pretradar.db", "pretradar-2020-01-01.json", None):
+        try:
+            asyncio.run(appmod.admin_restore({"name": bad}))
+            raise AssertionError(bad)
+        except appmod.HTTPException as e:
+            assert e.status_code == 404
+    for d in range(10, 20):
+        (tmp_path / "backups" / f"pretradar-2025-01-{d}.json").write_text("{}")
+    (tmp_path / "backups" / name).unlink()
+    appmod.daily_backup()
+    assert len(appmod.backups()) == 7 and appmod.backups()[0]["name"] == name
+    for w in db.watches():
+        if w["q"] == "backup product":
+            db.delete_watch(w["id"])

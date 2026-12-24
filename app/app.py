@@ -418,6 +418,10 @@ async def watch_loop():
     await asyncio.sleep(30)
     while True:
         try:
+            daily_backup()
+        except Exception as e:  # noqa: BLE001 - a full disk must not stop the price checks
+            fetcher.log_event({"name": "Daily backup"}, "error", f"{type(e).__name__}: {e}")
+        try:
             settings = db.settings()
             hours = float(settings["watch_interval_hours"])
             db.cleanup(int(settings["keep_history_days"]))
@@ -1374,14 +1378,62 @@ async def admin_clear_searches():
     return {"ok": True}
 
 
-@app.get("/api/admin/export", dependencies=[Depends(require_admin)])
-async def admin_export():
+def backup_data() -> dict:
     keep = ("id", "name", "search_url", "platform", "color", "enabled", "comparator", "homepage", "notes", "builtin",
             "kind", "verified")
-    data = {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
+    return {"settings": db.settings(), "stores": [{k: s[k] for k in keep} for s in db.stores()],
             "watches": [{"q": w["q"], "opts": w["opts"], "target": w["target"]} for w in db.watches()],
             "saved_offers": [{k: o[k] for k in ("q", "url", "title", "store", "image", "price", "sh", "note")} for o in db.saved_offers()],
             "hidden_offers": [{"q": h["qn"], **{k: h[k] for k in ("url", "title", "store")}} for h in db.hidden_offers(db.MAX_HIDDEN)]}
+
+
+BACKUP_DIR = os.path.join(db.DATA_DIR, "backups")
+BACKUP_NAME = re.compile(r"pretradar-(\d{4}-\d\d-\d\d)\.json")
+KEEP_BACKUPS = 7
+
+
+def backups() -> list[dict]:
+    """The daily backups, newest first."""
+    if not os.path.isdir(BACKUP_DIR):
+        return []
+    names = sorted((n for n in os.listdir(BACKUP_DIR) if BACKUP_NAME.fullmatch(n)), reverse=True)
+    return [{"name": n, "day": BACKUP_NAME.fullmatch(n)[1], "kb": max(1, round(os.path.getsize(os.path.join(BACKUP_DIR, n)) / 1024))} for n in names]
+
+
+def daily_backup():
+    """A copy of the settings, stores, watched, saved and hidden offers, once a day, next to the database."""
+    path = os.path.join(BACKUP_DIR, f"pretradar-{db.local_time()}.json")
+    if os.path.exists(path):
+        return
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(backup_data(), f, ensure_ascii=False)
+    os.replace(path + ".tmp", path)  # never a half-written backup
+    for old in backups()[KEEP_BACKUPS:]:
+        os.remove(os.path.join(BACKUP_DIR, old["name"]))
+
+
+@app.get("/api/admin/backups", dependencies=[Depends(require_admin)])
+async def admin_backups():
+    return backups()
+
+
+@app.post("/api/admin/backups/restore", dependencies=[Depends(require_admin)])
+async def admin_restore(body: dict = Body(...)):
+    name = str(body.get("name"))
+    if name not in {b["name"] for b in backups()}:
+        raise HTTPException(404, "This backup does not exist any more")
+    try:
+        with open(os.path.join(BACKUP_DIR, name), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        raise HTTPException(400, "This backup cannot be read") from None
+    return await admin_import(data)
+
+
+@app.get("/api/admin/export", dependencies=[Depends(require_admin)])
+async def admin_export():
+    data = backup_data()
     name = time.strftime("pretradar-backup-%Y-%m-%d.json")
     return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json",
                     headers={"Content-Disposition": f"attachment; filename={name}"})
