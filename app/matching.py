@@ -1340,6 +1340,12 @@ def _typos_apart(a: str, b: str) -> int:
     return prev[-1]
 
 
+def _other_ending(a: str, b: str) -> bool:
+    """"dormit" / "dormir", "drumetie" / "drumet": two forms of one word, not a typing mistake."""
+    same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return same >= 5 and len(a) - same <= 3 and len(b) - same <= 3
+
+
 def correct_query(q: str, vocab: dict[str, int]) -> str:
     """Fix typos ("samsng" -> "samsung") using the known words.
     Only fixes words of at least 4 letters (4-letter ones only by one replaced letter: "enko", not "fier" -> "fir"), without digits, that are not in the vocabulary at all."""
@@ -1354,6 +1360,7 @@ def correct_query(q: str, vocab: dict[str, int]) -> str:
         cands = difflib.get_close_matches(w, [k for k in targets if k[:1] == w[:1] and abs(len(k) - len(w)) <= (2 if len(w) > 4 else 0)],
                                           n=3, cutoff=0.75 if len(w) <= 5 else 0.8)
         cands = [k for k in cands if _typos_apart(w, k) <= (1 if len(w) < 8 else 2)]  # "portal" is not "portabil"
+        cands = [k for k in cands if k in KNOWN_WORDS or k in PRODUCT_WORDS or not _other_ending(w, k)]
         if cands:
             best = max(cands, key=lambda c: (difflib.SequenceMatcher(None, w, c).ratio(), vocab.get(c, 0)))
             out.append(best)

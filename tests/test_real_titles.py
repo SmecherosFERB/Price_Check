@@ -872,3 +872,12 @@ def test_a_number_that_is_not_a_model(query, one):
 ])
 def test_computers_are_not_their_parts(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("query,fixed", [
+    ("sac de dormit", "sac de dormit"), ("rucsac drumetie", "rucsac drumetie"), ("masaj cervical", "masaj cervical"),
+    ("samsun s24", "samsung s24"), ("telefo samsung", "telefon samsung"), ("rcusac drumet", "rucsac drumet"), ("aspiratr bosch", "aspirator bosch"),
+])
+def test_another_form_of_a_word_is_not_a_typo(query, fixed):
+    from matching import correct_query
+    assert correct_query(query, {w: 9 for w in ("dormir", "drumet", "cervicala", "rucsac", "masaj", "sac")}) == fixed
