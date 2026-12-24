@@ -758,3 +758,25 @@ def test_two_names_for_the_same_thing(title, query, ok):
 ])
 def test_more_names_for_the_same_thing(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Placa centrala termica Ariston toate modelele", "centrala termica ariston", False),
+    ("Pompa Wilo si Grundfos centrala termica Ariston Vaillant", "centrala termica ariston", False),
+    ("Centrala termica Ariston Clas One cu pompa", "centrala termica ariston", True),
+    ("Termostat centrala termica Ariston", "termostat centrala ariston", True),
+    ("Cheder frigider racitor garnitura arctic beko", "frigider beko", False),
+])
+def test_parts_of_boilers_and_fridges(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,many", [
+    ("Card Memorie MicroSD 32gb 64gb 128gb 256gb Micro SD", "card microsd 256gb", True),
+    ("Micro SD Sandisk 32 128 256 GB Endurance 4K Noi", "card microsd 256gb", True),
+    ("Lexar microSDXC UHS-II R280/W180 (V60) 256GB", "card microsd 256gb", False),
+    ("Laptop Lenovo 16GB RAM 512GB SSD 1TB HDD", "laptop lenovo 16gb", False),
+])
+def test_one_price_for_several_capacities(title, query, many):
+    from matching import lists_models
+    assert lists_models(title, query) == many

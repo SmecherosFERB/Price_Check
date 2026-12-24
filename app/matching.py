@@ -549,7 +549,7 @@ PART_WORDS = {"cutie", "cutia", "cutii", "ambalaj", "flex", "eeprom", "solutie",
 LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezistenta", "presostat", "curea", "rulment", "hublou",
                  "amortizor", "amortizoare", "balama", "balamale", "termostat", "compresor", "ventilator", "bureti", "sertar", "lama", "lant", "simering", "colivie", "piesa", "piston", "atasament",
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
-                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
+                 "semering", "usa", "ghidaj", "intinzator", "corzi", "coarda", "butuc", "capete", "pungi", "rola", "role", "umbrela", "tambur", "sina", "lame", "cutite", "bobina", "electromotor", "mecanism", "cheder", "pedala", "talpa", "varf", "varfuri", "element", "coroana", "cabluri", "aparatori", "intrerupator", "genunchiere", "cotiere", "letcon", "burghiu", "burghie", "mandrina", "carbuni", "perii", "carota", "ambreiaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
                 ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
@@ -585,6 +585,8 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
         return True
     if re.search(r"\bplaca (?:cu )?(?:conector|mufa|incarcare)\b", " ".join(words)) and not {"placa", "conector"} & qwords:
         return True
+    if words[:1] and words[0] in BOILER_PARTS - qwords and {"centrala", "boiler"} & qwords:  # "Pompa Wilo centrala termica Ariston"
+        return True
     if words[:1] == ["placa"] and any(MOTHERBOARD_QUERY.fullmatch(w) for w in qwords):
         return False
     i = 0
@@ -602,6 +604,7 @@ def is_part(words: list[str], qwords: set[str]) -> bool:
 
 COMPONENT_QUERY = re.compile(r"\b(rtx|gtx|radeon|geforce|ryzen|threadripper|rx \d{4}|i[3579] \d{4,5}\w*|core ultra|"
                              r"ssd|nvme|ddr[45]|9[789]0 (?:pro|evo)|8[67]0 (?:evo|qvo))\b")
+BOILER_PARTS = {"placa", "pompa", "vas", "vana", "schimbator", "senzor", "ventilator", "rezistenta", "anod", "termostat", "arzator", "presostat", "robinet"}
 COMPONENT_LEAD = {"ssd", "memorie", "memorii", "ram", "placa", "procesor", "solid", "cooler", "kit"}
 COMPUTER_WORDS = {"laptop", "laptopuri", "notebook", "ultrabook", "desktop", "pc", "sistem", "calculator", "workstation",
                   "tower", "unitate", "leptop", "aio", "minipc", "setup"}
@@ -657,6 +660,12 @@ def lists_models(title: str, query: str) -> bool:
     for line in PRODUCT_LINES & set(norm(query).split()):  # "iPhone12 Pro Max iPhone 14 15"
         named = set(re.findall(rf"\b{line} ?(\d{{1,2}})\b", " ".join(words)))
         if len(named) >= 2 and not SYNONYMS["husa"] & set(words):
+            return True
+    # "Card MicroSD 32gb 64gb 128gb 256gb": the price is for the smallest one
+    if {"microsd", "card", "stick", "hdd", "ssd"} & set(norm(query).split()) and re.search(r"\d ?[gt]b\b", norm(query)):
+        sizes = {(n, u[0]) for n, u in re.findall(r"\b(\d{1,4}) ?(gb|tb|tera)\b", " ".join(words))}
+        bare = re.search(r"(?:\b\d{2,3} ){2,}\d{2,3} ?gb\b", " ".join(words))  # "32 128 256 GB"
+        if len(sizes) >= 3 or bare:
             return True
     for tok in norm(query).split():
         m = re.fullmatch(r"([a-z]{1,2})(\d{1,2})", tok)
