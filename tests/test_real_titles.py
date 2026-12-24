@@ -644,3 +644,9 @@ def test_a_title_with_every_brand_has_no_price_of_its_own():
     assert lists_models("Vând cuptor cu microunde Samsung LG Beko Alaska Candy Heinner Whirlpool", "cuptor cu microunde samsung")
     assert not lists_models("Cuptor cu microunde Samsung GE83X, 23 l, 800W", "cuptor cu microunde samsung")
     assert not lists_models("Ceas Samsung Galaxy Watch 7 44mm compatibil Huawei Xiaomi Oppo Honor", "samsung galaxy watch 7")
+
+
+def test_a_coffee_machine_is_an_espressor():
+    from matching import clean_query
+    assert clean_query("masina de cafea philips 3200") == "espressor philips 3200"
+    assert reject_reason("Placa Televizor SAMSUNG BN94-17213N BN41-02844C UE43AU8072", "televizor samsung 43", False)

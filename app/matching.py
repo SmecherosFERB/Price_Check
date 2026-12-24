@@ -183,6 +183,7 @@ FILLER_WORDS = {"pret", "preturi", "pretul", "ieftin", "ieftina", "ieftine", "ie
 # how people shorten names; stores only know the full ones
 SHORT_NAMES = (*BY_EAR,
                (re.compile(r"\bxm([3-6])\b", re.I), r"1000xm\1"),
+               (re.compile(r"\b(?:ma[sș]in[aă]|aparat|automat) de (?:f[aă]cut )?cafea\b", re.I), "espressor"),
                (re.compile(r"\bip ?(1[1-9]|[78]|x[rs]?|se)\b", re.I), r"iphone \1"),
                (re.compile(r"\bmbp\b", re.I), "macbook pro"), (re.compile(r"\bmba\b", re.I), "macbook air"),
                (re.compile(r"\b(s2[1-9]|note ?20)u\b", re.I), r"\1 ultra"), (re.compile(r"\bsg (s\d\d|a\d\d)\b", re.I), r"samsung galaxy \1"),
@@ -514,7 +515,7 @@ LEADING_PARTS = {"furtun", "modul", "garnitura", "cablaj", "electrovalva", "rezi
                  "atasamente", "taste", "discuri", "alphacool", "waterblock", "panzerglass", "zasilacz", "ladowarka", "doza", "carburator", "demaror", "segmenti", "bujie", "ambielaj", "rotor", "stator",
                  "semering", "usa", "ghidaj", "viziera", "damil", "adaptoare", "adaptoarele"}
 PART_PHRASES = (("s", "pen"), ("corp", "dyson"), ("corp", "aspirator"), ("pompa", "amorsare"), ("disc", "cutit"), ("disc", "motocoasa"), ("fir", "motocoasa"), ("masca", "motocoasa"), ("conector", "incarcare"), ("placa", "de", "baza"), ("placa", "baza"), ("logic", "board"), ("camera", "spate"), ("camera", "fata"),
-                ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "masina"),
+                ("placa", "electronica"), ("placa", "frigider"), ("placa", "tv"), ("placa", "televizor"), ("placa", "masina"),
                 ("modul", "display"), ("modul", "camera"), ("modul", "incarcare"), ("banda", "flex"), ("rama", "display"),
                 ("disc", "drive"), ("disc", "frana"), ("unitate", "optica"), ("sursa", "alimentare"), ("sursa", "de", "alimentare"),
                 *((part, thing) for part in ("roata", "roti", "motor", "controler", "controller", "furca", "ghidon", "cadru", "far", "lant", "sa")
