@@ -912,3 +912,14 @@ def test_a_projector_with_android_tv_is_not_a_tv():
 ])
 def test_the_part_not_the_device_that_has_it(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Masina de gaurit si insurubat brushless Bosch + 1 acumulator Li-Ion 18V 2Ah", "acumulator bormasina bosch", False),
+    ("Aspirator Vertical fara Fir Dyson V16 Piston Animal Capacitate Colectare 1.3L Filtru HEPA", "filtru aspirator dyson", False),
+    ("Acumulator bormasina Bosch 18V 2Ah", "acumulator bormasina bosch", True), ("Filtru HEPA pentru aspirator Dyson V11", "filtru aspirator dyson", True),
+    ("Aspirator Dyson V8 filtru original", "filtru aspirator dyson", True), ("Bosch Professional acumulator 18V pentru bormasina", "acumulator bormasina bosch", True),
+    ("Masina de gaurit Bosch cu acumulator 18V", "bormasina bosch cu acumulator", True),
+])
+def test_the_battery_or_the_filter_not_the_tool(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok
