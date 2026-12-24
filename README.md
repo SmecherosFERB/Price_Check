@@ -20,6 +20,8 @@ To update: in Dockge, press **Update** on the stack.
 - **Limits written in the search:** `iphone 15 sub 2000 lei`, `laptop 3000-5000 lei`, `canon r50 peste 1000`, `ps5 -digital`
   (a word with `-` in front is left out, together with its synonyms: `-negru` also removes "black").
 - **Paste a product link** from any store: the app reads the name from the address and searches for it everywhere else.
+- **"Find in PretRadar" button:** drag it from the first page to the bookmarks bar; pressed on a product page of any store, it
+  searches for that product here. On a phone with the app installed (needs https), use Share → PretRadar.
 - **Quick filters** above the list: storage, size, color, condition and new ads, each with its number of offers.
 - **Save / Hide on every offer:** saved offers stay on the first page with a note, the price change since then and, for ads, a
   "Still there?" button that tells whether the ad was taken down; hidden ones

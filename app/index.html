@@ -114,6 +114,7 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .so{display:flex;justify-content:space-between;gap:14px;padding:11px 16px}.so+.so{border-top:1px solid var(--line)}.so .st{min-width:0;flex:1}.sp{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;font-size:13px}.sp b{font-size:15px}
 .so .note{width:100%;height:24px;min-height:0;border:0;border-bottom:1px solid transparent;border-radius:0;background:none;padding:0;color:var(--mut);font-size:12.5px;box-shadow:none}.so .note:hover,.so .note:focus{border-bottom-color:var(--line2)}
 .pop .hint,.near{white-space:normal}.near{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 10px 8px;font-size:12.5px}.pop .near label{font-weight:550;padding:0}.near input{width:100%;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--txt);font:inherit}.near .hint{padding:0}
+.bm{margin-top:10px}.bm .star{height:24px;padding:0 9px;font-size:12px;cursor:grab;text-decoration:none;color:var(--txt)}body.results .bm{display:none}@media(hover:none){.bm{display:none}}
 .nads{display:grid;gap:3px;font-size:12.5px;min-width:0}.nads span{color:var(--sh);font-weight:600}.nads a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);text-decoration:none}.nads a:hover{text-decoration:underline}
 .ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mut);cursor:pointer}.ck input{width:15px;height:15px;min-height:0;margin:2px 0 0;flex:none}
 .lims{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;color:var(--mut);font-size:13px}.lims b{color:var(--txt);font-weight:550;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 9px}
@@ -281,6 +282,7 @@ details.hidden .r a{text-decoration:none}
     <button type="button" class="star morebtn" id="more" hidden></button><div id="rMore"></div><div id="rHidden"></div>
   </div>
   <p class="foot">Prices are those shown by the stores at the time of the search and do not include shipping. Check the offer on the store's site before buying.</p>
+  <p class="foot bm">Looking at a product in another store? Drag <a id="bm" class="star" title="Drag this button to the bookmarks bar. Pressed on a product page, it searches for that product here">Find in PretRadar</a> to your bookmarks bar and press it there.</p>
 </main>
 
 <div class="snack" id="snack" role="status" hidden></div>
@@ -452,7 +454,7 @@ async function run({push=true,quiet=false}={}){
   if(q.length>120&&!/^(https?:\/\/|www\.)\S+$/i.test(q)){$('q').value=q.slice(0,120).trim();return run({push})}
   acReq++; clearTimeout(acTimer); closeAc();
   if(/^(https?:\/\/|www\.)\S+$/i.test(q)){  // the link of a product: search for the product
-    try{$('q').value=(await api('api/link?url='+encodeURIComponent(q))).q}
+    try{$('q').value=(await api('api/link?'+new URLSearchParams({url:q,title:pageTitle}))).q; pageTitle=''}
     catch(e){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');$('watch').innerHTML='';$('saved').innerHTML='';$('quick').innerHTML='';note(`<div class="empty">${esc(e.message)}</div>`);return}
     return run({push})}
   if(!$('shopsOn').checked&&!$('sh').checked){ctrl?.abort();ctrl=null;searching(false);state.data=null;clearOut();setProgress(1,1,'');note('<div class="empty">Stores and Second hand are both off. Turn on at least one of them to search.</div>');return}
@@ -929,9 +931,17 @@ async function loadQuick(){
   $('quick').innerHTML=(rec.length?'<span>Recent:</span>'+links(rec):'')+(pop.length?'<span style="margin-left:8px">Popular:</span>'+links(pop):'');
 }
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(b)pick(b.dataset.q)};
+/** A page sent here by the bookmark button or shared from a phone: its link, maybe inside a text, and its title. */
+let pageTitle='';
+function sharedLink(){
+  const p=new URLSearchParams(location.search), link=[p.get('link'),p.get('text')].join(' ').match(/https?:\/\/\S+/i);
+  if(link)pageTitle=(p.get('title')||'').slice(0,500); return link?link[0].slice(0,2000):'';
+}
+$('bm').href=`javascript:void(open(${JSON.stringify(location.origin+location.pathname)}+'?link='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)))`;
+$('bm').onclick=e=>{e.preventDefault();snack('Drag this button to the bookmarks bar, then press it on a product page.')};
 async function start(){
   try{await loadConfig()}catch(e){clearOut();note(`<div class="empty">${esc(e.message)}<br><button type="button" class="star" id="again" style="margin-top:12px">Try again</button></div>`);$('again').onclick=()=>{note('');start()};return}
-  loadWatches(); await loadSaved(); const q=queryInUrl(); if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
+  loadWatches(); await loadSaved(); const link=sharedLink(), q=queryInUrl(); if(link){$('q').value=link;run({push:false})}else if(q){applyLink();$('q').value=q;run({push:false})}else loadQuick();
 }
 start();
 </script>

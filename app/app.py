@@ -697,14 +697,15 @@ def parse_opts(limit, per_store, accessories, refurb, in_stock, settings) -> dic
 
 
 @app.get("/api/link")
-async def api_link(url: str = Query(..., max_length=2000)):
-    """The product of a link pasted in the search box: its known name, or the one written in the address."""
+async def api_link(url: str = Query(..., max_length=2000), title: str = Query("", max_length=500)):
+    """The product of a link pasted in the search box: its known name, or the one written in the address,
+    or in the title of the page (sent by the bookmark button and by phones that share a page)."""
     if not IS_LINK.match(url):
         raise HTTPException(400, "This is not a link")
     url = url.strip()
-    title = db.title_of(url) or db.title_of(url.split("?")[0].split("#")[0])
-    name = (model_name(title) if title else None) or name_from_link(url)
-    if not name:
+    known = db.title_of(url) or db.title_of(url.split("?")[0].split("#")[0])
+    name = (model_name(known) if known else None) or name_from_link(url) or model_name(title.split(" : ")[0])
+    if len(name) < 2:
         raise HTTPException(422, "The product's name is not written in this link. Type the name instead.")
     return {"q": clean_query(name)[:120]}
 
@@ -1450,6 +1451,7 @@ async def icon(request: Request):
 async def manifest():
     """Lets a phone keep the app on its home screen."""
     return JSONResponse({"name": "PretRadar", "short_name": "PretRadar", "start_url": "./", "display": "standalone",
+                         "share_target": {"action": "./", "method": "GET", "params": {"title": "title", "text": "text", "url": "link"}},
                          "background_color": "#f6f7f9", "theme_color": "#f6f7f9",
                          "icons": [{"src": f"icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]},
                         media_type="application/manifest+json")
