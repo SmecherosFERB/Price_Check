@@ -133,14 +133,19 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+# "hd9880/90": many stores find nothing with the slash; "hd9880" finds it, and what is shown is still checked with the whole code
+VARIANT_OF_CODE = re.compile(r"\b((?=[a-z-]*\d{3})[a-z]{1,4}-?\d{3,}[a-z]{0,4})/[a-z0-9]{1,4}\b", re.I)
+
+
 async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -> dict:
     """Search one store; if the full text finds nothing, retry with shorter variants (at most 2)."""
     async def ask(text: str) -> dict:  # a store with a product list is searched there, not on its site
+        text = VARIANT_OF_CODE.sub(r"\1", text)
         return await feeds.answer(s, text) or await fetcher.fetch(s, text, settings, use_cache=use_cache)
     res = await ask(q)
     if not settings.get("relaxed_retry", True):
         return res
-    other = other_name(q) if s.get("kind") != "sh" and not res.get("error") else None
+    other = other_name(q) if s.get("kind") != "sh" and not res.get("error") and not twins.codes(q.upper()) else None
     if other and not any(reject_reason(i["title"], q, False) is None for i in res.get("items") or []):
         again = await ask(other)  # "bormasina" here is "masina de gaurit" there
         if again.get("items"):

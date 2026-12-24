@@ -399,6 +399,9 @@ def query_groups(query: str) -> list[list[str]]:
         if re.fullmatch(r"\d{4}(?:mhz)?", tok) and any(t.startswith("ddr") for t in tokens):  # "ddr5 6000 32gb"
             groups.append([tok.removesuffix("mhz")])
             continue
+        if len(tok) >= 7 and tok[0].isdigit() and re.search(r"[a-z]", tok) and sum(c.isdigit() for c in tok) >= 3 and not is_spec(tok):
+            groups.append([tok])  # "lenovo 83dv00abrm": the part number can be far from the brand
+            continue
         if VALUE_RE.fullmatch(tok):  # "ups apc 700va"
             groups.append([tok])
             continue

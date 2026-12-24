@@ -67,3 +67,17 @@ def test_a_store_that_uses_another_name_is_asked_again(monkeypatch):
     asyncio.run(app.fetch_store({"id": "x", "kind": "sh"}, "bormasina bosch", {"relaxed_retry": True}))
     asyncio.run(app.fetch_store({"id": "x"}, "bormasina bosch", {"relaxed_retry": False}))
     assert asked == ["bormasina bosch"] * 2
+
+
+def test_a_code_with_a_slash_is_asked_without_it(monkeypatch):
+    import app
+    asked = []
+
+    async def fake(s, q, settings, use_cache=True):
+        asked.append(q)
+        return {"items": [], "error": None, "seconds": 0.1, "source": "live"}
+    monkeypatch.setattr(app.fetcher, "fetch", fake)
+    for q in ("philips hd9880/90", "samsung sm-s921b/ds", "iphone 15 128/256", "philips airfryer hd9880"):
+        asyncio.run(app.fetch_store({"id": "x"}, q, {"relaxed_retry": True}))
+        assert "friteuza" not in " ".join(asked)  # the code is enough, no second name is tried
+    assert asked[0] == "philips hd9880" and "samsung sm-s921b" in asked and "iphone 15 128/256" in asked

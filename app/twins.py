@@ -1,13 +1,13 @@
 """The same model at several stores: "Philips NA230/00" here and there, recognised by the code of the maker."""
 import re
 
-from matching import norm, variant_tags
+from matching import KNOWN_WORDS, PRODUCT_WORDS, SYNONYMS, norm, title_makers, variant_tags
 
 _CODE = re.compile(r"(?<![\w/.-])(?=[A-Z0-9/.-]*[A-Z])(?=[A-Z0-9/.-]*\d)[A-Z0-9]{2,}(?:[-./][A-Z0-9]+)*(?!\w)")
 # written like a code, but a specification: 1700W, 5000MAH, USB3.2, DDR5, AX1800, RTX4070, I7-13700H, 1920X1080
 _SPEC = re.compile(r"\d+[A-Z]{1,3}|\d+(?:BTU|MAH|LUMEN|RPM|DPI|ANSI|PORTURI|BITI?|MBPS|GBPS|MBS?)|\d+X[\dA-Z]+|\d+IN\d+|"
                    r"(?:USB|IPX?|WIFI|BT|DDR|LPDDR|GDDR|PCIE?|HDMI|CAT|SATA|RTX|GTX|RX|GT|CL|UHS|RJ|AC|AX|BE|AXE|LGA|AM|HDR|H|MP|PS|ISO|EN|E|V|A|G|DN|TYPE|WIN|WINDOWS|ANDROID|OLED|QLED|LED|TFT|IPS)\d+[A-Z]?|"
-                   r"I[3579]\d{3,5}[A-Z]{0,2}|R[3579]\d{4}[A-Z]{0,2}\d?|N\d{2,4}")
+                   r"\d+V[\dA-Z]+|I[3579]\d{3,5}[A-Z]{0,2}|R[3579]\d{4}[A-Z]{0,2}\d?|N\d{2,4}")
 _PACK = re.compile(r"\+|\bpachet|\bset\b|\bkit\b|\bcombo\b|\bbundle\b", re.I)
 _COMPUTER = re.compile(r"\blaptop|\bnotebook|\bultrabook|\bdesktop|\bsistem|\bcalculator|\bpc\b", re.I)
 
@@ -34,6 +34,17 @@ def _memory(title: str) -> set[str]:
     return set(re.findall(r"\b\d+ ?(?:gb|tb)\b", norm(title)))
 
 
+def search_for(title: str) -> str | None:
+    """What to type to find only this model: "philips na230/00". None when the title does not name its code."""
+    computer = bool(_COMPUTER.search(title))
+    for m in _CODE.finditer(title):
+        if codes(("laptop " if computer else "") + m[0]):
+            words = norm(title[:m.start()]).split() + norm(title[m.end():]).split()
+            maker = next((w for w in words if title_makers([w]) == {w}), None) or next((w for w in words[:4] if w in KNOWN_WORDS and len(w) > 2 and w not in PRODUCT_WORDS and w not in SYNONYMS), None)
+            return " ".join(x for x in (maker, m[0].lower()) if x)
+    return None
+
+
 def same(a: dict, b: dict) -> bool:
     ca, cb = codes(a["title"]), codes(b["title"])
     if not any(c in cb and (not ca[c] or not cb[c] or ca[c] == cb[c]) for c in ca):
@@ -57,6 +68,8 @@ def mark(offers: list[dict], shown: list[dict]) -> None:
     ok = {id(o) for o in usable}
     for o in shown:
         o.pop("same", None)
+        if model := search_for(o["title"]):
+            o["model"] = model
         if id(o) not in ok:
             continue
         found: dict[str, dict] = {}

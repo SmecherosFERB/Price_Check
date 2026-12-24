@@ -57,3 +57,15 @@ def test_in_a_search(monkeypatch):
     run = lambda q: app.aggregate(q, results, opts, app.db.settings(), {"a": "A", "b": "B"})["offers"]
     assert [x["same"][0]["price"] for x in run("airfryer philips")] == [520.0, 491.0]
     assert not any("same" in x for x in run("philips na230/00"))  # there every offer is that model
+
+
+@pytest.mark.parametrize("title,search", [
+    ("Friteuza cu Aer Cald Philips Airfryer Seria 2000 NA230/00 1700W", "philips na230/00"),
+    ("Televizor MiniLED SAMSUNG Smart UE55M70HAUXXH Seria M70H", "samsung ue55m70hauxxh"),
+    ("Aspirator robot DREAME L10 Ultra", None), ("Laptop Lenovo LOQ 15IRX9 i7-13700H", None),
+    ("Laptop Lenovo LOQ 15IRX9 83DV00ABRM", "lenovo 83dv00abrm"),
+    ("Produs nou BOEI68161", "boei68161"),
+])
+def test_what_to_search_for_one_model(title, search):
+    assert twins.search_for(title) == search
+    assert not search or app.reject_reason(title, search, False) is None
