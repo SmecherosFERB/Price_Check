@@ -856,7 +856,7 @@ function renderWatches(){
 }
 $('watch').onclick=async e=>{
   const b=e.target.closest('button'); if(!b)return;
-  if(b.dataset.q)return pick(b.dataset.q);
+  if(b.dataset.q)return openWatch(WATCHES.find(w=>w.q===b.dataset.q));
   if(b.dataset.t)return askTarget(WATCHES.find(w=>w.id==b.dataset.t));
   try{
     if(b.dataset.r){b.disabled=true;b.textContent='Checking…';await api(`api/watches/${b.dataset.r}/refresh`,{method:'POST'})}
@@ -866,6 +866,13 @@ $('watch').onclick=async e=>{
     await loadWatches();
   }catch(err){b.disabled=false;b.textContent='Failed, try again';b.title=err.message}
 };
+/** The search of a watched product, with the options it is watched with (second hand, stores…). */
+function openWatch(w){
+  const o=w.opts||{}, p=new URLSearchParams({q:w.q,per:o.per_store??$('per').value});
+  for(const [k,key] of [['acc','accessories'],['refurb','refurb'],['sh','sh'],['shops','shops']])if(o[key]!=null)p.set(k,o[key]?1:0);
+  if(o.stores?.length)p.set('in',o.stores.join(',')); if(o.sh_stores?.length)p.set('shin',o.sh_stores.join(','));
+  history.pushState(null,'','?'+p); applyLink(); $('q').value=w.q; run({push:false});
+}
 const adsBox=on=>`<label class="ck"><input type="checkbox" id="wn"${on?' checked':''}> Also tell me about every new second-hand ad (with a target: only ads at or below it)</label>`;
 function askTarget(w){
   if(!w)return;
