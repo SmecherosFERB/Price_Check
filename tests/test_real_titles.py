@@ -901,3 +901,14 @@ def test_a_projector_with_android_tv_is_not_a_tv():
     assert reject_reason("Benq GV50 Videoproiector 500 Lumeni Android TV Alb", "tv android", False) == "accessory"
     assert reject_reason("Televizor TCL 32S4K QLED Android TV", "tv android", False) is None
     assert reject_reason("Videoproiector portabil Xgimi Android TV", "videoproiector android tv", False) is None
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Aspirator cu Sac Bosch BGLS2WH1H Seria 2", "sac aspirator bosch", False), ("BOSCH BGC05AAA1 Aspirator fără sac gri", "sac aspirator bosch", False),
+    ("Sac de praf pentru aspirator Bosch", "sac aspirator bosch", True), ("Aspirator cu sac Bosch", "aspirator cu sac bosch", True),
+    ("Apple Watch SE 3 smartwatch GPS 40mm, carcasă aluminiu Starlight, curea Sand", "curea apple watch", False),
+    ("Curea Smartwatch Apple pentru Watch 42mm", "curea apple watch", True), ("Apple Curea pentru Apple Watch 42mm", "curea apple watch", True),
+    ("Set filtre si perii Philips FC8007 pentru aspirator", "filtre aspirator philips", True),
+])
+def test_the_part_not_the_device_that_has_it(title, query, ok):
+    assert (reject_reason(title, query, False) is None) == ok

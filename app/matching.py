@@ -760,6 +760,13 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True  # "KVM Switch 2 PC 3 Monitoare"
     if "telefon" in qwords and "telefon" in words and not FOR_A_PHONE & qwords and FOR_A_PHONE & set(words[:words.index("telefon")]):
         return True  # "Ulanzi M02 Lampa LED Telefon", "Casca galena de telefon fix"
+    # "sac aspirator bosch": not "Aspirator cu sac Bosch"; "curea apple watch": not the watch with its strap
+    if qn and (qn[0] in ACCESSORY_NAMES or qn[0] in {"sac", "saci", "filtru", "filtre", "perie", "perii"}) and len(qn) > 1:
+        names = {qn[0]} | set(SYNONYMS.get(qn[0], ()))
+        at = next((i for i, w in enumerate(words) if w in names), 0)
+        if at >= 1 and words[at - 1] in {"cu", "fara"} and qwords & set(words[:at - 1]) or \
+                at > 3 and qn[0] in {"curea", "curele"} and {"smartwatch", "gps", "carcasa"} & set(words[:at]) and "pentru" not in words[:at]:
+            return True
     # "Dezumidificator cu compresor", "Starter auto cu compresor": what is searched only comes with it
     at = words.index(qn[0]) if qn and qn[0] in words else 0
     if at >= 2 and words[at - 1] == "cu" and words[0] not in MAY_COME_WITH and not has_digit(qn[0]) \
