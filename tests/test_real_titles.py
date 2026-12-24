@@ -1105,7 +1105,7 @@ def test_extras_for_consoles_drones_and_kitchen_machines(title, query, ok):
     ("Cooler original intel i5-14400F", "intel i5 14400f", False), ("Procesor INTEL Core i5-14400F, Socket LGA1700 Tray, fara cooler", "intel i5 14400f", True),
     ("Placă de Sunet Externă USB HyperX Cloud II Controler Audio 7.1 Surround", "hyperx cloud 2", False), ("HyperX 7.1 Surround USB Sound Card (Cloud II)", "hyperx cloud 2", False),
     ("Casti hyperx cloud 2", "hyperx cloud 2", True), ("NINTENDO Xenoblade Chronicles 2 Nintendo Switch 2 Edition (Switch 2)", "nintendo switch 2", False),
-    ("Consola Nintendo Switch 2 Mario Kart World Edition", "nintendo switch 2", True), ("Nintendo Switch 2", "nintendo switch 2", True), ("Role si patine copii", "role copii", True),
+    ("Consola Nintendo Switch 2 Mario Kart World Edition", "nintendo switch 2", True), ("Nintendo Switch 2", "nintendo switch 2", True), ("Role si patine copii", "role copii", True), ("Millarco Twin Skates – patine cu rotile tip skateboard", "patine rotile", True),
 ])
 def test_mouse_feet_coolers_and_sound_cards(title, query, ok):
     assert (reject_reason(title, query, False) is None) == ok

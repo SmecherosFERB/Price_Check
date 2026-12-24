@@ -20,7 +20,7 @@ ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam"
                    # plurals and parts sold on their own
                    "baterii", "acumulatori", "battery", "batteries", "incarcatoare", "ventilatoare", "cauciuc", "cauciucuri",
                    "anvelopa", "anvelope", "amortizor", "portbagaj", "elice", "elici", "accesoriu", "accesorii", "licenta",
-                   "lentila", "alimentator", "parasolar", "easyglass", "hofi", "bezel", "skatez", "skates", "picioruse"}
+                   "lentila", "alimentator", "parasolar", "easyglass", "hofi", "bezel", "skatez", "picioruse"}
 # "Bormasina cu acumulator", "Aspirator fara cablu": here the word describes the product itself
 WITH_WORDS = {"cu", "pe", "fara", "with", "without"}
 # "Laptop pentru gaming", "Tableta pentru copii": who or what it is for, not the product it fits
@@ -993,6 +993,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     if words[:1] == ["cooler"] and "cooler" not in qwords and {"ryzen", "intel", "core", "threadripper", "i3", "i5", "i7", "i9"} & qwords:
         return True  # "Cooler original intel i5-14400F"
     if re.search(r"\bmouse feet\b|\bpatine (?:pentru )?mouse\b", " ".join(words)) and not {"feet", "patine"} & qwords:
+        return True
+    if words[:1] == ["skates"] and {"mouse", "logitech", "razer", "steelseries"} & qwords:
         return True
     if "cloud" in qwords and re.search(r"\bplaca de sunet\b|\bsound card\b", " ".join(words)) and not {"placa", "sound"} & qwords:
         return True  # "Placa de Sunet Externa USB HyperX Cloud II"
