@@ -112,3 +112,12 @@ def test_books_are_not_the_things_in_their_titles():
 def test_the_brand_in_a_title(title, brand):
     import models
     assert models.brand_of(title) == brand
+
+
+@pytest.mark.parametrize("title, query, ok", [
+    ("Apple MacBook Air 13 M5/10C CPU 10C GPU/16GB/1TB SSD - Albastru", "ssd 1tb", False), ("Lenovo ThinkPad T14 Ryzen 7 16GB SSD 1TB", "ssd 1tb", False), ("SSD Samsung 990 Pro 1TB", "ssd 1tb", True),
+    ("Crucial X9 1TB SSD extern pentru MacBook", "ssd 1tb", True), ("Samsung T7 SSD 1TB compatibil MacBook", "ssd 1tb", True), ("Manseta Tensiometru Veroval Duo Control M", "tensiometru", False),
+    ("Manseta Tensiometru Veroval Duo Control M", "manseta tensiometru", True), ("Legume la tigaie Hortex, 400 g", "tigaie", False), ("Capac pentru tigaie 28 cm", "capac tigaie", True)])
+def test_a_part_a_computer_and_a_dish(title, query, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) == ok

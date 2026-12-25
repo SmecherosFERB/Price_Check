@@ -705,6 +705,8 @@ COMPONENT_LEAD = {"ssd", "memorie", "memorii", "ram", "placa", "procesor", "soli
 COMPUTER_WORDS = {"laptop", "laptopuri", "notebook", "ultrabook", "desktop", "pc", "sistem", "calculator", "workstation",
                   "tower", "unitate", "leptop", "aio", "minipc", "setup"}
 
+COMPUTER_LINES = {"macbook", "imac", "vivobook", "zenbook", "ideapad", "thinkpad", "thinkcentre", "thinkbook", "elitebook", "probook", "latitude", "inspiron", "optiplex", "surface", "nuc", "yoga", "chromebook"}
+
 
 def is_whole_computer(title: str, query: str) -> bool:
     """"rtx 4060" is looked up as a graphics card: laptops and PCs that contain one are something else."""
@@ -715,7 +717,7 @@ def is_whole_computer(title: str, query: str) -> bool:
     words = nt.split()
     if any(w in COMPONENT_LEAD for w in [w for w in words if w not in LEAD_WORDS][:2]):
         return False  # "Memorie laptop Corsair DDR5"
-    computer = next((i for i, w in enumerate(words) if w in COMPUTER_WORDS), None)
+    computer = next((i for i, w in enumerate(words) if w in COMPUTER_WORDS or w in COMPUTER_LINES and i < 5), None)
     if computer is None and {"ram", "ssd"} <= set(words) and not {"ram", "ssd"} & set(nq.split()):
         return True  # "ASUS G16 i9 14900HX + RTX 5070, 32GB RAM, 1TB SSD" is a laptop, even if it does not say so
     if computer is None or re.search(r"\b(pentru|din|for) (pc|laptop|desktop|calculator)\b", nt):
@@ -853,6 +855,8 @@ _GOES_WITH = re.compile(r"^(?:set |mini |mnc )?(?:(?=\w+)(cric|sonerie|aparatoar
                         r"|(decoratiuni|decoratiune|decor|decorativ|conditionare|conditioner|filtru|pompa|termostat|incalzitor|piatra|pietris|nisip|planta|plante|lampa|fundal|sera)\b(?: \w+){0,4}? (acvariu|acvarii)"
                         r"|(borne|borna|tester|clema|cleme|redresor|incarcator|cablu|robot)\b(?: \w+){0,4}? (acumulator|baterie|baterii) auto"
                         r"|(plansa|covoras|lopatica|saci|filtru|nisip|asternut)\b(?: \w+){0,4}? (litiera)"
+                        r"|(manseta|mansete|adaptor|alimentator)\b(?: \w+){0,2}? (tensiometru|tensiometre)"
+                        r"|(intrerupator|comutator)\b(?: \w+){0,9}? (scara)"
                         r"|(mansoane|banda|scara|plasa|arcuri|arc|husa|copertina|stalpi|protectie)\b(?: \w+){0,4}? (trambulina)"
                         r"|(organizator|husa|huse|protectie|suport|tava|oglinda)\b(?: \w+){0,8}? (scaun|bancheta))\b")
 _SPARE = re.compile(r"^((?:\w+ ){1,4})de rezerva\b")  # "Mop de colt de rezerva original Roborock"
@@ -1140,6 +1144,8 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
         return True
     if {"gratar", "gratare"} & set(asked) and not {"la", "pui", "carnati"} & set(asked) and re.search(r"\bla gratar\b|\bgratare(?:l|scu)\b", text):
         return True  # "Chipsuri cu gust de hamburger la gratar"
+    if {"tigaie", "tigai", "cuptor"} & set(asked) and re.match(r"(?:\w+ ){1,4}(?:la|pentru) (?:tigaie|cuptor)\b", text) and words[0] in {"legume", "cartofi", "pui", "peste", "carne", "mix", "amestec", "condimente", "snitel"}:
+        return True  # "Legume la tigaie Hortex, 400 g"
     if "aspirator" in asked and "nazal" not in asked and "nazal" in words or asked[0] == "storcator" and "mop" not in asked and words[:2] == ["storcator", "mop"]:
         return True
     if {"tableta", "tablete"} & set(asked) and _NOT_THAT_TABLET.search(text) and not _NOT_THAT_TABLET.search(" ".join(asked)):
