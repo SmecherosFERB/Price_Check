@@ -538,7 +538,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             it["refurbished"] = it.get("condition") == "second-hand" or is_refurbished(it["title"], q)
             it["out_of_stock"] = is_out_of_stock(it.get("stock"))
             it["stock"] = stock_en(it.get("stock"))
-            reason = reject_reason(it["title"], asked.get(sid, q), opts["accessories"], extra_acc, blocked)
+            reason = reject_reason(it["title"], asked.get(sid, q), opts["accessories"], extra_acc, blocked) or ("other model" if not is_sh and topics.is_a_book(it["title"], q) else None)
             if reason is None:
                 reason = "hidden by you" if it["url"] in by_user else limit_reason(it["title"], limits)
             if reason is None and is_sh:

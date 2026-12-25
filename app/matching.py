@@ -580,9 +580,12 @@ def _group_in_title(words: list[str], group: list[str], qwords: set[str]) -> boo
         return any(re.fullmatch(target + r"\d{1,2}", w) for w in words)
     # a word without digits may be the start of a longer word ("enco" in "encobuds")
     if not with_number and len(target) >= 4:
-        return any(w.startswith(target) and w[len(target):] not in {"ic", "ica", "ice", "ici"} for w in words)  # a "mop telescopic" is not a telescope
+        return any(w.startswith(target) and w[len(target):] not in {"ic", "ica", "ice", "ici"} and not _OTHER_WORD.match(w) for w in words)  # a "mop telescopic" is not a telescope
     return False
 
+
+# they begin like a searched word but mean something else: "aspirator auto" is not one with "autonomie 40 min"
+_OTHER_WORD = re.compile(r"auto(?!vehicul|turism|mobil|utilit|moto)\w|aparato|barbier|flexib|fierb|switch(?:er|easy)|kindle[ry]|damas|damar|motorola|mousepad|portoc|cortad|corte\b|casant|masaj|ramas|carteriz|lampas|patrat|patina|cadour|ceasca|panouri?st")
 
 TRAILING_ACCESSORY = {"obal", "pouzdro", "kryt", "hulle", "huelle", "schutzhulle", "funda", "custodia", "sklo",
                       "case", "cover", "husa", "carcasa", "folie", "bumper", "skin", "protector", "sticker",
@@ -843,8 +846,15 @@ _NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|supo
 _LAPTOP_PART = re.compile(r"^(?:set )?(?:tastatura|cooler|baterie|acumulator|display|ecran|balama|balamale|incarcator|alimentator|carcasa|ventilator|mufa|touchpad|rama|capac|palmrest|placa de baza|placa baza"
                           r"|radiator|cablu|panglica|difuzoare|boxe|webcam|taste|tasta) (?:\w+ )?(?:laptop|notebook)\b")
 # "Tava picurare espressor Delonghi Magnifica", "Placi Waffe Tefal Optigrill"
-_MACHINE_PART = re.compile(r"^(?:set )?(?:cheie|volanta|masina de ascutit|plug|rarita|reductor|remorca|remorcuta|ustensile|cuplaj|cutite|manson|scoica|grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
-                           r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer|sudura|motocoasa|motocoase|motosapa|motocultor|motopompa|drujba|motofierastrau|bormasina|polizor|generator|compresor)\b")
+_MACHINE_PART = re.compile(r"^(?:set )?(?:cheie|volanta|bobine|bobina|ulei|surub|ace|ac|piciorus|suveica|masina de ascutit|plug|rarita|reductor|remorca|remorcuta|ustensile|cuplaj|cutite|manson|scoica|grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
+                           r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer|sudura|motocoasa|motocoase|motosapa|motocultor|motopompa|drujba|motofierastrau|bormasina|polizor|generator|compresor|masina (?:de )?cusut)\b|^(?:rezerva|cap) mop\b")
+# "Cric bicicleta copii", "Decoratiuni de acvariu", "Borne acumulator auto", "Plansa de pus sub litiera pisicii"
+_GOES_WITH = re.compile(r"^(?:set |mini |mnc )?(?:(?=\w+)(cric|sonerie|aparatoare|aparatori|cosulet|claxon|portbagaj|antifurt|pompa|lant|lanturi|camera|anvelopa|roti|pedale|ghidolina|sa|scaunel)\b(?: \w+){0,4}? (bicicleta|biciclete)"
+                        r"|(decoratiuni|decoratiune|decor|decorativ|conditionare|conditioner|filtru|pompa|termostat|incalzitor|piatra|pietris|nisip|planta|plante|lampa|fundal|sera)\b(?: \w+){0,4}? (acvariu|acvarii)"
+                        r"|(borne|borna|tester|clema|cleme|redresor|incarcator|cablu|robot)\b(?: \w+){0,4}? (acumulator|baterie|baterii) auto"
+                        r"|(plansa|covoras|lopatica|saci|filtru|nisip|asternut)\b(?: \w+){0,4}? (litiera)"
+                        r"|(mansoane|banda|scara|plasa|arcuri|arc|husa|copertina|stalpi|protectie)\b(?: \w+){0,4}? (trambulina)"
+                        r"|(organizator|husa|huse|protectie|suport|tava|oglinda)\b(?: \w+){0,8}? (scaun|bancheta))\b")
 _SPARE = re.compile(r"^((?:\w+ ){1,4})de rezerva\b")  # "Mop de colt de rezerva original Roborock"
 _HEAD_OF = re.compile(r"\b(?:cap|disc|tambur|lant|ham) (?:de |pentru )?(motocoasa|trimmer|drujba|polizor|bormasina)\b")
 _SAMSUNG_EXTRA = re.compile(r"\b(?:ET|EF|EP|GP|EJ|EE|EB|EI)-[A-Z0-9]{5,}")  # the codes of Samsung's straps, cases, chargers and pens
@@ -1063,6 +1073,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return False
     if (part := _LAPTOP_PART.match(" ".join(words))) and not set(part[0].split()[:2]) & (qwords | plural):
         return True  # "Tastatura Laptop Lenovo LEGION 5" for "lenovo legion 5"
+    if (part := _GOES_WITH.match(" ".join(words))) and (pair := [g[:5] for g in part.groups() if g]) and pair[0] not in {w[:5] for w in qwords} and pair[1] in {w[:5] for w in qwords}:
+        return True
     if (part := _MACHINE_PART.match(" ".join(words))) and not {part[0].removeprefix("set ").split()[0]} & (qwords | plural):
         return True
     if "samsung" in words and _SAMSUNG_EXTRA.search(title) and {"galaxy", "tab", "watch"} & qwords and not (ACCESSORY_WORDS | set(ACCESSORY_NAMES)) & qwords:
@@ -1124,6 +1136,12 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
             return True
     if any(w.startswith("spala") for w in asked) and not {"presiune", "inalta", "auto", "masini"} & set(asked) and re.search(r"\b(?:sub|cu|inalta) presiune\b|\b\d{2,3} ?bar\b", text):
         return True  # a pressure washer is not a washing machine
+    if {"acumulator", "baterie"} & set(asked) and "auto" in asked and words[0] in {"borne", "borna", "tester", "clema", "cleme", "redresor"} - set(asked):
+        return True
+    if {"gratar", "gratare"} & set(asked) and not {"la", "pui", "carnati"} & set(asked) and re.search(r"\bla gratar\b|\bgratare(?:l|scu)\b", text):
+        return True  # "Chipsuri cu gust de hamburger la gratar"
+    if "aspirator" in asked and "nazal" not in asked and "nazal" in words or asked[0] == "storcator" and "mop" not in asked and words[:2] == ["storcator", "mop"]:
+        return True
     if {"tableta", "tablete"} & set(asked) and _NOT_THAT_TABLET.search(text) and not _NOT_THAT_TABLET.search(" ".join(asked)):
         return True  # "Tableta ciocolata cu lapte", "Tableta absorbanta de umiditate"
     if "parfum" in asked and "auto" not in asked and re.search(r"\bparfum auto\b|\bodorizant\b", text) or "parfum" in asked[:1] and {"sampon", "gel", "sapun", "lotiune", "deodorant", "balsam"} & set(words[:3]) - set(asked):

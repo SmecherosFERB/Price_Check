@@ -74,3 +74,33 @@ def test_not_what_is_searched(title, query):
 def test_what_is_searched(title, query):
     from matching import reject_reason
     assert reject_reason(title, query, False) is None
+
+
+@pytest.mark.parametrize("title, query", [
+    ("Cric bicicleta copii WOOM 2-3", "bicicleta copii"), ("Decorațiuni de acvariu din ceramică trunchi de copac", "acvariu"), ("Borne acumulator auto Carpoint 12V, set 2 bucati", "acumulator auto"),
+    ("Plansa de pus sub litiera pisicii", "litiera pisici"), ("Mansoane din spuma stalp trambulina, 12 buc.", "trambulina"), ("MNC Organizator auto care se agață de scaun", "scaun auto"),
+    ("Chipsuri cu gust de hamburger de vita la gratar Lay's Wavy, 115 g", "gratar"), ("Tortellini cu carne Antica Corte, 250 g", "cort"), ("Aspirator nazal Batista Bebelusului", "aspirator"),
+    ("Aspirator vertical Qilive Q.5385, 22.2 V, autonomie 45 min, negru", "aspirator auto"), ("Ulei masina cusut 20 ml, Prym", "masina de cusut")])
+def test_goes_with_it_but_is_not_it(title, query):
+    from matching import reject_reason
+    assert reject_reason(title, query, False)
+
+
+@pytest.mark.parametrize("title, query", [
+    ("Lant bicicleta Shimano 9 viteze", "lant bicicleta"), ("Filtru acvariu Aquael Fan 1", "filtru acvariu"), ("Trambulina 244 cm cu plasa de siguranta", "trambulina"),
+    ("Redresor auto 12V", "redresor auto"), ("Grătar electric Tefal GC714834", "gratar"), ("Aspirator auto umed-uscat 12V 60W", "aspirator auto"),
+    ("Scaun Auto Juju Safe Rider i-Size", "scaun auto"), ("Set 2 anvelope bicicleta 26", "anvelope bicicleta")])
+def test_goes_with_it_and_is_searched(title, query):
+    from matching import reject_reason
+    assert reject_reason(title, query, False) is None
+
+
+def test_books_are_not_the_things_in_their_titles():
+    import topics
+    assert topics.is_a_book("Conni merge cu cortul - Liane Schneider", "cort")
+    assert topics.is_a_book("Clubul Dys. Angela si trambulina - Nadine Brun-Cosme", "trambulina")
+    assert not topics.is_a_book("Conni merge cu cortul - Liane Schneider", "carte conni")
+    assert not topics.is_a_book("Harry Potter si camera secretelor - J.K. Rowling", "harry potter")
+    assert not topics.is_a_book("Cort 4 persoane - Easy Camp", "cort")
+    assert not topics.is_a_book("Storcator lamaie, 22 cm, aluminiu - Zokura", "storcator")
+    assert not topics.is_a_book("Samsung Galaxy Tab - Titan Gray", "tableta")

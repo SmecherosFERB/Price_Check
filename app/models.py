@@ -8,29 +8,32 @@ import twins
 from matching import (ACCESSORY_NAMES, ACCESSORY_WORDS, BRANDS, COLOR_OF, KINDS, LINE_BRAND, MAKERS, NOUNS, OTHER_BRANDS, PRODUCT_LINES, TITLE_LEAD_WORDS,
                       VARIANT_WORDS, has_digit, is_spec, names_a_model, norm)
 
+LINE_BRAND = {**LINE_BRAND, "kindle": "amazon"}
 # words that say what it is or what it can do, not how it is called
 _SKIP = (NOUNS | TITLE_LEAD_WORDS | set(COLOR_OF) | set().union(*KINDS) | set(ACCESSORY_NAMES)
          | set("""wireless bluetooth gaming smart noise cancelling cancellation over tip model noul noua nou original originala serie seria series true wifi led lcd oled qled uhd fhd
                   hd cordless digital profesional profesionala mobil dual sim fara fir a sa e handsfree overear inear onear overhead mirrorless photo electric electrica electric bundle pachet
                   stereo portabil portabila portable incorporabil incorporabila automat automata semiautomat semi manual robotic robot anc tws foto video dslr camera body curbat led ips va qd
                   mini-led crystal neo-qled tactil inteligent inteligenta speaker headset headphones earbuds earphones mouse keyboard monitor display tablet phone watchsmart kitchen
-                  trotineta trotinete espressor friteuza airfryer dubla barbati dama unisex procesor intel amd nvidia geforce radeon gigabit rgb silent quiet fast resigilat dualsim nfc 4k 8k""".split())) - PRODUCT_LINES - VARIANT_WORDS - {"tab"}
+                  extern externa interior exterior magnetic magnetica mecanic mecanica fix fixa control functie putere capacitate stick usb webcam camere baterie rapid rapida inox gaz aer apa
+                  auto universal universala perete masa mana cos sac abur aburi vertical verticala solar solara neagra alb negru gri trotineta trotinete espressor friteuza airfryer dubla barbati dama unisex procesor intel amd nvidia geforce radeon gigabit rgb silent quiet fast resigilat dualsim nfc 4k 8k""".split())) - PRODUCT_LINES - VARIANT_WORDS - {"tab"}
 _STOP = {"cu", "pentru", "compatibil", "compatibila", "with", "for", "si", "sau", "de", "din", "la", "pe", "in"}
 _ROMAN = {"ii", "iii", "iv", "vi", "vii"}
 _AFTER = VARIANT_WORDS | _ROMAN | {"5g", "ti", "super", "xt", "oled", "mark"}
 _SPEC = re.compile(r"\d+(?:[.,p]\d+)?(?:gb|tb|mb|mah|w|kw|hz|khz|inch|in|mp|mm|cm|l|ml|kg|g|m|v|wh|k|ani|ore|h|db|dpi|rpm|btu|mbps|buc|pcs|fps|nits|cd|px|bar|cp|cc|ah|a|nm|usb|port|ports|porturi|in1)|"
-                   r"\d+x\d+\w*|\d+in\d+|(?:usb|bt|wifi|ip[x\d]?|ddr|cat|hdmi|cl|hdr|android|win|windows|type|gen)\d\w*|(?:19|20)\d\d|\d+[.,]\d+|[48]k|f?hd\+?|2g|3g|4g|5g|(?:gu|du|lp)?ddr\w*")
+                   r"\d+x\d+\w*|\d+in\d+|(?:usb|bt|wifi|ip[x\d]?|ddr|cat|hdmi|cl|hdr|android|win|windows|type|gen)\d\w*|(?:19|20)\d\d|\d+[.,]\d+|[48]k|f?hd\+?|[2-5][dg]|(?:gu|du|lp)?ddr\w*")
 _ONLY_NAMED = re.compile(r"\d|[irvm]\d{1,2}|\d+[ca]")  # "EOS R5", "DeathAdder V3", "Redmi 15C": a model only after a name
 _UNITS = {"gb", "tb", "mb", "mah", "w", "kw", "hz", "inch", "inchi", "mp", "mm", "cm", "l", "ml", "kg", "g", "m", "v", "wh", "ore", "h", "buc", "bucati", "piese", "ani", "litri", "bar", "programe", "persoane",
           "locuri", "x", "viteze", "trepte", "accesorii", "in", "canale", "camere", "porturi"}
-_BRANDS = BRANDS | OTHER_BRANDS | set(" ".join(topics.MAKERS[k] for k in ("phones", "computers", "tv-audio", "photo", "appliances", "tools", "baby", "pets")).split()) - {
-    "smartwatch", "watch", "smartband", "airwrap", "rog", "legion", "ideapad", "vivobook", "zenbook", "victus", "omen", "predator", "alienware", "inspiron", "optiplex", "odyssey", "ultragear",
+_BRANDS = BRANDS | OTHER_BRANDS | {"amazon"} | set(" ".join(topics.MAKERS[k] for k in ("phones", "computers", "tv-audio", "photo", "appliances", "tools", "baby", "pets")).split()) - {
+    "ebook", "ereader", "kindle", "smartwatch", "watch", "smartband", "airwrap", "rog", "legion", "ideapad", "vivobook", "zenbook", "victus", "omen", "predator", "alienware", "inspiron", "optiplex", "odyssey", "ultragear",
     "bravia", "xeon", "epyc", "threadripper", "quadro", "archer", "deco", "osmo", "mavic", "hero", "peak", "nikkor", "lumix", "thermomix", "hero", "roomba"} | set(
     "eufy mova ninja gaggia beko beats marshall sencer lexar sandisk kingston elgato rode tesla asrock decakila beurer remington saeco melitta sage tristar cecotec heinner aeg cuisinart zelmer "
     "polaroid pentax hikvision tapo reolink imou ezviz nespresso smeg siemens miele haier vortex star-light albatros russell hobbs kenwood nutribullet casio seiko citizen fossil "
     "optimx adler navitel sencor qilive wtec vtac oralb gskill wacom krugermatz pni hyundai fieldmann merach bormann smallrig esperanza ravak actina projahn duravit hms prestigio teesa "
     "lowepro pny audiotechnica moes telwin govee proximity avatto sanotechnik kodak darkstar agt gembird amica genesis yeelight mio jasic blaupunkt pgytech almaz nedis grohe akai hecht proweld "
     "aeno vitammy hama glorious soflow tolifo camry maxtar yealink bialetti minisforum polarpro trust procraft truper zass domo rohnson ulanzi glinet lanberg serioux zhiyun feelworld platinet "
+    "creality anycubic elegoo longer bambu adata toshiba verbatim seagate intenso hiksemi samus tristar singer minerva teesa ravanson mesko zelmer maestro albatros vortex hausmeister alpina girmi ariete ariston gree yamato mcdodo tellur borofone machenike savio boya eaton ubiquiti hikvision dahua zyxel cudy edimax maxcom gigaset maclean sbox barkan logilink vention wozinsky hoco devia "
     "hifuture forever ihunt mediatech skullcandy tenda ruijie cudy gosund tplink mpm hibrew gioteck trevi".split())
 
 
@@ -114,7 +117,7 @@ def _made(brand: str, shown_brand: str, name: list, raw: list, low: list, i: int
 
 def summary(offers: list[dict], query: str) -> list[dict]:
     """What to show for a general search; nothing when it already names a model, or when there is little to choose from."""
-    if names_a_model(query) or twins.codes(query.upper()):
+    if names_a_model(" ".join(w for w in query.split() if not _SPEC.fullmatch(_plain(w)))) or twins.codes(query.upper()):
         return []
     usable = [o for o in offers if not (o["sh"] or o["out_of_stock"] or o.get("suspect") or o.get("refurbished"))]
     all_ = found(usable, twins._shop)

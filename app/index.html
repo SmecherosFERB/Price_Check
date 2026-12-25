@@ -429,7 +429,7 @@ const POPS=[['storesSites','storesPop'],['shSites','shPop']];
 function togglePop(which){POPS.forEach(([b,p])=>{const on=b===which&&!$(p).classList.contains('open');$(p).classList.toggle('open',on);$(b).setAttribute('aria-expanded',on)})}
 POPS.forEach(([b,p])=>{$(b).onclick=()=>togglePop(b)});
 document.addEventListener('click',e=>{if(!e.target.closest('.chip.tg'))togglePop(null);if(!e.target.closest('.search'))closeAc()});
-['per','instock','refurb','acc','sh','shopsOn'].forEach(id=>$(id).addEventListener('change',()=>{syncChips();saveOpts();if(state.data||ctrl)run()}));
+['per','instock','refurb','acc','sh','shopsOn'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='per')state.allOf=null;syncChips();saveOpts();if(state.data||ctrl)run()}));
 $('lim').addEventListener('change',()=>{saveOpts();state.more=0;render()});  // the page already has the whole list
 
 // ---------- autocomplete ----------
@@ -518,7 +518,7 @@ async function run({push=true,quiet=false}={}){
   ctrl?.abort(); const mine=ctrl=new AbortController(); searching(true);
   if(!quiet){$('drops').innerHTML=''; $('basket').innerHTML=''; $('watch').innerHTML=''; $('saved').innerHTML=''; $('quick').innerHTML=''; clearOut(); note('<div class="list">'+'<div class="skel"><i></i><span><i></i><i></i></span><i></i></div>'.repeat(5)+'</div>');
   setProgress(0,1,'Starting the search…')}
-  const p=new URLSearchParams({q,limit:300,per_store:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
+  const p=new URLSearchParams({q,limit:300,per_store:state.allOf===q?0:$('per').value,accessories:$('acc').checked,refurb:$('refurb').checked,in_stock:$('instock').checked,stream:1});
   if(selected.size)p.set('stores',[...selected].join(','));
   if(!$('shopsOn').checked)p.set('shops',0);
   if($('sh').checked){p.set('sh',1);if(shSelected.size)p.set('sh_stores',[...shSelected].join(','))}
@@ -755,6 +755,7 @@ function render(){
     // the price boxes only see what was sent: the per-store limit may have left out offers of this range
     const range=priceRange(), over=(state.pmin||state.pmax)&&+$('per').value?(d.hidden.items||[]).filter(h=>h.reason==='over per-store limit'&&(!range.min||h.price>=range.min)&&(!range.max||h.price<=range.max)).length:0;
     if(over)more.push(['all',`Show ${over} more in this price range`]);
+    else if(cnt['over per-store limit']&&!filtered&&+$('per').value&&state.allOf!==state.q)more.push(['all',`Show ${cnt['over per-store limit']} more from these stores`]);
     if(cnt['out of stock']&&$('instock').checked)more.push(['instock',`Show ${cnt['out of stock']} out of stock`]);
     if(cnt['refurbished / used']&&!$('refurb').checked)more.push(['refurb',`Show ${cnt['refurbished / used']} refurbished`]);
   }
@@ -773,7 +774,7 @@ $('out').addEventListener('click',e=>{
   if(b.dataset.q)pick(b.dataset.q);
   else if(b.dataset.kind){state.kind=state.kind===b.dataset.kind?'all':b.dataset.kind;state.more=0;render();$('rStats').querySelector(`[data-kind=${b.dataset.kind}]`)?.focus()}
   else if(b.id==='tbMore')b.setAttribute('aria-expanded',$('bar').classList.toggle('open'));
-  else if(b.dataset.opt==='all'){setSelect($('per'),0);saveOpts();run()}
+  else if(b.dataset.opt==='all'){state.allOf=state.q;run()}  // for this search only: the saved choice stays
   else if(b.dataset.opt)$(b.dataset.opt).click();
   else if(b.dataset.exact){exactNext=true;pick(b.dataset.exact)}
   else if('retry' in b.dataset)run();

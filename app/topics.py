@@ -5,7 +5,7 @@ is sent to every store: better one request too many than an offer missed."""
 import re
 from functools import lru_cache
 
-from matching import BRANDS, NOUNS, PRODUCT_LINES, norm
+from matching import BRANDS, NOUNS, OTHER_BRANDS, PRODUCT_LINES, has_digit, norm
 
 # topic -> (name shown in the admin, words; a word ending in * matches its beginning)
 TOPICS = {
@@ -89,7 +89,7 @@ MAKERS = {
     "phone-parts": "spigen ringke nillkin techsuit easyglass baseus",
     "computers": "asus acer msi gigabyte asrock zotac palit gainward inno3d kingston crucial corsair seagate synology qnap mikrotik ubiquiti archer deco benq aoc viewsonic "
                  "brother epson rog legion ideapad vivobook zenbook victus omen predator alienware inspiron optiplex razer logitech keychron steelseries hyperx "
-                 "odyssey ultragear noctua arctic deepcool threadripper xeon epyc quadro",
+                 "kindle kobo pocketbook ebook ereader odyssey ultragear noctua arctic deepcool threadripper xeon epyc quadro",
     "tv-audio": "jbl bose marshall sennheiser beats soundcore sonos denon yamaha edifier bravia audeze jabra shure focal klipsch onkyo wh-1000xm5 wh-1000xm4 wh-1000xm6 xm5 xm4 xm6",
     "photo": "godox manfrotto peak nikkor lumix leica tamron viltrox osmo mavic hero",
     "games": "dualsense dualshock joycon steam quest gta minecraft",
@@ -167,6 +167,21 @@ def sells(store: dict, query: str) -> bool:
     if not found and "books" in only and (NOUNS | BRANDS | PRODUCT_LINES) & set(norm(query).split()):
         return False  # "miere", "topor": things, not titles of books
     return not found or bool(found & set(only))
+
+
+_BY_AUTHOR = re.compile(r"^(.+) - ((?:[A-ZȘȚĂÎÂ][\w.\u2019'-]*\s){1,3}[A-ZȘȚĂÎÂ][\w\u2019'-]+(?:, [A-ZȘȚĂÎÂ][^,]+)*)$")
+
+
+def is_a_book(title: str, query: str) -> bool:
+    """"Conni merge cu cortul - Liane Schneider" when a "cort" is searched: a title, a dash, a person."""
+    if title.count(" - ") != 1 or not (m := _BY_AUTHOR.match(title)) or re.search(r"\d", m[1]) or "books" in (found := about(query)) or not found:
+        return False
+    asked, name, author = set(norm(query).split()), norm(m[1]).split(), norm(m[2]).split()
+    known = NOUNS | BRANDS | OTHER_BRANDS | PRODUCT_LINES
+    if name[:1] and name[0] not in {"in", "la", "un", "o", "cu", "pe", "din", "the", "a"} and any(w in asked for w in name[:2]):
+        return False  # "Zdrobitor/storcator legume - Kitchen Craft"
+    return bool(name) and not any(w in asked or any(w.startswith(a) for a in asked if len(a) > 3) for w in (*(name[:1] if name[0] not in {"in", "cu", "la"} else ()), *author)) \
+        and not known & set(author) and not {name[0], *name[1:2]} & (BRANDS | OTHER_BRANDS) and not any(has_digit(w) for w in author)
 
 
 # what a shop with only such things does not write in its titles: "Ion Creanga - Amintiri din copilarie" for "carte ion creanga"
