@@ -1115,6 +1115,10 @@ BUILTIN_STORES = [
      "search_url": "https://incaltaminte-mopiel.ro/wp-json/wc/store/v1/products?search={q}&per_page=50", "homepage": "https://incaltaminte-mopiel.ro"},
     {"id": "dasha", "name": "Dasha", "platform": "generic", "color": "#AD1457", "verified": True, "sells": "shoes",
      "search_url": "https://www.dasha.ro/index.php5?module=Frontend&action=search&search_value={q+}", "homepage": "https://www.dasha.ro"},
+    {"id": "ceas-shop", "name": "Ceas-Shop", "platform": "merchantpro", "color": "#37474F", "verified": True, "sells": "watches",
+     "search_url": "https://www.ceas-shop.ro/catalog?q={q+}", "homepage": "https://www.ceas-shop.ro"},
+    {"id": "topwatch", "name": "TopWatch", "platform": "shopify", "color": "#B8860B", "verified": True, "sells": "watches",
+     "search_url": "https://www.topwatch.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10", "homepage": "https://www.topwatch.ro"},
     # second hand: searched only when the "Second hand" switch is on
     {"id": "olx", "name": "OLX", "platform": "olx", "color": "#002F34", "kind": "sh", "verified": True,
      "search_url": "https://www.olx.ro/oferte/q-{q-}/", "homepage": "https://www.olx.ro"},
