@@ -121,3 +121,18 @@ def test_the_brand_in_a_title(title, brand):
 def test_a_part_a_computer_and_a_dish(title, query, ok):
     from matching import reject_reason
     assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title, query, ok", [
+    ("Bratara ceas Seiko din titan", "ceas seiko", False), ("Ceas Seiko cu bratara din titan", "ceas seiko", True), ("Bratara ceas Seiko 20mm", "bratara ceas", True), ("Curea ceas piele 22 mm", "curea ceas", True),
+    ("Lustra copii chitara", "chitara", False), ("Set corzi chitara clasica", "corzi chitara", True), ("Freze motosapa-motocultor", "motosapa", False), ("Motosapa freza pe benzina Campion", "motosapa", True),
+    ("Ceas desteptator decorativ cu alarma, de birou", "birou", False), ("Lampa de birou LED", "lampa birou", True), ("Scaun de birou ergonomic", "scaun birou", True), ("Birou cu 3 sertare", "birou", True),
+    ("Evaporator Radiator Aluminiu Frigider Candy", "frigider", False), ("Frigider cu compresor inverter", "frigider", True)])
+def test_things_of_a_watch_a_desk_a_fridge(title, query, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_a_desk_lamp_by_another_name():
+    from matching import reject_reason
+    assert reject_reason("Veioza / Lampa Metalica de birou LED reincarcabila", "lampa led birou", False) is None

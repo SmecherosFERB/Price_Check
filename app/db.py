@@ -492,6 +492,12 @@ def record_prices(offers: list[dict]):
                       [(o["url"], day, o["store"], o["title"], o["price"]) for o in offers])
 
 
+def known_new_price(qn: str, days: int = 60) -> float | None:
+    """The lowest price of this search in stores, on the last day it was searched there."""
+    rows = q("SELECT price FROM best_prices WHERE qn=? AND kind='shop' AND day>=? ORDER BY day DESC LIMIT 1", (qn, local_time(time.time() - days * 86400)))
+    return rows[0]["price"] if rows else None
+
+
 def price_history(urls: list[str], days: int = 30) -> dict[str, dict]:
     if not urls:
         return {}

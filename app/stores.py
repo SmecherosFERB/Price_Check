@@ -12,6 +12,7 @@ from urllib.parse import quote, quote_plus, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
+import topics
 from matching import parse_price, price_from_element
 
 
@@ -1220,8 +1221,21 @@ def page_for_people(template: str, q: str, homepage: str | None = None) -> str |
     return url if re.match(r"https?://", url) else None
 
 
+# Publi24 also looks in the text of the ads, newest first: "frigider" gives 24 flats that have one. Its own categories do not.
+_PUBLI24_SECTION = (("appliances", "electronice"), ("toys", "mama-si-copilul"), ("baby", "mama-si-copilul"), ("bikes", "timp-liber-sport"), ("fishing", "timp-liber-sport"),
+                    ("furniture", "casa-si-gradina"), ("home", "casa-si-gradina"), ("kitchen", "casa-si-gradina"), ("lighting", "casa-si-gradina"))
+
+
+def _section(template: str, q: str) -> str:
+    if "publi24.ro/anunturi/?q=" not in template:
+        return template
+    found = topics.about(q)
+    part = next((path for topic, path in _PUBLI24_SECTION if topic in found), None)
+    return template.replace("/anunturi/?", f"/anunturi/{part}/?") if part else template
+
+
 def build_url(template: str, q: str) -> str:
-    template = FIXED_TEMPLATES.get(host_of(template), template)
+    template = _section(FIXED_TEMPLATES.get(host_of(template), template), q)
     if "/api/catalog_system/" in template or "ft=" in template:  # VTEX answers "400" to these signs ("ds224+")
         q = " ".join(re.sub(r"[+&#%/\\;:<>\"]+", " ", q).split()) or q
     dashed = "-".join(re.sub(r"[^\w]+", " ", q.lower()).split())  # olx: /oferte/q-iphone-13/

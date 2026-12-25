@@ -92,8 +92,13 @@ def client() -> httpx.AsyncClient:
     return _client
 
 
+NOTHING_TTL = 600  # OLX once answered a common search with an empty page: "nothing" is not believed for hours
+
+
 def cache_get(key, max_age: float):
     hit = _cache.get(key)
+    if hit and not hit[1] and key[0] != "page":
+        max_age = min(max_age, NOTHING_TTL)
     if hit and time.time() - hit[0] < max_age:
         return hit
     return None

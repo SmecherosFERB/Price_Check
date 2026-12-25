@@ -164,3 +164,15 @@ def test_a_small_can_is_not_suspect_next_to_big_ones(monkeypatch, tmp_path):
              _item("Ulei motor Motul 5W30, 5L", 240, "a", 4), _item("Ulei motor Mobil 5W30, 5L", 20, "a", 5)]
     d = appmod.aggregate("ulei motor 5w30", {"a": {"items": items}}, opts, appmod.db.DEFAULT_SETTINGS, {})
     assert [o["price"] for o in d["offers"] if o["suspect"]] == [20]
+
+
+def test_copies_are_known_from_the_last_price_in_stores(monkeypatch):
+    """Only ads are searched, nearly all of them copies: what the stores asked last time decides."""
+    import app as appmod
+    opts = {"accessories": False, "refurb": False, "in_stock": False, "per_store": 0, "limit": 30, "sh_ids": {"olx"}}
+    ads = [_item("AirPods Pro 3 sigilate", 100, "olx", 1), _item("AirPods Pro 3 noi", 110, "olx", 2), _item("AirPods Pro 3 garantie", 120, "olx", 3), _item("AirPods Pro 3", 700, "olx", 4)]
+    found = lambda: {o["price"] for o in appmod.aggregate("airpods pro 3", {"olx": {"items": [dict(a) for a in ads]}}, opts, appmod.db.DEFAULT_SETTINGS, {})["offers"] if o["suspect"]}  # noqa: E731
+    monkeypatch.setattr(appmod.db, "known_new_price", lambda q: None)
+    assert found() == set()
+    monkeypatch.setattr(appmod.db, "known_new_price", lambda q: 1190 if q == "airpods pro 3" else None)
+    assert found() == {100, 110, 120}

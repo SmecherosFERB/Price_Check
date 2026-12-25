@@ -576,6 +576,10 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     floor = 0.08 if not often_copied(q) else 0.18 if med else 0.12
     # what the product costs new; with one or two stores, the lowest of them
     new_price = (med or (ref and min(p for _, p in ref)) or None) if names_a_model(q) and not searched_accessory(q) else None
+    known = med
+    if new_price is None and sh_ref and not ref and names_a_model(q) and not searched_accessory(q):
+        new_price = known = db.known_new_price(norm(q))  # only ads are searched now: what the stores asked last time
+        floor = 0.18 if known and often_copied(q) else floor
     sh_usual = statistics.median([p for _, p in sh_ref]) if len(sh_ref) >= 3 else None
     # one litre of oil next to cans of five: there the price of a litre is compared, not that of the can
     packs = [dict(o) for o in offers if not o["sh"] and not o["out_of_stock"] and not o.get("price_from")]
@@ -587,7 +591,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         o["suspect"] = bool(m and o["price"] < m * ratio) and not (unit_med and per_unit.get(o["url"], 0) >= unit_med * ratio)
         # copies: "AirPods Pro 3" at 90 RON when stores ask 1190. The ads around it are just as false, so stores decide.
         # A used product may be cheap, a sealed one is not
-        if o["sh"] and new_price and o["price"] < new_price * ((0.25 if med else 0.15) if SEALED.search(o["title"]) else floor):
+        if o["sh"] and new_price and o["price"] < new_price * ((0.25 if known else 0.15) if SEALED.search(o["title"]) else floor):
             o["suspect"] = True
         # nothing new to compare with, but the used ones cost ten times more: "Xiaomi Buds 5" at 19 RON
         if not o["sh"] and not med and sh_usual and o["price"] < sh_usual * 0.3 and names_a_model(q) and not searched_accessory(q):

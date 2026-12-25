@@ -110,3 +110,23 @@ def test_builtin_stores_are_well_formed():
     assert build_url(by_id["dedeman"]["search_url"], "aspirator robot") == \
         "https://www.dedeman.ro/catalogsearch/result/?q=aspirator+robot"
     assert build_url(by_id["auchan"]["search_url"], "tv 55").startswith("https://www.auchan.ro/api/catalog_system/")
+
+
+def test_publi24_is_asked_in_the_right_section():
+    from stores import build_url
+    t = "https://www.publi24.ro/anunturi/?q={q+}"
+    assert build_url(t, "frigider") == "https://www.publi24.ro/anunturi/electronice/?q=frigider"
+    assert build_url(t, "canapea extensibila") == "https://www.publi24.ro/anunturi/casa-si-gradina/?q=canapea+extensibila"
+    assert build_url(t, "carucior") == "https://www.publi24.ro/anunturi/mama-si-copilul/?q=carucior"
+    assert build_url(t, "iphone 13") == "https://www.publi24.ro/anunturi/?q=iphone+13"  # every section
+
+
+def test_an_empty_answer_is_soon_asked_again(monkeypatch):
+    import time
+
+    import fetcher
+    now = time.time()
+    monkeypatch.setitem(fetcher._cache, ("olx", "masina de spalat"), (now - 900, [], {}))
+    monkeypatch.setitem(fetcher._cache, ("olx", "frigider"), (now - 900, [{"title": "Frigider"}], {}))
+    assert fetcher.cache_get(("olx", "masina de spalat"), 3600) is None
+    assert fetcher.cache_get(("olx", "frigider"), 3600)
