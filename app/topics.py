@@ -59,6 +59,10 @@ TOPICS = {
                   " tenis ping badminton baschet handbal volei hochei patinaj schi snowboard sanie sanii clapari role trambulin* biliard darts undita"
                   " mulineta lanseta naluci barca pluta caiac salvare rucsacuri corturi hamac busola lanterna frontala ghete tenisi biciclete"
                   " trotinete tricouri jacheta geaca echipament arc tir airsoft"),
+    "bikes": ("Bicycles", "bicicleta biciclete mtb ebike pedala pedale ghidon kilometraj schimbator pinion cursiera gravel ciclism ciclist mountainbike"),
+    "fishing": ("Fishing", "undita undite lanseta lansete mulineta mulinete naluca naluci pescuit pescar pescaresc boilies pelete momeala nada nadire crap carp feeder somn stiuca salau "
+                "avertizor avertizoare minciog juvelnic pluta plute vobler voblere twister rod waders sonar"),
+    "watches": ("Watches", "ceas ceasuri cronograf"),
     "home": ("Furniture and home", "scaun scaune masa mese canapea* coltar pat paturi saltea saltele dulap dulapuri comoda covor covoare perna perne pilota pilote lenjerie "
              "perdea perdele draperie draperii lampa lampi lustra lustre veioza bec becuri oglinda raft birou noptiera"
                   " canapele fotoliu fotolii birouri etajera etajere rafturi noptiere cuier taburet dulapuri scaune jaluzele rulouri mocheta oglinzi"
@@ -89,10 +93,17 @@ MAKERS = {
     "baby": "chicco lorelli chipolino avent pampers huggies aptamil cybex kinderkraft",
     "toys": "playmobil hasbro mattel clementoni ravensburger bruder",
     "pets": "whiskas pedigree purina acana orijen",
+    "bikes": "shimano sram scott merida cannondale specialized",
+    "fishing": "daiwa okuma rapala fishfinder deeper",
+    "watches": "casio seiko tissot citizen orient fossil festina certina longines swatch diesel",
     "car": "castrol motul mobil varta michelin continental hankook nokian debica",
     "fashion": "adidas nike puma reebok converse vans skechers casio seiko tissot citizen",
-    "beauty": "nivea loreal vichy cerave bioderma maybelline",
+    "health": "solgar centrum supradyn magne omron accu-chek paracetamol nurofen",
+    "beauty": "nivea loreal vichy cerave bioderma maybelline dior sauvage chanel versace armani lancome guerlain givenchy gucci prada burberry azzaro cacharel lattafa afnan armaf "
+              "rasasi dolce calvin hugo boss paco rabanne valentino mugler montale creed clinique shiseido garnier neutrogena kerastase olaplex edp edt",
 }
+# shops with only such things are asked only for them; a search about nothing known goes to all the others
+NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets"}
 
 
 @lru_cache(1)
@@ -121,6 +132,8 @@ def sells(store: dict, query: str) -> bool:
     if not only:
         return True
     found = about(query)
+    if not found and set(only) <= NARROW:
+        return False
     if not found and "books" in only and (NOUNS | BRANDS | PRODUCT_LINES) & set(norm(query).split()):
         return False  # "miere", "topor": things, not titles of books
     return not found or bool(found & set(only))

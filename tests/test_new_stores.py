@@ -155,3 +155,27 @@ def test_a_maker_says_what_is_searched():
                                     ("tp-link archer ax55", "computers", "toys"), ("oral-b io9", "appliances", "modules"), ("stihl ms 170", "tools", "games")):
         assert topic in topics.about(query) and topics.sells({"sells": topic}, query) and not topics.sells({"sells": not_asked}, query)
     assert not topics.about("samsung s24")  # makes everything
+
+
+def test_shops_with_only_narrow_things_are_asked_only_for_them():
+    import topics
+    from stores import BUILTIN_STORES
+    asked = lambda q: {s["id"] for s in topics.split([s for s in BUILTIN_STORES if s.get("kind") != "sh"], q)[0]}  # noqa: E731
+    narrow = {"maxipet", "parfimo", "makeup", "ropharma", "bikexcs", "pescarexpert", "claumar"}
+    assert asked("lanseta crap") & narrow == {"pescarexpert", "claumar"}
+    assert asked("dior sauvage") & narrow == {"parfimo", "makeup"}
+    assert asked("bicicleta mtb") & narrow == {"bikexcs"} and asked("tensiometru") & narrow == {"ropharma"}
+    assert asked("hrana pisici") & narrow == {"maxipet"}
+    for q in ("iphone 15", "zelda tears of the kingdom", "camera foto sony", "bormasina", "frigider", "xyz abc"):
+        assert not asked(q) & narrow and "vexio" in asked(q), q
+
+
+def test_makeup_says_what_kind_of_product_it_is():
+    from stores import parse_store
+    card = ('<div class="ProductCard__card x"><a class="ProductCard__link" href="/product/{i}/"><img src="https://i.makeup.ro/{i}.webp"></a>'
+            '<a class="ProductCard__title y" href="/product/{i}/">Dior Sauvage</a><div class="ProductCard__subTitle z">{k}</div>'
+            '<div class="Price__price"><span class="Price__priceCurrent a">{p} lei</span><span class="Price__priceOld b">766 lei</span></div></div>')
+    html = "<html><body>" + card.format(i=1, k="Parfum", p=544) + card.format(i=2, k="Deodorant", p=193) + card.format(i=1, k="Parfum", p=544) + "</body></html>"
+    items = parse_store("makeup", html, "https://makeup.ro/search/?q=dior")
+    assert [(i["title"], i["price"], i["old_price"]) for i in items] == [("Dior Sauvage, Parfum", 544.0, 766.0), ("Dior Sauvage, Deodorant", 193.0, 766.0)]
+    assert items[0]["url"] == "https://makeup.ro/product/1/" and items[0]["image"].endswith("1.webp")

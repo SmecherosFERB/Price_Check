@@ -415,6 +415,23 @@ def parse_merchantpro(html: str, base: str):
     return out
 
 
+def parse_makeup(html: str, base: str):
+    """MakeUp.ro writes "Dior Sauvage" on the perfume and on the deodorant; the line below the name says which one it is."""
+    s = _soup(html)
+    out, seen = [], set()
+    for c in s.select("[class*=ProductCard__card]"):
+        a = c.select_one("a[class*=ProductCard__title]")
+        price = price_from_element(c.select_one("[class*=Price__priceCurrent]"))
+        if a is None or not price or a.get("href") in seen:
+            continue
+        seen.add(a.get("href"))
+        kind, title = _text(c.select_one("[class*=ProductCard__subTitle]")), _words(a)
+        old = c.select_one("[class*=Price__priceOld]")
+        out.append({"title": f"{title}, {kind}" if kind else title, "url": urljoin(base, a["href"]), "price": price,
+                    "old_price": price_from_element(old) if old else None, "image": _img(c.select_one("img"), base), "stock": None})
+    return out
+
+
 def parse_magento(html: str, base: str):
     """Stores on Magento 2 (e.g. Flanco, iStyle)."""
     s = _soup(html)
@@ -939,6 +956,7 @@ PLATFORMS: dict[str, dict] = {
     "opencart": {"parse": parse_opencart, "label": "OpenCart",
                  "template": "{base}/index.php?route=product/search&search={q+}"},
     "merchantpro": {"parse": parse_merchantpro, "label": "MerchantPro", "template": "{base}/catalog?q={q+}"},
+    "makeup": {"parse": parse_makeup, "label": "MakeUp"},
     "olx": {"parse": parse_olx, "label": "OLX (classified ads)"},
     "publi24": {"parse": parse_publi24, "label": "Publi24 (classified ads)"},
     "lajumate": {"parse": parse_lajumate, "label": "Lajumate (classified ads)"},
@@ -1000,6 +1018,20 @@ BUILTIN_STORES = [
      "search_url": "https://www.jocurinoi.ro/toate-jocurile?search={q+}", "homepage": "https://www.jocurinoi.ro"},
     {"id": "kitchenshop", "name": "KitchenShop", "platform": "generic", "color": "#6D4C41", "verified": True, "sells": "kitchen",
      "search_url": "https://www.kitchenshop.ro/filterSearch?q={q+}", "homepage": "https://www.kitchenshop.ro"},
+    {"id": "maxipet", "name": "Maxi-Pet", "platform": "shopify", "color": "#F57C00", "verified": True, "sells": "pets",
+     "search_url": "https://maxi-pet.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10", "homepage": "https://maxi-pet.ro"},
+    {"id": "parfimo", "name": "Parfimo", "platform": "generic", "color": "#AD1457", "verified": True, "sells": "beauty",
+     "search_url": "https://www.parfimo.ro/cautare/?search={q+}", "homepage": "https://www.parfimo.ro"},
+    {"id": "makeup", "name": "MakeUp", "platform": "makeup", "color": "#212121", "verified": True, "sells": "beauty",
+     "search_url": "https://makeup.ro/search?q={q+}", "homepage": "https://makeup.ro"},
+    {"id": "ropharma", "name": "Ropharma", "platform": "merchantpro", "color": "#00796B", "verified": True, "sells": "health",
+     "search_url": "https://www.ropharma.ro/catalog?q={q+}", "homepage": "https://www.ropharma.ro"},
+    {"id": "bikexcs", "name": "BikeXCS", "platform": "merchantpro", "color": "#D50000", "verified": True, "sells": "bikes",
+     "search_url": "https://www.bikexcs.ro/catalog?q={q+}", "homepage": "https://www.bikexcs.ro"},
+    {"id": "pescarexpert", "name": "Pescar Expert", "platform": "merchantpro", "color": "#1B5E20", "verified": True, "sells": "fishing",
+     "search_url": "https://www.pescar-expert.ro/catalog?q={q+}", "homepage": "https://www.pescar-expert.ro"},
+    {"id": "claumar", "name": "Claumar Pescar", "platform": "shopify", "color": "#01579B", "verified": True, "sells": "fishing",
+     "search_url": "https://claumarpescar.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10", "homepage": "https://claumarpescar.ro"},
     # second hand: searched only when the "Second hand" switch is on
     {"id": "olx", "name": "OLX", "platform": "olx", "color": "#002F34", "kind": "sh", "verified": True,
      "search_url": "https://www.olx.ro/oferte/q-{q-}/", "homepage": "https://www.olx.ro"},
@@ -1046,6 +1078,10 @@ SUGGESTED_STORES = [
      "sells": "toys,games,baby", "try": ["lego"]},
     {"id": "petmart", "name": "PetMart", "url": "https://www.petmart.ro/catalogsearch/result?q={q+}", "platform": "magento", "color": "#558B2F",
      "sells": "pets", "try": ["royal canin"]},
+    {"id": "bricomix", "name": "Bricomix", "url": "https://bricomix.ro/wp-json/wc/store/v1/products?search={q}&per_page=50", "platform": "woocommerce", "color": "#EF6C00",
+     "sells": "appliances,tools,kitchen", "try": ["masina de spalat"]},
+    {"id": "timeshop", "name": "TimeShop", "url": "https://timeshop.ro/index.php?option=com_virtuemart&view=category&tsview=category&id=0&q={q+}", "platform": "generic",
+     "color": "#283593", "sells": "watches", "try": ["casio"]},
     {"id": "elefant", "name": "Elefant", "url": "https://www.elefant.ro/search?SearchTerm={q+}", "color": "#E4002B"},
     {"id": "carrefour", "name": "Carrefour", "url": "https://carrefour.ro/catalogsearch/result/?q={q+}", "color": "#004E9F"},
     {"id": "kaufland", "name": "Kaufland", "url": "https://www.kaufland.ro/s/?search_value={q+}", "color": "#E10915"},
