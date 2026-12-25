@@ -125,7 +125,7 @@ _SAME_THING = [(re.compile(p, re.I), name) for p, name in (
     (r"\bblack ?(?:&|\+|and|n) ?decker\b", "black decker"), (r"\bb ?& ?o\b(?= )", "bang olufsen"),
     (r"\bciocan (?:de )?lipit\b|\bpistol (?:de )?lipit\b(?! (?:la )?cald)", "letcon"))]
 # the other name, asked for when a store knows nothing under the one searched
-OTHER_NAMES = {"dama": "femei", "femei": "dama", "bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
+OTHER_NAMES = {"perdele": "perdea", "draperii": "draperie", "inele": "inel", "dama": "femei", "femei": "dama", "bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
                "adidasi": "pantofi sport", "1440p": "QHD", "2160p": "4K", "1080p": "Full HD", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "congelator": "lada frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
 
 
@@ -370,7 +370,7 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"iarba", "gazon"}, {"polizor", "flex"}, {"whisky", "whiskey"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"creatina", "creatine", "creatin"}, {"perdea", "perdele"}, {"draperie", "draperii"}, {"iarba", "gazon"}, {"polizor", "flex"}, {"whisky", "whiskey"},
                   {"barbati", "barbat", "barbatesti", "barbatesc", "men", "mens", "homme", "uomo"}, {"dama", "dame", "femei", "femeie", "women", "womens", "femme", "donna"}, {"parfum", "parfumuri"}, {"rom", "rum"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
                   {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"gimbal", "stabilizator"}, {"perna", "pernuta", "perne"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
@@ -378,6 +378,10 @@ SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"iarba", "gazon"}, {"polizor", "flex"}, {"
                   {"aspirator", "aspiratoare", "aspirare", "vacuum"},
                   {"ceas", "smartwatch"}, {"boxa", "difuzor", "speaker"}, {"aparat", "camera"}, {"proiector", "videoproiector", "proiectoare", "videoproiectoare"}]
 SYNONYMS = {w: g for g in SYNONYM_GROUPS for w in g}
+_PROTEIN = {"proteina", "proteine", "protein", "proteic", "whey"}
+for _w in ("proteina", "proteine", "protein"):  # "100% Pure Whey - 900 g"; not the other way, "whey" is one of them
+    SYNONYMS[_w] = SYNONYMS.get(_w, {_w}) | _PROTEIN
+SYNONYMS["whey"] = SYNONYMS.get("whey", {"whey"}) | {"zer"}
 SYNONYMS["parfum"] = SYNONYMS["parfum"] | {"toilette", "toaleta", "cologne"}  # not the other way: "apa de toaleta" is exact
 ACCESSORY_NAMES = {w: g for g in ACCESSORY_GROUPS for w in g}
 # words that may stand before the name of an accessory: "Set incarcator", "Adaptor priza incarcator"
@@ -706,6 +710,10 @@ COMPUTER_WORDS = {"laptop", "laptopuri", "notebook", "ultrabook", "desktop", "pc
                   "tower", "unitate", "leptop", "aio", "minipc", "setup"}
 
 COMPUTER_LINES = {"macbook", "imac", "vivobook", "zenbook", "ideapad", "thinkpad", "thinkcentre", "thinkbook", "elitebook", "probook", "latitude", "inspiron", "optiplex", "surface", "nuc", "yoga", "chromebook"}
+
+_SNACK = {"bar", "bars", "baton", "batoane", "gustari", "napolitane", "biscuiti", "cookie", "cookies", "chips", "chipsuri", "prajitura", "inghetata", "cream", "coffee", "cafea", "budinca", "pudding", "clatite", "pancake",
+          "cookbook", "recipes", "retete", "book", "iaurt", "branza", "lapte", "paine", "sampon", "masca", "balsam", "hrana", "recompensa", "recompense", "cereale", "granola", "musli", "crema", "ser", "sample", "mostra", "acadea", "caine", "caini", "pisica", "pisici", "dog", "feeder", "pastura", "nada", "conserva"}
+_JEWEL = {"inel", "inele", "cercei", "colier", "bratara", "bratari", "lant", "lantisor", "pandantiv", "verigheta", "verighete"}
 
 
 def is_whole_computer(title: str, query: str) -> bool:
@@ -1163,9 +1171,20 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
         return True
     if "dulap" in asked and not {"retea", "distributie", "rack", "tablou"} & set(asked) and re.search(r"\bdulap (?:de )?(?:retea|distributie|aparent|rack)\b", text):
         return True  # for network or electrical equipment
-    if asked[0] in {"vitamina", "vitamine", "colagen", "magneziu", "proteina", "creatina", "omega"} and asked[0][:7] not in {w[:7] for w in words[:4]} \
+    if asked[0] in {"vitamina", "vitamine", "colagen", "magneziu", "proteina", "creatina", "omega"} and asked[0][:7] not in {w[:7] for w in words[:4]} and not {"whey", "zer"} & set(words[:5]) \
             and not {"comprimate", "capsule", "tablete", "plicuri", "supliment"} & set(words):
         return True  # "Bomboane cu miere si vitamina C"
+    if {"proteina", "proteine", "protein", "whey", "creatina", "bcaa"} & set(asked) and not _SNACK & set(asked) \
+            and (_SNACK & set(words[:4]) or {"cookbook", "recipes", "recipe", "cooking", "sample", "mostra", "hypoallergenic", "hipoalergenica"} & set(words)):
+        return True  # "Protein Ice Cream", "Low-Carb Protein Cookbook"
+    if {"perdea", "perdele", "draperie", "draperii"} & set(asked) and ({"cordon", "sina", "galerie", "instalatie", "inel", "inele", "carlige", "clesti", "motor", "ciucuri", "rejansa", "fluture"} & set(words[:2]) - set(asked)
+                                                                       or {"led", "leduri", "microled", "lumini", "petrecere", "litiera"} & set(words) - set(asked)
+                                                                       or {"dus", "baie"} & set(words) and not {"dus", "baie"} & set(asked)):
+        return True  # what holds a curtain, lights in the shape of one, the one of the shower
+    if _JEWEL & set(asked) and ("argint" in asked and "argint" not in words and "925" not in words or words[0] in {"curea", "suport", "cutie", "jucarie", "husa"} - set(asked)):
+        return True  # "Cercei argintii" are not of silver
+    if asked[0] in {"inel", "inele"} and {"servetele", "servetel", "prindere", "perdea", "perdele", "draperie", "adaptor", "filtru", "obiectiv", "etansare", "gimnastica"} & set(words) - set(asked):
+        return True  # "4 inele argintate pentru servetele"
     if words[:2] == ["bucatarie", "copii"] and "copii" not in asked:
         return True  # a toy with a "Robinet"
     want = [k for k in KINDS if k & set(asked)]

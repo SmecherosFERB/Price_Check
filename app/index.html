@@ -653,7 +653,8 @@ function renderList(list,d){
 function trendHtml(d){
   const t=['shop','sh'].filter(k=>d.trend?.[k]&&d.best?.[k]).map(k=>[k,d.trend[k]]); if(!t.length)return '';
   const say=([k,x])=>{const now=d.best[k].price, where=k==='sh'?'second hand':'in stores', day=new Date(x.day+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-    return now<x.low?`<b class="down">New lowest price ${where}</b> (before: ${fmt(x.low)} RON on ${day})`:now===x.low?`<b class="down">At its lowest ${where}</b>`:`Lowest ${where} was <b>${fmt(x.low)} RON</b> on ${day}${x.store?' at '+esc(x.store):''}`};
+    const off=x.usual?Math.round((now/x.usual-1)*100):0, usual=off<=-4?`, <b class="down">${-off}% below</b> the usual ${fmt(x.usual)} RON`:off>=6?`, now <b class="up">${off}% above</b> the usual ${fmt(x.usual)} RON`:'';
+    return (now<x.low?`<b class="down">New lowest price ${where}</b> (before: ${fmt(x.low)} RON on ${day})`:now===x.low?`<b class="down">At its lowest ${where}</b>`:`Lowest ${where} was <b>${fmt(x.low)} RON</b> on ${day}${x.store?' at '+esc(x.store):''}`)+usual};
   return `<div class="lims">${t.map(x=>`<span class="tr">${say(x)}</span>`).join('')}<button type="button" class="hist" id="trendBtn">Price history</button></div>`;
 }
 let shownList=[];

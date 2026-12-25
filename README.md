@@ -32,7 +32,10 @@ To update: in Dockge, press **Update** on the stack.
   is not filled in, 20 RON is assumed and marked as such (the amount is in Admin → Settings).
 - **Stores that sell only certain things** (games, phone parts, kitchen…) are not asked for others; "N not asked" above the list
   names them. The topics of a store are set in Admin → Stores → Edit → "Sells only".
-- **Quick filters** above the list: storage, size, color, condition and new ads, each with its number of offers.
+- **Models found:** a general search ("airfryer", "bormasina") lists the models it found, each with its lowest price and number of
+  stores; press one to compare exactly that model everywhere.
+- **Show more from these stores:** a button under the list lifts the per-store limit for that search only.
+- **Quick filters** above the list: brand, storage, size, color, condition and new ads, each with its number of offers.
 - **Save / Hide on every offer:** saved offers stay on the first page with a note, the price change since then and, for ads, a
   "Still there?" button that tells whether the ad was taken down; hidden ones
   never come back in that search (undo from the hidden list or from Admin → Overview).
@@ -49,7 +52,9 @@ To update: in Dockge, press **Update** on the stack.
 - **Short names work:** "ip 15 pro", "s25u", "mbp 14 m4", "sony xm5" are searched under their full names.
 - **Finds incomplete titles too:** "iPhone 16 128GB" for "apple iphone 16", "Galaxy S24" for
   "telefon samsung galaxy s24" (the brand and words like phone/headphones/laptop may be missing when the model matches).
-- **No color duplicates:** the same offer in 5 colors at the same price shows once, with "+4 colors".
+- **No color or size duplicates:** the same offer in 5 colors at the same price shows once, with "+4 colors"; the same clothes in
+  other sizes are one offer that lists its sizes.
+- **Is it a good price?** After a few days of searches the summary says how far the best price is from its usual one and when it was lowest.
 - **Short retry:** if a store finds nothing for "samsung galaxy s24 256gb negru", it also searches "samsung galaxy s24",
   then "galaxy s24" (at most two extra requests; the results are still filtered exactly). A store that knows a thing under another
   name is asked again with that one: "bormasina" / "masina de gaurit", "flex" / "polizor unghiular", "foen" / "uscator de par".
@@ -60,7 +65,7 @@ To update: in Dockge, press **Update** on the stack.
 - **Accessories hidden:** "Cage pentru Canon EOS R50" or "Husă pentru…" do not show (they can optionally be included).
 - **Refurbished / second-hand** hidden by default; **out of stock** at the end or hidden.
 - **Check the price** badge on prices that are suspiciously low compared with the other offers (second-hand ads are compared
-  with each other, and with the price of a new product, which shows up copies; general searches such as "lego technic" are treated more loosely).
+  with each other, and with the price of a new product, known from this search or an earlier one, which shows up copies; general searches such as "lego technic" are treated more loosely).
 - **Price per piece, kilogram or litre** (also per roll or wash) for things sold in packs, such as nappies, coffee or detergent, with sorting by it; the pack with
   the best unit price of each store is kept even when its total price is higher.
 - **Other currencies** are converted with the daily rates of the European Central Bank.

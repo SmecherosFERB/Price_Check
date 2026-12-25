@@ -105,6 +105,8 @@ def test_price_trend_of_a_search(monkeypatch):
     assert search(4800, "2026-05-03")["trend"] == {"shop": {"low": 4500, "day": "2026-05-02", "store": "A", "days": 3}}
     assert [p["price"] for p in db.best_points("canon eos r7")["shop"]] == [5000, 4500, 4800]
     assert search(4700, "2026-05-03") and [p["price"] for p in db.best_points("canon eos r7")["shop"]][-1] == 4700
+    assert "usual" not in search(4800, "2026-05-04")["trend"]["shop"]     # three earlier days say little
+    assert search(4900, "2026-05-05")["trend"]["shop"]["usual"] == 4750   # 5000, 4500, 4700, 4800
 
 
 def test_new_ads_are_marked_only_where_older_ones_are_known(monkeypatch):

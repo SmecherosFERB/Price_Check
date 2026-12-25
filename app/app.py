@@ -774,6 +774,8 @@ def price_trend(q: str, best: dict) -> dict:
         if kind in best and len(past) >= 2:
             low = min(past, key=lambda p: (p["price"], p["day"]))
             out[kind] = {"low": low["price"], "day": low["day"], "store": low["store"], "days": len(points)}
+            if len(past) >= 4:  # with fewer days, "usual" says little
+                out[kind]["usual"] = round(statistics.median(p["price"] for p in past), 2)
     return out
 
 

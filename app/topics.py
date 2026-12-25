@@ -75,6 +75,9 @@ TOPICS = {
                 "fusta fuste sosete ciorapi chiloti sutien pijama halat* costum cravata papion curea curele portofel* geanta genti poseta posete borseta pantofi "
                 "sandale cizme botine ghete bocanci papuci slapi balerini mocasini espadrile adidasi tenisi sneakers sapca sepci palarie caciula caciuli fular* "
                 "esarfa manusi ceas ceasuri inel inele cercei colier* bratara bratari pandantiv* bijuterii"),
+    "supplements": ("Sports nutrition", "proteina proteine protein whey izolat creatina creatine bcaa eaa gainer preworkout aminoacizi carnitina glutamina shaker citrulina arginina caseina"),
+    "jewelry": ("Jewellery", "inel inele cercei colier coliere bratara bratari lantisor pandantiv* verigheta verighete bijuterie bijuterii talisman* brosa"),
+    "curtains": ("Curtains and blinds", "perdea perdele draperie draperii jaluzele voal rulouri galerie"),
     "food": ("Food and drinks", "cafea ceai miere ciocolata vin whisky vodka gin rom bere lichior coniac tequila suc sirop alune nuci iaurt inghetata paine bomboane biscuiti"),
     "drinks": ("Wine and spirits", "vin vinuri whisky whiskey vodka gin rom rum bere lichior coniac brandy tequila prosecco sampanie spumant palinca tuica aperitiv vermut bourbon"),
     "shoes": ("Shoes", "pantofi sandale cizme botine ghete bocanci papuci slapi balerini mocasini espadrile adidasi tenisi sneakers incaltaminte stiletto saboti"),
@@ -107,12 +110,14 @@ MAKERS = {
     "watches": "casio seiko tissot citizen orient fossil festina certina longines swatch diesel",
     "car": "castrol motul mobil varta michelin continental hankook nokian debica",
     "fashion": "adidas nike puma reebok converse vans skechers casio seiko tissot citizen",
+    "supplements": "myprotein ostrovit quamtrax scitec gymbeam biotechusa",
+    "jewelry": "pandora swarovski",
     "health": "solgar centrum supradyn magne omron accu-chek paracetamol nurofen",
     "beauty": "nivea loreal vichy cerave bioderma maybelline dior sauvage chanel versace armani lancome guerlain givenchy gucci prada burberry azzaro cacharel lattafa afnan armaf "
               "rasasi dolce calvin hugo boss paco rabanne valentino mugler montale creed clinique shiseido garnier neutrogena kerastase olaplex edp edt",
 }
 # shops with only such things are asked only for them; a search about nothing known goes to all the others
-NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets", "drinks", "shoes", "lighting", "furniture", "fashion"}
+NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets", "drinks", "shoes", "lighting", "furniture", "fashion", "supplements", "jewelry", "curtains"}
 
 
 @lru_cache(1)
@@ -138,7 +143,8 @@ def parse(value: str | None) -> list[str]:
 # what to search in a test, when nothing was typed: a perfume shop has no "samsung"
 TRY = {"phone-parts": "husa samsung", "games": "ps5", "kitchen": "tigaie", "tools": "bosch", "modules": "arduino", "books": "roman", "toys": "lego", "baby": "carucior",
        "beauty": "parfum", "health": "vitamina c", "pets": "royal canin", "bikes": "bicicleta", "fishing": "lanseta", "watches": "casio", "sport": "minge",
-       "home": "scaun", "furniture": "scaun", "fashion": "pantofi", "drinks": "whisky", "shoes": "ghete", "lighting": "lustra", "food": "cafea", "car": "ulei motor"}
+       "home": "scaun", "furniture": "scaun", "fashion": "pantofi", "drinks": "whisky", "shoes": "ghete", "lighting": "lustra", "food": "cafea", "car": "ulei motor", "supplements": "bcaa", "jewelry": "cercei",
+       "curtains": "perdea"}
 
 
 def words_of_site(texts: list[str], n: int = 2) -> tuple[str, ...]:

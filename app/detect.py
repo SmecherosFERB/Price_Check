@@ -97,9 +97,10 @@ def template_from_form(html: str, base: str) -> str | None:
         action = urljoin(base + "/", form.get("action") or "/")
         hidden = [(h["name"], h.get("value", "")) for h in form.find_all("input", attrs={"type": "hidden"})
                   if h.get("name")]
+        # a browser replaces what the address of the form had after "?" with its fields; and a token is only good once
+        hidden = [(k, v) for k, v in hidden if "token" not in k.lower() and k != inp["name"]]
         query = urlencode(hidden + [(inp["name"], "__Q__")], safe="/")
-        sep = "&" if "?" in action else "?"
-        return f"{action}{sep}{query}".replace("__Q__", "{q+}")
+        return f"{action.partition('?')[0]}?{query}".replace("__Q__", "{q+}")
     return None
 
 

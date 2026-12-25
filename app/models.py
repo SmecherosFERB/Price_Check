@@ -16,7 +16,9 @@ _SKIP = (NOUNS | TITLE_LEAD_WORDS | set(COLOR_OF) | set().union(*KINDS) | set(AC
                   stereo portabil portabila portable incorporabil incorporabila automat automata semiautomat semi manual robotic robot anc tws foto video dslr camera body curbat led ips va qd
                   mini-led crystal neo-qled tactil inteligent inteligenta speaker headset headphones earbuds earphones mouse keyboard monitor display tablet phone watchsmart kitchen
                   extern externa interior exterior magnetic magnetica mecanic mecanica fix fixa control functie putere capacitate stick usb webcam camere baterie rapid rapida inox gaz aer apa
-                  auto universal universala perete masa mana cos sac abur aburi vertical verticala solar solara neagra alb negru gri trotineta trotinete espressor friteuza airfryer dubla barbati dama unisex procesor intel amd nvidia geforce radeon gigabit rgb silent quiet fast resigilat dualsim nfc 4k 8k""".split())) - PRODUCT_LINES - VARIANT_WORDS - {"tab"}
+                  auto universal universala perete masa mana cos sac abur aburi vertical verticala solar solara neagra alb negru gri trotineta trotinete espressor friteuza airfryer dubla barbati dama unisex procesor intel amd nvidia geforce radeon gigabit rgb silent quiet fast resigilat dualsim nfc 4k 8k
+                  principala principal latime inaltime retea porturi piese aluminiu gama inch periuta perie octa deca hexa quad core retina minge banda bara rezervor carota inverter pliabil multifunctional hdmi card full
+                  ebook e-book reader microsd microsdxc sdxc pcie sina clapeta capac dispozitiv prindere telecomanda bicicleta suspendata extensibila diamantata arabica filament volan maxim prelungitor""".split())) - PRODUCT_LINES - VARIANT_WORDS - {"tab"}
 _STOP = {"cu", "pentru", "compatibil", "compatibila", "with", "for", "si", "sau", "de", "din", "la", "pe", "in"}
 _ROMAN = {"ii", "iii", "iv", "vi", "vii"}
 _AFTER = VARIANT_WORDS | _ROMAN | {"5g", "ti", "super", "xt", "oled", "mark"}
@@ -34,7 +36,7 @@ _BRANDS = BRANDS | OTHER_BRANDS | {"amazon"} | set(" ".join(topics.MAKERS[k] for
     "optimx adler navitel sencor qilive wtec vtac oralb gskill wacom krugermatz pni hyundai fieldmann merach bormann smallrig esperanza ravak actina projahn duravit hms prestigio teesa "
     "lowepro pny audiotechnica moes telwin govee proximity avatto sanotechnik kodak darkstar agt gembird amica genesis yeelight mio jasic blaupunkt pgytech almaz nedis grohe akai hecht proweld "
     "aeno vitammy hama glorious soflow tolifo camry maxtar yealink bialetti minisforum polarpro trust procraft truper zass domo rohnson ulanzi glinet lanberg serioux zhiyun feelworld platinet "
-    "apc redragon dlink tracer lacie digitus vileda yesido denver fram beper xgimi techly ecoflow trefl juju blackmagic tchibo davidoff spacer powera satechi sharp mitsubishi cisco elmiplant gerovital farmec ziaja "
+    "myprotein ostrovit quamtrax scitec gymbeam biotechusa iswari swarovski apc redragon dlink tracer lacie digitus vileda yesido denver fram beper xgimi techly ecoflow trefl juju blackmagic tchibo davidoff spacer powera satechi sharp mitsubishi cisco elmiplant gerovital farmec ziaja "
     "rabanne escada joop moschino coach guess puma levis rieker waldlaufer tamaris geox salomon asics crocs detoolz makita total campion kraftner motoyama ruris elefant leifheit fackelmann westmark zokura bialetti lavazza jacobs doncafe "
     "creality anycubic elegoo longer bambu adata toshiba verbatim seagate intenso hiksemi samus tristar singer minerva teesa ravanson mesko zelmer maestro albatros vortex hausmeister alpina girmi ariete ariston gree yamato mcdodo tellur borofone machenike savio boya eaton ubiquiti hikvision dahua zyxel cudy edimax maxcom gigaset maclean sbox barkan logilink vention wozinsky hoco devia "
     "hifuture forever ihunt mediatech skullcandy tenda ruijie cudy gosund tplink mpm hibrew gioteck trevi".split())

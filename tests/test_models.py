@@ -136,3 +136,34 @@ def test_things_of_a_watch_a_desk_a_fridge(title, query, ok):
 def test_a_desk_lamp_by_another_name():
     from matching import reject_reason
     assert reject_reason("Veioza / Lampa Metalica de birou LED reincarcabila", "lampa led birou", False) is None
+
+
+@pytest.mark.parametrize("title, name", [
+    ("Xiaomi Perie principala Xiaomi SKV4128TY", "Xiaomi SKV4128TY"), ("Aspirator robot Roborock Qrevo 2 Pro", "Roborock Qrevo 2 Pro"), ("Masina de tuns iarba Detoolz latime 40 cm", None)])
+def test_plain_words_are_not_the_name(title, name):
+    import models
+    found = models.model_of(title)
+    assert (found and found[1]) == name
+
+
+@pytest.mark.parametrize("title, query, ok", [
+    ("100% Pure Whey - 900 g", "proteina whey", True), ("Impact Whey Protein", "proteina whey", True), ("Creatine Monohydrate 300 g", "creatina", True), ("Protein Ice Cream - 500 g", "proteina", False),
+    ("Happy Dog Pur Italy - Conserva, sursa unica de proteine", "proteine", False), ("Baton proteic 60 g", "baton proteic", True), ("Izolat proteic din mazare", "proteine", True), ("Protein Bar", "whey", False),
+    ("Perdea din voal P42V2", "perdele", True), ("Cordon de strangere Pufo pentru draperie sau perdea cu magnet", "perdele", False), ("Perdea dus Actuel, 180x200cm", "perdele", False),
+    ("Perdea dus Actuel, 180x200cm", "perdea dus", True), ("Instalatie de Craciun Actuel, tip perdea, 96 LED-uri", "perdele", False), ("Instalatie de Craciun tip perdea", "instalatie perdea", True),
+    ("Cercei argintii eleganti", "cercei argint", False), ("Cercei din argint 925", "cercei argint", True), ("4 inele argintate pentru servetele", "inel argint", False), ("Curea Bratara Fitness Xiaomi Mi Band 7", "bratara", False),
+    ("Bratara fitness Xiaomi Smart Band 9", "bratara fitness", True), ("Samsung Galaxy S24 argintiu", "samsung galaxy s24", True)])
+def test_supplements_curtains_jewellery(title, query, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_small_shops_are_asked_only_for_their_things():
+    import topics
+    assert topics.about("proteina whey") == {"supplements"} and "curtains" in topics.about("perdele living") and "jewelry" in topics.about("cercei argint")
+
+
+def test_a_search_form_with_its_fields_in_the_address_too():
+    from detect import template_from_form
+    form = '<form action="/index.php5?module=Frontend&action=search" method="get"><input type="hidden" name="module" value="Frontend"><input type="hidden" name="_token" value="abc"><input type="search" name="search_value"></form>'
+    assert template_from_form(form, "https://a.ro") == "https://a.ro/index.php5?module=Frontend&search_value={q+}"
