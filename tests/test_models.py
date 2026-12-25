@@ -199,3 +199,20 @@ def test_real_words_stay():
     from matching import correct_query
     for q in ("rucsac munte", "inhalator", "perne ortopedice", "cos rufe", "sina perdea", "olita copii"):
         assert correct_query(q, {}) == q
+
+
+@pytest.mark.parametrize("title, query, ok", [
+    ("Set sah si table 29x29cm", "table sah", True), ("Balansoar pentru bebelusi Kinderkraft MIMI", "balansoar bebe", True), ("Aparat de vidat Heinner", "vidator", True),
+    ("Pungi de vidat Severin", "vidator", False), ("Piatra ascutire cutite, ceramica, 5000 - Zokura", "cutite ceramice", False), ("Set cutite ceramice 3 piese", "cutite ceramice", True), ("Deschizator borcane OXO", "borcane", False),
+    ("Borcan sticla 250ml Bormioli", "borcane", True), ("Joc PS5 Chess", "ps5", False), ("Carlige perdea", "perdele", False)])
+def test_games_knives_jars(title, query, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title, query, ok", [
+    ("Bocanci de Protectie SB 40 INGCO", "bocanci", True), ("Cremă de protecție solară pentru copii", "crema solara", True), ("Casca protectie Smart4u trotineta/bicicleta", "casca bicicleta", True), ("Pahar sticla 300 ml", "pahare", True),
+    ("Compresor auto acumulator 4000mAh", "compresor auto", True), ("iPhone 15 sticla protectie", "iphone 15", False), ("Laptop stand aluminiu", "laptop", False), ("Suport laptop", "laptop", False), ("Folie protectie telefon", "telefon", False)])
+def test_a_name_that_starts_with_the_thing(title, query, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) == ok

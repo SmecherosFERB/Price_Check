@@ -17,6 +17,7 @@ To update: in Dockge, press **Update** on the stack.
 - **Live search:** results appear as each store answers.
 - **Exact model:** "Buds 5 Pro" does not show Buds 3 Pro, "iPhone 15" does not show iPhone 15 Pro, "EOS R50" does not show R50 V.
 - **Understands titles:** 55" = 55 inch = 139 cm, "8/256GB", "2nd generation" = "Gen 2" = "2", tv = televizor, laptop = notebook, PS5 = PlayStation 5 (games and cases are hidden when you search for the console or the phone).
+- **One and many are the same:** "trotinete electrice" finds "Trotineta electrica Xiaomi", "oglinda rotunda" finds "Oglinzi rotunde".
 - **Limits written in the search:** `iphone 15 sub 2000 lei`, `laptop 3000-5000 lei`, `canon r50 peste 1000`, `ps5 -digital`
   (a word with `-` in front is left out, together with its synonyms: `-negru` also removes "black").
 - **Paste a product link** from any store: the app reads the name from the address and searches for it everywhere else.
@@ -30,7 +31,8 @@ To update: in Dockge, press **Update** on the stack.
 - **Shopping list:** press "Add to list" on a search, or paste several lines at once on the first page. The app finds from which stores to
   buy so that everything together, with delivery, costs the least, and compares it with buying from a single store. Where the delivery cost
   is not filled in, 20 RON is assumed and marked as such (the amount is in Admin → Settings).
-- **Stores that sell only certain things** (games, phone parts, kitchen…) are not asked for others; "N not asked" above the list
+- **Stores that sell only certain things** (games, phone parts, kitchen, books, wine, shoes, clothes, furniture, lighting, health,
+  fishing, watches, sports nutrition, jewellery, curtains, motorcycle gear, tyres…) are not asked for others; "N not asked" above the list
   names them. The topics of a store are set in Admin → Stores → Edit → "Sells only".
 - **Models found:** a general search ("airfryer", "bormasina") lists the models it found, each with its lowest price and number of
   stores; press one to compare exactly that model everywhere.

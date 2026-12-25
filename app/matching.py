@@ -114,6 +114,7 @@ def by_ear(text: str) -> str:
 
 # two names for the same thing: what stores write -> how it is compared (and what people search)
 _SAME_THING = [(re.compile(p, re.I), name) for p, name in (
+    (r"\b(?:aparat|ma[sș]in[aă]) (?:de |pentru )?vid(?:at|are)\b", "vidator"),
     (r"\bma[sș]in[aăi]?i? (?:de |electric[aă] de )?g[aă]uri(?:t|re)\b", "bormasina"),
     (r"\bpolizo(?:r|are) unghiular(?:e)?\b", "polizor flex"),
     (r"\b(?:moto|electro)?-?fer[aă]str[aă]u cu lan[tț]\b|\bmoto-?fi?er[aă]str[aă]u\b", "drujba"),
@@ -127,7 +128,7 @@ _SAME_THING = [(re.compile(p, re.I), name) for p, name in (
     (r"\bblack ?(?:&|\+|and|n) ?decker\b", "black decker"), (r"\bb ?& ?o\b(?= )", "bang olufsen"),
     (r"\bciocan (?:de )?lipit\b|\bpistol (?:de )?lipit\b(?! (?:la )?cald)", "letcon"))]
 # the other name, asked for when a store knows nothing under the one searched
-OTHER_NAMES = {"perdele": "perdea", "draperii": "draperie", "inele": "inel", "dama": "femei", "femei": "dama", "bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
+OTHER_NAMES = {"vidator": "aparat vidat", "perdele": "perdea", "draperii": "draperie", "inele": "inel", "dama": "femei", "femei": "dama", "bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
                "adidasi": "pantofi sport", "1440p": "QHD", "2160p": "4K", "1080p": "Full HD", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "congelator": "lada frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
 
 
@@ -372,7 +373,7 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"creatina", "creatine", "creatin"}, {"perdea", "perdele"}, {"draperie", "draperii"}, {"iarba", "gazon"}, {"polizor", "flex"}, {"munte", "montan", "montana", "trekking", "drumetie", "drumetii", "hiking", "outdoor"}, {"whisky", "whiskey"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"creatina", "creatine", "creatin"}, {"perdea", "perdele"}, {"draperie", "draperii"}, {"iarba", "gazon"}, {"bebe", "bebelus", "bebelusi"}, {"polizor", "flex"}, {"munte", "montan", "montana", "trekking", "drumetie", "drumetii", "hiking", "outdoor"}, {"whisky", "whiskey"},
                   {"barbati", "barbat", "barbatesti", "barbatesc", "men", "mens", "homme", "uomo"}, {"dama", "dame", "femei", "femeie", "women", "womens", "femme", "donna"}, {"parfum", "parfumuri"}, {"rom", "rum"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
                   {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"gimbal", "stabilizator"}, {"perna", "pernuta", "perne"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
@@ -884,6 +885,9 @@ _HOLDS = re.compile(r"\b(suport|stativ|trepied|prindere|husa|geanta|rucsac|folie
 _COMES_WITH = re.compile(r"\b(?:cu|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
 
 
+_ENGLISH_PARTS = {"case", "cover", "strap", "charger", "cable", "stand", "holder", "mount", "cage", "grip", "lens", "protector", "hub", "docking", "sleeve", "pouch", "faceplate", "replacement", "bumper"}
+
+
 def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool:
     title = re.sub(r"^\s*\[[^\]]{1,30}\]\s*(?=\w)", "", title)  # "[Pachet 2x] Rama protectie, bezel Apple Watch"
     words = NOT_ACCESSORY.sub("", norm(title)).split()
@@ -892,6 +896,8 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     lead = re.match(r"(?:set|pachet|kit) (?:de |cu )?(?:\d{1,3} )?(?:de )?(?:bucati |buc |piese )?(?=(\w+))", " ".join(words))
     if lead and lead[0].count(" ") > 1 and lead[1] in qwords:
         words = ["set", "2"] + words[lead[0].count(" "):]  # "Set de 6 pahare" = "Set pahare"
+    if "sah" in qwords and "sah" in words and words[0] in {"joc", "set", "jocuri"}:
+        words = [w for w in words if w not in {"joc", "set", "jocuri", "de"}] or words  # "Joc de sah", "Set sah si table": the game itself
     if words[1:3] == ["si", "seturi"] and len(words) > 4:
         words = words[3:]  # "Tigai si seturi Tigaie wok Tefal": the category stands before the name
     if words[:1] and qn and qn[0] in OTHER_FIRST and words[0] in OTHER_FIRST[qn[0]] - qwords | ({"bicicleta", "trotineta"} & {words[0]} if qn[0] == "casca" else set()):
@@ -1082,12 +1088,15 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
             return True
     plural = {s for w in qwords for s in SYNONYMS.get(w, ())}  # "Anvelopa iarna" for "anvelope iarna"
 
+    # "Borcan sticla", "Foarfeca electrica cu acumulator": a name that starts with the thing itself, in Romanian word order
+    itself = words[0] in qwords | plural and words[0] not in BRANDS | PRODUCT_LINES | OTHER_BRANDS and not has_digit(words[0]) and len(words[0]) > 2
+
     def named(i: int) -> bool:
         """"trepied telefon": the title says "Trepied" itself before "pentru telefon", so it is what is searched."""
         return len(qn) > 1 and any(x in qwords | plural and x not in BRANDS and x not in PRODUCT_LINES and not has_digit(x) and len(x) > 3 and x not in words[i:] for x in words[:i])
     if any((w in ACCESSORY_WORDS or w in extra) and w not in qwords and w not in plural
            and not (w in FOR_WORDS and (i and words[i - 1] in qwords | plural or named(i)) and nxt_word(words, i) in qwords | plural)  # "Hrana pentru caini"
-           and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
+           and not (i and itself and w not in _ENGLISH_PARTS and w not in FOR_WORDS) and not (w == "flex" and "polizor" in words) and not (i and words[i - 1] in WITH_WORDS)
            and not (w == "set" and ("lego" in qwords or any(len(x) >= 4 and x != "gaming" and "".join(words[i + 2 if nxt_word(words, i).isdigit() else i + 1:][:1]).startswith(x) for x in qwords))) and not (w == "kit" and ("body" in words or nxt_is(words, i, "memorie", "memorii", "ram", "microfon", "microfoane"))) and not (w == "bratara" and nxt_is(words, i, "ceas", "smart", "smartwatch", "inteligenta")) and not (w in FOR_WORDS and words[i + 1:i + 2] and words[i + 1] in USE_WORDS - ({"mac", "windows"} & qwords))
            for i, w in enumerate(words[:3])):
         return True
@@ -1189,6 +1198,10 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
                                                                        or {"led", "leduri", "microled", "lumini", "petrecere", "litiera"} & set(words) - set(asked)
                                                                        or {"dus", "baie"} & set(words) and not {"dus", "baie"} & set(asked)):
         return True  # what holds a curtain, lights in the shape of one, the one of the shower
+    if asked[0] == "cutit" and (words[0] in {"piatra", "masat", "dispozitiv", "bloc", "masina", "aparat"} or words[0].startswith("ascutit") or "ascutire" in words[:4]) and not {"ascutire", "ascutit", "piatra", "masat", "bloc"} & set(asked):
+        return True  # "Piatra ascutire cutite, ceramica"
+    if asked[0] == "borcan" and (words[0] in {"deschizator", "aparat", "etichete", "rasnita"} or "garnituri" in words[:4]) and words[0] not in asked:
+        return True
     if "bujie" in asked and "bujie" not in words[:4] or asked[0] == "bujie" and words[0] in {"lulea", "pipa", "trusa", "cheie", "tester", "tubulara", "generator"} - set(asked):
         return True  # "Lulea pipa bujie", a generator "cu bujii incandescente"
     if asked[0] == "telescop" and ("adaptor" in words or "photographs" in words):

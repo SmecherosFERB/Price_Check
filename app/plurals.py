@@ -12,7 +12,7 @@ undita undite,lanseta lansete,mulineta mulinete,naluca naluci,minge mingi,rachet
 pix pixuri,stilou stilouri,caiet caiete,marker markere,carioca carioci,lumanare lumanari,ghiveci ghivece,vaza vaze,rama rame,tablou tablouri,ruj rujuri,sampon sampoane,sapun sapunuri,crema creme,capsule capsula,
 monitor monitoare,tableta tablete,imprimanta imprimante,cartus cartuse,toner tonere,frigider frigidere,congelator congelatoare,aragaz aragazuri,cuptor cuptoare,hota hote,plita plite,chiuveta chiuvete,
 masina masini,umbrela umbrele,valiza valize,troler trolere,ghiozdan ghiozdane,penar penare,trotineta trotinete,bicicleta biciclete,tricicleta triciclete,drona drone,termos termosuri,furtun furtunuri,lopata lopeti,
-topor topoare,roaba roabe,scara scari,patura paturici,cearsaf cearsafuri,cearceaf cearceafuri,lenjerie lenjerii,husa huse,covoras covorase,brad brazi,glob globuri,ghirlanda ghirlande,agenda agende,calendar calendare,
+topor topoare,roaba roabe,scara scari,cearsaf cearsafuri,cearceaf cearceafuri,lenjerie lenjerii,husa huse,covoras covorase,brad brazi,glob globuri,ghirlanda ghirlande,agenda agende,calendar calendare,
 calculator calculatoare,sticla sticle,bol boluri,castron castroane,tava tavi,lant lanturi,lantisor lantisoare,colier coliere,bratara bratari,verigheta verighete,caciula caciuli,fular fulare,esarfa esarfe,
 curea curele,microfon microfoane,tastatura tastaturi,receptor receptoare,amplificator amplificatoare,ventilator ventilatoare,radiator radiatoare,convector convectoare,calorifer calorifere,umidificator umidificatoare,
 purificator purificatoare,sezlong sezlonguri,hamac hamace,leagan leagane,tobogan tobogane,trambulina trambuline,taburet tabureti,fotoliu fotolii,canapea canapele,comoda comode,noptiera noptiere,etajera etajere,
@@ -29,13 +29,23 @@ cos cosuri,cutie cutii,galeata galeti,mop mopuri,perie perii,bureti burete,serve
 telefon telefoane,laptop laptopuri,televizor televizoare,ebook ebookuri,procesor procesoare,sursa surse,carcasa carcase,hard harduri,ssd ssduri,memorie memorii,modul module,ghitara ghitare,chitara chitare,pian piane,
 orga orgi,vioara viori,toba tobe,sanie sanii,schi schiuri,patine patina,
 pantofi pantof,cizme cizma,ghete gheata,bocanci bocanc,papuci papuc,sandale sandala,manusi manusa,ochelari ochelar,sosete soseta,cercei cercel,copii copil,caini caine,pisica pisici,
+borcan borcane,capac capace,filtru filtre,motor motoare,difuzor difuzoare,maner manere,statie statii,panou panouri,recipient recipiente,organizator organizatoare,conector conectori,mufa mufe,
+clema cleme,stativ stative,foarfeca foarfece,arzator arzatoare,laveta lavete,eticheta etichete,comutator comutatoare,ornament ornamente,surub suruburi,server servere,magnet magneti,carlig carlige,tort torturi,
+bila bile,ventuza ventuze,lingura linguri,lingurita lingurite,furculita furculite,spot spoturi,siret sireturi,caseta casete,paleta palete,lentila lentile,haltera haltere,caserola caserole,rulment rulmenti,
+racord racorduri,antena antene,motocicleta motociclete,punga pungi,plic plicuri,stalp stalpi,garnitura garnituri,folie folii,placuta placute,duza duze,fermoar fermoare,cadru cadre,disc discuri,lama lame,
+brosa brose,pandantiv pandantive,trusa truse,menghina menghine,nivela nivele,pistol pistoale,masca masti,ciorap ciorapi,maiou maiouri,halat halate,costum costume,vesta veste,pijama pijamale,combinezon combinezoane,
+balansoar balansoare,tarc tarcuri,olita olite,salteluta saltelute,paturica paturici,cearceaf cearceafuri,fata fete,umbreluta umbrelute,elicopter elicoptere,tren trenuri,tractor tractoare,papetarie papetarii,
+rigla rigle,compas compasuri,ascutitoare ascutitori,radiera radiere,dosar dosare,biblioraft bibliorafturi,capsator capsatoare,perforator perforatoare,coarda corzi,plansa planse,abonament abonamente,
+detector detectoare,transpalet transpaleti,scula scule,unealta unelte,daltile dalta,rindea rindele,ruleta rulete,echer echere,joc=jocuri,tabla=table,rola=role,bara=bare,pahar pahare,ceainic ceainice,
+pompita pompite,umbrar umbrare,pavilion pavilioane,semineu seminee,soba sobe,aeroterma aeroterme,dezumidificator dezumidificatoare,fier=fiare,friteuza friteuze,tocator tocatoare,cos cosuri,suport suporturi,
 tacamuri tacam,pedale pedala,cauciucuri cauciuc,pietre piatra
 """
 # electric, electrica, electrice, electrici
 _STEMS = """electric portabil profesional pliabil extensibil digital automat inteligent impermeabil termic solar gonflabil ortopedic ergonomic magnetic mecanic manual hidraulic pneumatic ceramic metalic universal original
 rotativ telescopic reglabil reincarcabil rezistent decorativ educativ interactiv muzical luminos sportiv elegant casual clasic modern medical natural organic termoizolant antiaderent electronic optic acustic
+compatibil multicolor extern intern argintat auriu argintiu galben vertical activ alb albastru multifunctional detasabil flexibil colorat abraziv ajustabil lavabil elastic parfumat industrial special incorporat
 semiautomat incorporabil suspendat dublu simplu rotund patrat mic negru alb rosu verde transparent""".split()
-_ODD = {"mic": "mic mica mici", "negru": "negru neagra negre negri", "alb": "alb alba albe albi", "rosu": "rosu rosie rosii", "verde": "verde verzi", "dublu": "dublu dubla duble dubli", "simplu": "simplu simpla simple simpli",
+_ODD = {"auriu": "auriu aurie aurii", "argintiu": "argintiu argintie argintii", "galben": "galben galbena galbene galbeni", "albastru": "albastru albastra albastre albastri", "mic": "mic mica mici", "negru": "negru neagra negre negri", "alb": "alb alba albe albi", "rosu": "rosu rosie rosii", "verde": "verde verzi", "dublu": "dublu dubla duble dubli", "simplu": "simplu simpla simple simpli",
         "luminos": "luminos luminoasa luminoase luminosi"}
 MANY = {}  # {"trotinete": "trotineta"}: the other form, and the one the rules know
 GROUPS = []
