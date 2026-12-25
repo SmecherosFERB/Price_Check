@@ -167,3 +167,35 @@ def test_a_search_form_with_its_fields_in_the_address_too():
     from detect import template_from_form
     form = '<form action="/index.php5?module=Frontend&action=search" method="get"><input type="hidden" name="module" value="Frontend"><input type="hidden" name="_token" value="abc"><input type="search" name="search_value"></form>'
     assert template_from_form(form, "https://a.ro") == "https://a.ro/index.php5?module=Frontend&search_value={q+}"
+
+
+@pytest.mark.parametrize("title, ok", [("Drona DJI Mini 4K Fly More Combo", True), ("Drona DJI Mini 2 Fly More Combo, 4K video", False), ("Dji mini 5 pro - drona 4k 60fps", False)])
+def test_dji_mini_4k_is_a_model(title, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, "dji mini 4k", False) is None) == ok
+
+
+@pytest.mark.parametrize("title, query, ok", [
+    ("Trotineta electrica Xiaomi 4", "trotinete electrice", True), ("Trotinete electrice Segway", "trotineta electrica", True), ("Pernă ortopedică memory", "perne ortopedice", True), ("Set 3 Prosoape de Baie Grey", "prosop", True),
+    ("Prosop de baie 70x140", "prosoape", True), ("Set Cutite Tefal 5 Piese", "set cutite", True), ("Set 6 farfurii intinse", "farfurie", True), ("Uscator electric pentru prosoape 500W", "prosoape", False),
+    ("Placute frana pentru trotinete electrice Xiaomi", "trotinete", False), ("Generator curent diesel cu bujii incandescente", "bujii", False), ("Husa Samsung Galaxy S24", "huse samsung galaxy s24", True),
+    ("Fotoliu extensibil", "fotolii extensibile", True), ("Scaun birou", "mese", False), ("Oglindă rotundă LED", "oglinzi rotunde", True), ("Rochie neagra", "rochii negre", True)])
+def test_one_and_many(title, query, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+@pytest.mark.parametrize("title, query, ok", [
+    ("Set de Globuri de Craciun 40 pcs Rosu si Alb", "globuri craciun", True), ("Set de cutite 5 piese", "cutite", True), ("Set de 6 pahare vin", "pahare vin", True), ("Set de prosoape", "prosoape", True),
+    ("Set de valize", "valize", True), ("Set de 2 huse iPhone 15", "iphone 15", False), ("Sistem de alarma wireless GSM", "alarma casa", True), ("Lulea pipa bujie Stihl", "bujii", False),
+    ("Bujie Honda BPR6", "bujii", True), ("Costum tip rochie TOMY Adorbs", "rochii", False), ("Mulaj Silicon Globuri Craciun, 6 decoruri", "globuri craciun", False), ("Rucsac trekking Thule 50L", "rucsac munte", True),
+    ("Set de reparatie trotineta", "trotineta", False), ("Set de perii aspirator", "aspirator", False)])
+def test_a_set_of_what_is_searched(title, query, ok):
+    from matching import reject_reason
+    assert (reject_reason(title, query, False) is None) == ok
+
+
+def test_real_words_stay():
+    from matching import correct_query
+    for q in ("rucsac munte", "inhalator", "perne ortopedice", "cos rufe", "sina perdea", "olita copii"):
+        assert correct_query(q, {}) == q

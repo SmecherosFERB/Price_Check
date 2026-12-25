@@ -629,7 +629,7 @@ function rowHtml(o,d){
         ${inflated(o)?`<div class="old" title="The store crosses out ${fmt(o.old_price)} RON, but on the ${h.days} days it was seen here in the last month it never cost more than ${fmt(h.max)} RON"><s>${fmt(o.old_price)}</s> not seen at this price</div>`:dp>=1?`<div class="old"><s>${fmt(o.old_price)}</s><em>-${Math.round(dp)}%</em></div>`:''}
         ${o.unit?`<div class="old${o.unit.price===d.unitLow?' ulow':''}" title="${fmt(o.price)} RON for ${o.unit.size} ${{pc:'pieces',roll:'rolls',wash:'washes'}[o.unit.per]||o.unit.per}">${fmt(o.unit.price)} / ${PER[o.unit.per]}</div>`:''}
         ${delivery(o)!=null?`<div class="old">${delivery(o)?`${fmt(o.price+delivery(o))} with delivery`:'free delivery'}</div>`:''}
-        ${h?`<button type="button" class="hist">30 days: ${fmt(h.min)} – ${fmt(h.max)}</button>`:''}
+        ${h?`<button type="button" class="hist">30 days: ${h.min===h.max?'same price':`${fmt(h.min)} – ${fmt(h.max)}`}</button>`:''}
         ${o.price_from&&/shopmania\.ro\/.+\/p-/.test(o.url)?`<button type="button" class="hist offs">See ${esc((o.seller||'').replace(' on ShopMania',''))||'the offers'}</button>`:''}</div>
         <a class="go" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">View offer</a></div></div>`;
 }
@@ -653,7 +653,7 @@ function renderList(list,d){
 function trendHtml(d){
   const t=['shop','sh'].filter(k=>d.trend?.[k]&&d.best?.[k]).map(k=>[k,d.trend[k]]); if(!t.length)return '';
   const say=([k,x])=>{const now=d.best[k].price, where=k==='sh'?'second hand':'in stores', day=new Date(x.day+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-    const off=x.usual?Math.round((now/x.usual-1)*100):0, usual=off<=-4?`, <b class="down">${-off}% below</b> the usual ${fmt(x.usual)} RON`:off>=6?`, now <b class="up">${off}% above</b> the usual ${fmt(x.usual)} RON`:'';
+    const off=x.usual?Math.round((now/x.usual-1)*100):0, usual=off<=-4&&off>-60?`, <b class="down">${-off}% below</b> the usual ${fmt(x.usual)} RON`:off>=6&&off<60?`, now <b class="up">${off}% above</b> the usual ${fmt(x.usual)} RON`:'';
     return (now<x.low?`<b class="down">New lowest price ${where}</b> (before: ${fmt(x.low)} RON on ${day})`:now===x.low?`<b class="down">At its lowest ${where}</b>`:`Lowest ${where} was <b>${fmt(x.low)} RON</b> on ${day}${x.store?' at '+esc(x.store):''}`)+usual};
   return `<div class="lims">${t.map(x=>`<span class="tr">${say(x)}</span>`).join('')}<button type="button" class="hist" id="trendBtn">Price history</button></div>`;
 }

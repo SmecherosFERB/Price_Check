@@ -5,6 +5,7 @@ is sent to every store: better one request too many than an offer missed."""
 import re
 from functools import lru_cache
 
+import plurals
 from matching import BRANDS, NOUNS, OTHER_BRANDS, PRODUCT_LINES, has_digit, norm
 
 # topic -> (name shown in the admin, words; a word ending in * matches its beginning)
@@ -78,6 +79,8 @@ TOPICS = {
     "supplements": ("Sports nutrition", "proteina proteine protein whey izolat creatina creatine bcaa eaa gainer preworkout aminoacizi carnitina glutamina shaker citrulina arginina caseina"),
     "jewelry": ("Jewellery", "inel inele cercei colier coliere bratara bratari lantisor pandantiv* verigheta verighete bijuterie bijuterii talisman* brosa"),
     "curtains": ("Curtains and blinds", "perdea perdele draperie draperii jaluzele voal rulouri galerie"),
+    "moto": ("Motorcycle gear", "moto motocicleta motociclete motocicleta motociclist atv scuter scutere cross enduro motocross viziera combinezon cagula"),
+    "tyres": ("Tyres and wheels", "anvelopa anvelope cauciuc cauciucuri janta jante"),
     "food": ("Food and drinks", "cafea ceai miere ciocolata vin whisky vodka gin rom bere lichior coniac tequila suc sirop alune nuci iaurt inghetata paine bomboane biscuiti"),
     "drinks": ("Wine and spirits", "vin vinuri whisky whiskey vodka gin rom rum bere lichior coniac brandy tequila prosecco sampanie spumant palinca tuica aperitiv vermut bourbon"),
     "shoes": ("Shoes", "pantofi sandale cizme botine ghete bocanci papuci slapi balerini mocasini espadrile adidasi tenisi sneakers incaltaminte stiletto saboti"),
@@ -112,12 +115,14 @@ MAKERS = {
     "fashion": "adidas nike puma reebok converse vans skechers casio seiko tissot citizen",
     "supplements": "myprotein ostrovit quamtrax scitec gymbeam biotechusa",
     "jewelry": "pandora swarovski",
+    "moto": "alpinestars shoei airoh agv arai nolan caberg dainese ls2 scorpion sena cardo",
+    "tyres": "michelin continental hankook nokian debica bridgestone pirelli barum matador sava",
     "health": "solgar centrum supradyn magne omron accu-chek paracetamol nurofen",
     "beauty": "nivea loreal vichy cerave bioderma maybelline dior sauvage chanel versace armani lancome guerlain givenchy gucci prada burberry azzaro cacharel lattafa afnan armaf "
               "rasasi dolce calvin hugo boss paco rabanne valentino mugler montale creed clinique shiseido garnier neutrogena kerastase olaplex edp edt",
 }
 # shops with only such things are asked only for them; a search about nothing known goes to all the others
-NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets", "drinks", "shoes", "lighting", "furniture", "fashion", "supplements", "jewelry", "curtains"}
+NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets", "drinks", "shoes", "lighting", "furniture", "fashion", "supplements", "jewelry", "curtains", "moto", "tyres"}
 
 
 @lru_cache(1)
@@ -133,6 +138,7 @@ def _patterns() -> dict:
 def about(query: str) -> frozenset:
     """The topics of a search; empty when no word is known."""
     text = norm(query)
+    text = f"{text} | {plurals.one(text)}"
     return frozenset(k for k, rx in _patterns().items() if rx.search(text))
 
 
@@ -144,7 +150,7 @@ def parse(value: str | None) -> list[str]:
 TRY = {"phone-parts": "husa samsung", "games": "ps5", "kitchen": "tigaie", "tools": "bosch", "modules": "arduino", "books": "roman", "toys": "lego", "baby": "carucior",
        "beauty": "parfum", "health": "vitamina c", "pets": "royal canin", "bikes": "bicicleta", "fishing": "lanseta", "watches": "casio", "sport": "minge",
        "home": "scaun", "furniture": "scaun", "fashion": "pantofi", "drinks": "whisky", "shoes": "ghete", "lighting": "lustra", "food": "cafea", "car": "ulei motor", "supplements": "bcaa", "jewelry": "cercei",
-       "curtains": "perdea"}
+       "curtains": "perdea", "moto": "casca", "tyres": "anvelope"}
 
 
 def words_of_site(texts: list[str], n: int = 2) -> tuple[str, ...]:

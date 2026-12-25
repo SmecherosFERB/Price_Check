@@ -145,3 +145,22 @@ def test_a_link_can_come_with_the_price_of_its_page(client, price, seen):
     page = client.get("/api/link", params={"url": "https://www.shop.ro/p/1", "title": "Telefon Samsung Galaxy S24, 5G, 256GB, Black"}).json()
     assert page["version"] == {"storage": "256 GB"}
     assert r["price"] == (seen if price != "-5" else 5)
+
+
+def test_a_store_that_answers_only_at_www():
+    import asyncio
+
+    import httpx
+
+    import detect
+
+    def answer(request):
+        if request.url.host == "magazin.ro":
+            raise httpx.ConnectError("no such host")
+        return httpx.Response(200, html='<title>Magazin</title><form action="/cauta"><input type="search" name="q"></form>')
+
+    async def go(url):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as c:
+            return await detect.analyse(c, url, {})
+    info = asyncio.run(go("magazin.ro"))
+    assert info["search_url"] == "https://www.magazin.ro/cauta?q={q+}" and info["homepage"] == "https://www.magazin.ro" and info["notes"] is None

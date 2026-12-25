@@ -144,6 +144,11 @@ async def analyse(client, url: str, headers: dict) -> dict:
             notes.append(f"the home page answered {r.status_code}")
         base = base_of(str(r.url)) if r.status_code == 200 else base
     except Exception as e:  # noqa: BLE001
+        scheme, _, host = base.partition("://")
+        if not host.startswith("www.") and host.count(".") == 1:  # some stores answer only at www.
+            other = await analyse(client, url.replace(f"://{host}", f"://www.{host}", 1), headers)
+            if not (other["notes"] or "").startswith("the home page did not open"):
+                return other
         notes.append(f"the home page did not open ({type(e).__name__})")
 
     platform = detect_platform(html) if html else None

@@ -1131,6 +1131,12 @@ BUILTIN_STORES = [
      "search_url": "https://www.luxurygifts.ro/search?controller=search&orderby=position&orderway=desc&search_query={q+}", "homepage": "https://www.luxurygifts.ro"},
     {"id": "perdele-draperii", "name": "Perdele-Draperii", "platform": "woocommerce", "color": "#8D6E63", "verified": True, "sells": "curtains",
      "search_url": "https://perdele-draperii.ro/wp-json/wc/store/v1/products?search={q}&per_page=50", "homepage": "https://perdele-draperii.ro"},
+    {"id": "bikermag", "name": "Bikermag", "platform": "merchantpro", "color": "#D32F2F", "verified": True, "sells": "moto",
+     "search_url": "https://www.bikermag.ro/catalog?q={q+}", "homepage": "https://www.bikermag.ro"},
+    {"id": "silverzone", "name": "SilverZone", "platform": "generic", "color": "#78909C", "verified": True, "sells": "jewelry",
+     "search_url": "https://www.silverzone.ro/search?q={q+}", "homepage": "https://www.silverzone.ro"},
+    {"id": "stoyk", "name": "Stoyk Anvelope", "platform": "opencart", "color": "#455A64", "verified": True, "sells": "tyres",
+     "search_url": "https://www.stoykanvelope.ro/index.php?route=product/search&search={q+}", "homepage": "https://www.stoykanvelope.ro"},
     {"id": "pufo", "name": "Pufo", "platform": "merchantpro", "color": "#F06292", "verified": True, "sells": "home,kitchen",
      "search_url": "https://www.pufo.ro/catalog?q={q+}", "homepage": "https://www.pufo.ro"},
     # second hand: searched only when the "Second hand" switch is on

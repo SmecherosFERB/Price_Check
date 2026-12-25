@@ -7,6 +7,8 @@ import re
 import unicodedata
 from functools import lru_cache
 
+import plurals
+
 ACCESSORY_WORDS = {"husa", "huse", "carcasa", "folie", "folii", "sticla", "geam", "cablu", "incarcator",
                    "display", "ecran", "adaptor", "suport", "capac", "baterie", "acumulator", "piese",
                    "dopuri", "tips", "curea", "bratara", "protectie", "skin", "sticker", "set", "kit",
@@ -145,7 +147,7 @@ def other_name(q: str) -> str | None:
     for i, w in enumerate(words):
         if w.lower() in OTHER_NAMES and (w.lower() != "stick" or "usb" in q.lower()):  # not a "selfie stick"
             return " ".join(words[:i] + [OTHER_NAMES[w.lower()]] + words[i + 1:])
-    return None
+    return one if (one := plurals.one(q)) != " ".join(words) else None
 
 
 # "GTA V" = "Grand Theft Auto 5", "Diablo IV" = "diablo 4", "fc26" = "FC 26"
@@ -370,7 +372,7 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"creatina", "creatine", "creatin"}, {"perdea", "perdele"}, {"draperie", "draperii"}, {"iarba", "gazon"}, {"polizor", "flex"}, {"whisky", "whiskey"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"creatina", "creatine", "creatin"}, {"perdea", "perdele"}, {"draperie", "draperii"}, {"iarba", "gazon"}, {"polizor", "flex"}, {"munte", "montan", "montana", "trekking", "drumetie", "drumetii", "hiking", "outdoor"}, {"whisky", "whiskey"},
                   {"barbati", "barbat", "barbatesti", "barbatesc", "men", "mens", "homme", "uomo"}, {"dama", "dame", "femei", "femeie", "women", "womens", "femme", "donna"}, {"parfum", "parfumuri"}, {"rom", "rum"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
                   {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"gimbal", "stabilizator"}, {"perna", "pernuta", "perne"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
@@ -378,6 +380,9 @@ SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"creatina", "creatine", "creatin"}, {"perd
                   {"aspirator", "aspiratoare", "aspirare", "vacuum"},
                   {"ceas", "smartwatch"}, {"boxa", "difuzor", "speaker"}, {"aparat", "camera"}, {"proiector", "videoproiector", "proiectoare", "videoproiectoare"}]
 SYNONYMS = {w: g for g in SYNONYM_GROUPS for w in g}
+for _g in plurals.GROUPS:  # "Trotineta electrica" for "trotinete electrice"
+    _all = _g.union(*(SYNONYMS.get(w, ()) for w in _g))
+    SYNONYMS.update({w: _all for w in _g})
 _PROTEIN = {"proteina", "proteine", "protein", "proteic", "whey"}
 for _w in ("proteina", "proteine", "protein"):  # "100% Pure Whey - 900 g"; not the other way, "whey" is one of them
     SYNONYMS[_w] = SYNONYMS.get(_w, {_w}) | _PROTEIN
@@ -884,6 +889,9 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
     words = NOT_ACCESSORY.sub("", norm(title)).split()
     qn = norm(query).split()
     qwords = set(qn)
+    lead = re.match(r"(?:set|pachet|kit) (?:de |cu )?(?:\d{1,3} )?(?:de )?(?:bucati |buc |piese )?(?=(\w+))", " ".join(words))
+    if lead and lead[0].count(" ") > 1 and lead[1] in qwords:
+        words = ["set", "2"] + words[lead[0].count(" "):]  # "Set de 6 pahare" = "Set pahare"
     if words[1:3] == ["si", "seturi"] and len(words) > 4:
         words = words[3:]  # "Tigai si seturi Tigaie wok Tefal": the category stands before the name
     if words[:1] and qn and qn[0] in OTHER_FIRST and words[0] in OTHER_FIRST[qn[0]] - qwords | ({"bicicleta", "trotineta"} & {words[0]} if qn[0] == "casca" else set()):
@@ -1181,6 +1189,14 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
                                                                        or {"led", "leduri", "microled", "lumini", "petrecere", "litiera"} & set(words) - set(asked)
                                                                        or {"dus", "baie"} & set(words) and not {"dus", "baie"} & set(asked)):
         return True  # what holds a curtain, lights in the shape of one, the one of the shower
+    if "bujie" in asked and "bujie" not in words[:4] or asked[0] == "bujie" and words[0] in {"lulea", "pipa", "trusa", "cheie", "tester", "tubulara", "generator"} - set(asked):
+        return True  # "Lulea pipa bujie", a generator "cu bujii incandescente"
+    if asked[0] == "telescop" and ("adaptor" in words or "photographs" in words):
+        return True
+    if "glob" in asked and {"matrite", "mulaj", "matrita", "carte", "colorat"} & set(words) - set(asked):
+        return True  # "Mulaj Silicon Globuri Craciun"
+    if "rochie" in asked and "costum" not in asked and (re.search(r"\bcostum tip rochie\b|\bpapusa\b|\bfigurina\b", text)):
+        return True
     if _JEWEL & set(asked) and ("argint" in asked and "argint" not in words and "925" not in words or words[0] in {"curea", "suport", "cutie", "jucarie", "husa"} - set(asked)):
         return True  # "Cercei argintii" are not of silver
     if asked[0] in {"inel", "inele"} and {"servetele", "servetel", "prindere", "perdea", "perdele", "draperie", "adaptor", "filtru", "obiectiv", "etansare", "gimnastica"} & set(words) - set(asked):
@@ -1193,10 +1209,16 @@ def other_kind(words: list[str], asked: list[str]) -> bool:
     return any(k & set(words[:2]) for k in KINDS if k is not want[0])
 
 
+# "DJI Mini 4K" is a drone, not any Mini that films in 4K
+_NAMED_BY_SPEC = re.compile(r"\bdji (mini) ?(4k)\b")
+
+
 @lru_cache(8192)
 def reject_reason(title: str, query: str, allow_accessories: bool, extra_accessories: frozenset = frozenset(),
                   blocked: frozenset = frozenset()) -> str | None:
     """Why a title does not match (None = it matches)."""
+    query = plurals.one(query)
+    title = plurals.as_searched(title, query)
     head, sep, _ = title.partition(" optional ")
     if sep and len(head.split()) >= 3:
         title = head  # "Nikon Z6 II, optional obiectiv Z 50 1.4"
@@ -1205,6 +1227,8 @@ def reject_reason(title: str, query: str, allow_accessories: bool, extra_accesso
         return "blocked word"
     if not allow_accessories and is_accessory(title, query, extra_accessories):
         return "accessory"
+    if (named := _NAMED_BY_SPEC.search(norm(query))) and not re.search(rf"\b{named[1]} ?{named[2]}\b(?! ?(?:video|hdr|\d|ultra))", nt):
+        return "other model"
     if missing_group(title, query) or other_kind(nt.split(), norm(query).split()):
         return "other model"
     if is_whole_computer(title, query):
@@ -1274,6 +1298,8 @@ def names_a_model(query: str) -> bool:
 
 def missing_group(title: str, query: str) -> str | None:
     """Explain why the title is another model: what is missing (missing "128gb") or which variant it is."""
+    query = plurals.one(query)
+    title = plurals.as_searched(title, query)
     words = norm(title).split()
     while words and words[0] in {"vand", "vind", "ofer", "sau", "ori", "si", "schimb", "de", "vanzare"}:
         if words[:2] == ["schimb", "cu"]:  # "Vand / schimb cu MacBook Air M4 - Lenovo IdeaPad Slim 5"
@@ -1322,6 +1348,8 @@ def missing_group(title: str, query: str) -> str | None:
     # "Kindle Paperwhite 2024 (12th Gen)": the year must not come between the name and its number
     words = [w for w in words if w in qwords or not YEAR_RE.fullmatch(w)]
     groups = query_groups(query)
+    if {"alarma", "casa"} <= qwords and "alarma" in words[:5] and {"sistem", "kit", "gsm", "antiefractie", "locuinta", "apartament"} & set(words) and "auto" not in words:
+        groups = [g for g in groups if g != ["casa"]]  # "Sistem de alarma wireless GSM"
     for g in groups:  # "Moto Edge Fusion 60 / Motorola Edge 60" is the Fusion
         if len(g) == 2 and g[1].isdigit() and any(a == g[0] and b == g[1] and v in VARIANT_WORDS and v not in qwords
                                                   for a, v, b in zip(words, words[1:], words[2:])):
@@ -1396,8 +1424,8 @@ def _variant_after(words: list[str], target: str) -> str | None:
 
 def relevance(title: str, query: str) -> float:
     """How close the title is to the search: short titles with the model at the start win."""
-    words = norm(title).split()
-    qn = norm(query).split()
+    words = plurals.one(norm(title)).split()
+    qn = plurals.one(norm(query)).split()
     if not words or not qn:
         return 0.0
     first = next((i for i, w in enumerate(words) if w == qn[0] or w.startswith(qn[0])), len(words))
