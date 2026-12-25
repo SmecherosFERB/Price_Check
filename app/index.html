@@ -117,6 +117,9 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .xbtn{border:0;background:none;padding:0 3px;color:var(--mut);font-size:12.5px;font-weight:500;cursor:pointer;min-height:24px}.xbtn:hover{color:var(--bad)}.xbtn.sv:hover,.xbtn.cmp:hover,.xbtn[data-chk]:hover{color:var(--acc)}
 .snack{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);background:var(--txt);color:var(--bg);border-radius:99px;padding:11px 20px;font-size:13.5px;font-weight:500;box-shadow:var(--pop)}.snack[hidden]{display:none}
 .snack button{border:0;background:none;color:inherit;font-weight:650;text-decoration:underline;cursor:pointer;padding:2px}
+.models{margin:0 0 16px}.models h2{margin:0 0 8px;font-size:12px;font-weight:400;color:var(--mut)}.mrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,max-content);gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:1px 1px 8px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.model{display:flex;align-items:center;gap:10px;max-width:290px;padding:8px 14px 8px 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);color:var(--txt);font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start;transition:border-color .15s}.model:hover{border-color:var(--acc)}
+.model img{width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;flex:none}.model span{min-width:0}.model b{display:block;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.model small{display:block;margin-top:2px;font-size:12px;color:var(--mut);white-space:nowrap}.model strong{color:var(--txt);font-weight:600}
 .tags{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 14px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
 .tags button{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--txt);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s}.tags button i{font-style:normal;color:var(--faint);margin-left:2px}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:color-mix(in srgb,var(--acc) 35%,var(--line));background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
 .lims .tr b{background:none;border:0;padding:0}.lims .tr b.down{color:var(--good)}.lims .tr+.tr{margin-left:10px}.lims .hist{font-size:13px;margin:0 0 0 4px}
@@ -320,7 +323,7 @@ details.hidden .r a{text-decoration:none}
       <button type="button" class="star x" id="csvBtn" aria-label="Download CSV" hidden title="Download the offers as a CSV file (Excel)"><svg viewBox="0 0 16 16"><path d="M8 2.5v8m0 0L5 7.5m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="star" id="listBtn" hidden title="Add to the shopping list: it finds where several products cost the least together, with delivery"><svg viewBox="0 0 16 16"><path d="M2.500 4h7M2.500 8h7M2.500 12h4M12 8.500v5M9.500 11h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Add to list</span></button>
       <button type="button" class="star" id="watchBtn" hidden><svg viewBox="0 0 16 16"><path d="M8 2.2l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 10.9l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span id="watchTxt">Watch price</span></button></div>
-    <div id="rTags"></div><div id="rEmpty"></div><div class="list" id="rList" hidden></div>
+    <div id="rTags"></div><div id="rModels"></div><div id="rEmpty"></div><div class="list" id="rList" hidden></div>
     <button type="button" class="star morebtn" id="more" hidden></button><div id="rMore"></div><div id="rHidden"></div>
   </div>
   <p class="foot">Prices are those shown by the stores at the time of the search and do not include shipping. Check the offer on the store's site before buying.</p>
@@ -588,7 +591,7 @@ function priceRange(){
 const PARTS={};
 function part(id,html){if(PARTS[id]===html)return false;PARTS[id]=html;$(id).innerHTML=html;return true}
 const ROWS=new Map();  // offer url -> {html, el}
-function clearOut(){['rNote','rStats','rTrend','rPills','rDym','rTags','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();DOTS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
+function clearOut(){['rNote','rStats','rTrend','rPills','rDym','rTags','rModels','rEmpty','rMore','rHidden'].forEach(id=>part(id,''));ROWS.clear();DOTS.clear();$('rList').replaceChildren();$('rList').hidden=true;$('bar').hidden=true;$('more').hidden=true}
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function visible(d){
   const range=priceRange(), words=plain(state.filter).split(/\s+/).filter(Boolean);
@@ -615,7 +618,7 @@ function rowHtml(o,d){
       <div><a class="t" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>
         <div class="meta"><span class="store" style="--c:${esc(o.color)}">${esc(o.store)}</span>
           ${isBest||isTop?`<span class="b best">${d.best?.shop&&d.best?.sh?(o.sh?'Best second hand':'Best in stores'):'Best price'}</span>`:''}
-          ${o.is_new?'<span class="b best" title="It was not there when this product was last searched, on an earlier day">New ad</span>':''}${o.out_of_stock?'<span class="b oos">Out of stock</span>':''}${o.colors>1?`<span title="The same offer also exists in other colors or strap sizes, at the same price">+${o.colors-1} ${o.colors===2?'color':'colors'}</span>`:''}
+          ${o.is_new?'<span class="b best" title="It was not there when this product was last searched, on an earlier day">New ad</span>':''}${o.out_of_stock?'<span class="b oos">Out of stock</span>':''}${o.sizes?.length>1?`<span title="Each size at the same price">Sizes ${esc([...new Set(o.sizes)].join(', '))}</span>`:''}${o.colors>1?`<span title="The same offer also exists in other colors or strap sizes, at the same price">+${o.colors-1} ${o.colors===2?'color':'colors'}</span>`:''}
           ${o.sh?`<span class="b sh" title="Second-hand ad${o.sh_state?' · condition: '+esc(o.sh_state):''}">Second hand${o.sh_state?', '+esc(o.sh_state.toLowerCase()):''}</span>`:o.refurbished?'<span class="b ref">Refurbished</span>':''}
           ${o.via?`<span class="b via" title="The store did not answer just now; the price is the one shown on ${esc(o.via)}. The link goes to ${esc(o.via)}.">via ${esc(o.via)}</span>`:''}
           ${o.location?`<span${o.near?' class="b sh" title="From the city or county you chose"':''}>${esc(o.location)}</span>`:''}${o.orig_price?`<span title="The price in the ad; converted to RON at the current exchange rate">(${esc(o.orig_price)})</span>`:''}
@@ -664,7 +667,12 @@ function tagsHtml(d){
     return `<span class="tg"><span>${TAG_NAMES[k]}</span>${l.map(([t,x])=>`<button type="button" data-tag="${k}" data-v="${esc(t)}" aria-pressed="${state.tags[k]===t}" title="${x.low<Infinity?`from ${fmt(x.low)} RON`:'only out of stock or doubtful prices'}">${esc(t)} <i>${x.n}</i></button>`).join('')}</span>`}).join('');
   return groups&&d.offers.length>3?`<div class="tags">${groups}</div>`:'';
 }
-const PLURAL={accessory:'accessories','other model':'other models','computer that contains it':'computers that contain it',duplicate:'duplicates','other color':'other colors'};
+/** A general search ("casti jbl") finds many products: the models, each with its lowest price; one press compares that one everywhere. */
+function modelsHtml(d){
+  const l=d.models||[]; if(!l.length||state.kind==='sh')return '';
+  return `<section class="models" aria-label="Models found"><h2>Models found</h2><div class="mrow">${l.map(m=>`<button type="button" class="model" data-q="${esc(m.q)}" title="Compare ${esc(m.name)} in every store">${m.image?`<img src="${esc(m.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span><b>${esc(m.name)}</b><small>from <strong>${fmt(m.price)}</strong> RON${m.stores>1?`, ${m.stores} stores`:''}</small></span></button>`).join('')}</div></section>`;
+}
+const PLURAL={accessory:'accessories','other model':'other models','computer that contains it':'computers that contain it',duplicate:'duplicates','other color':'other colors','other size':'other sizes'};
 /** Every credible offer as a dot at its price: a lane for new products, one for ads. The list below has the same data for screen readers. */
 function radar(d){
   const pts=d.offers.filter(o=>!o.suspect&&!o.out_of_stock), ps=pts.map(o=>o.price), lo=Math.min(...ps), hi=Math.max(...ps);
@@ -734,6 +742,7 @@ function render(){
   $('csvBtn').hidden=d.type!=='final'||!all.length; $('linkBtn').hidden=d.type!=='final'; $('watchBtn').hidden=$('listBtn').hidden=d.type!=='final'; $('listBtn').classList.toggle('on',inBasket(d.asked)||inBasket(d.query)); $('listBtn').lastElementChild.textContent=$('listBtn').classList.contains('on')?'In list':'Add to list';
   $('watchBtn').classList.toggle('on',!!watched); $('watchTxt').textContent=watched?'Watching':'Watch price';
   part('rTags',tagsHtml(d));
+  part('rModels',modelsHtml(d));
   part('rEmpty',list.length||(dym.includes('No exact match')&&!filtered)?'':`<div class="empty">${d.remaining?'Waiting for the stores to answer…':filtered&&d.offers.length?`None of the ${d.offers.length} offers fits these filters. <button type="button" class="hist" data-clr>Clear the filters</button>`:!okS.length&&d.stores.length?'None of the stores answered this time. Try again in a few minutes.':d.hidden?.counts?.['outside your price range']?`${pl(d.hidden.counts['outside your price range'],'offer is','offers are')} outside this price range. <button type="button" class="hist" data-q="${esc(d.query)}">Show without limits</button>`:d.did_you_mean?.length||d.broader?'No matching offers.':`No matching offers. Try a shorter name${Object.keys(d.hidden?.counts||{}).length?' or see below what was hidden':''}.`}</div>`);
   renderList(list,d);
   $('more').hidden=list.length>=all.length; $('more').textContent=`Show ${Math.min(+$('lim').value,all.length-list.length)} more`;

@@ -1,0 +1,76 @@
+"""The "Models found" row of a general search."""
+import pytest
+
+import models
+
+
+@pytest.mark.parametrize("title, name", [
+    ("Casti JBL Handsfree Bluetooth Tune 235BT MultiPoint A2DP Alb", "JBL Tune 235BT"),
+    ("Căști wireless on-ear JBL Tune 520BT Pure Bass Sound, Bluetooth, Black", "JBL Tune 520BT"),
+    ("Telefon mobil Samsung Galaxy S26 Ultra 5G, 256GB, 12GB RAM, Titanium", "Samsung Galaxy S26 Ultra"),
+    ("Telefon mobil Xiaomi 18 Pro 512GB 12GB RAM Dual Sim 5G Black", "Xiaomi 18 Pro"),
+    ("RAZER DeathAdder V3 Pro + HyperPolling Wireless Dongle set negru", "Razer DeathAdder V3 Pro"),
+    ("Frigider Beko B5RDNE504LDM", "Beko B5RDNE504LDM"),
+    ("Canon EOS R5 Mark II Aparat foto Mirrorless Full-Frame 8K Body", "Canon EOS R5 Mark II"),
+])
+def test_the_name_of_a_model_is_read_from_a_title(title, name):
+    assert models.model_of(title)[1] == name
+
+
+def test_the_same_model_written_differently_is_one():
+    assert models.model_of("Casti JBL Tune 520 BT, negru")[0] == models.model_of("JBL Tune 520BT Casti Bluetooth alb")[0]
+    assert models.model_of("Samsung Galaxy A57 5G 128GB")[0] == models.model_of("Telefon Samsung Galaxy A57, 256GB")[0]
+    assert models.model_of("JBL Flip 7")[0] != models.model_of("JBL Flip 6")[0]
+    assert models.model_of("Razer DeathAdder V3")[0] != models.model_of("Razer DeathAdder V3 Pro")[0]
+
+
+@pytest.mark.parametrize("title", ["Husa Samsung Galaxy S26", "Boxa portabila cu LED, 40 W", "", "Tableta ciocolata de post 50 g"])
+def test_nothing_is_invented(title):
+    assert models.model_of(title) is None
+
+
+def offer(title, price, store, **more):
+    return {"title": title, "price": price, "store": store, "store_id": store, "url": f"https://{store}.ro/{price}", "image": None,
+            "sh": False, "out_of_stock": False, **more}
+
+
+OFFERS = [offer("Casti JBL Tune 520BT negru", 180, "a"), offer("JBL Tune 520BT alb", 169, "b", image="https://b.ro/x.jpg"), offer("Casti JBL Tune 730BT", 300, "a"),
+          offer("Casti JBL Live 770NC", 500, "a"), offer("JBL Tune 520BT", 20, "c", sh=True), offer("JBL Tune 520BT", 30, "d", out_of_stock=True)]
+
+
+def test_a_general_search_lists_its_models_with_the_lowest_new_price():
+    got = models.summary(OFFERS, "casti jbl")
+    assert [m["name"] for m in got][0] == "JBL Tune 520BT" and len(got) == 3
+    assert got[0]["price"] == 169 and got[0]["stores"] == 2 and got[0]["image"] == "https://b.ro/x.jpg"
+
+
+def test_a_search_for_one_model_needs_no_list():
+    assert models.summary(OFFERS, "jbl tune 520bt") == []
+    assert models.summary(OFFERS[:3], "casti jbl") == []  # two models: the list below is enough
+
+
+def test_the_same_jacket_in_other_sizes_is_one_offer():
+    import app
+    rows = [{"title": f"Geaca barbati Jack & Jones, cu gluga, Negru (SELECTATI MARIMEA: {s})", "price": 243.0, "url": f"https://s.ro/{s}", "image": None, "stock": None} for s in ("M", "L", "2XL")]
+    rows += [{"title": "Adidasi barbati Nike Dunk, marimea 42", "price": 500.0, "url": "https://s.ro/42", "image": None, "stock": None}]
+    got = app.CLOTHES_SIZE
+    assert all(got.search(r["title"]) for r in rows)
+    assert not got.search("Samsung Galaxy S24, 256GB") and not got.search("Televizor LG 55, seria M5") and not got.search("Tesla Model S") and not got.search("Casti Sony, 40 mm")
+
+
+@pytest.mark.parametrize("title, query", [
+    ("Masina de spalat cu presiune 100bar 1400W Hikoki AW100LAZ", "masina de spalat"), ("Tableta ciocolata cu lapte Lindt Excellence, 100 g", "tableta"),
+    ("Nowsonic Spin Doctor Mini Suport Tableta", "tableta"), ("MARCO MARTELY Sauvage - parfum auto pentru bărbați", "parfum barbati"),
+    ("Cheie drujba 13-19 Micul Padurar", "drujba"), ("Volanta Drujba Elefant 5200 Metal", "drujba"), ("Cearceaf de pat cu elastic Heinner Home, 140 x 200 cm", "pat 140x200")])
+def test_not_what_is_searched(title, query):
+    from matching import reject_reason
+    assert reject_reason(title, query, False)
+
+
+@pytest.mark.parametrize("title, query", [
+    ("Masina de spalat rufe Heinner HWM-H6010", "masina de spalat"), ("Masina de spalat cu presiune Karcher K5", "masina de spalat cu presiune"), ("WACOM Intuos S tabletă grafică", "tableta grafica"),
+    ("Issey Miyake / L'Eau D'Issey Homme - Eau de Toilette 200 ml", "parfum barbati"), ("ESCADA Magnetism Apă de parfum pentru femei 75 ml", "parfum dama"),
+    ("Saltea cu arcuri pocket Somnia, 160×200, inaltime 40 cm", "saltea 160x200"), ("Suport tableta auto", "suport tableta")])
+def test_what_is_searched(title, query):
+    from matching import reject_reason
+    assert reject_reason(title, query, False) is None

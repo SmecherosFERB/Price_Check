@@ -125,11 +125,14 @@ _SAME_THING = [(re.compile(p, re.I), name) for p, name in (
     (r"\bblack ?(?:&|\+|and|n) ?decker\b", "black decker"), (r"\bb ?& ?o\b(?= )", "bang olufsen"),
     (r"\bciocan (?:de )?lipit\b|\bpistol (?:de )?lipit\b(?! (?:la )?cald)", "letcon"))]
 # the other name, asked for when a store knows nothing under the one searched
-OTHER_NAMES = {"bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
+OTHER_NAMES = {"dama": "femei", "femei": "dama", "bormasina": "masina de gaurit", "flex": "polizor unghiular", "drujba": "motofierastrau", "foen": "uscator de par",
                "adidasi": "pantofi sport", "1440p": "QHD", "2160p": "4K", "1080p": "Full HD", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "congelator": "lada frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
 
 
 _ONLY_A_CONSOLE = re.compile(r"(?:nintendo )?switch(?: 2| lite| oled)?|(?:sony )?(?:ps ?[45]|playstation ?[45])(?: slim| pro)?|(?:microsoft )?xbox (?:one|series)(?: [xs])?|steam deck(?: oled)?", re.I)
+
+
+_SIZE = re.compile(r"\d{2,3}[x\u00d7*]\d{2,3}(?:[x\u00d7*]\d{1,3})?(?:cm)?", re.I)
 
 
 def other_name(q: str) -> str | None:
@@ -137,6 +140,8 @@ def other_name(q: str) -> str | None:
     words = q.split()
     if _ONLY_A_CONSOLE.fullmatch(q.strip()):
         return "consola " + q  # a store with a thousand cases for it shows those first
+    if any(_SIZE.fullmatch(w) for w in words) and (short := [w for w in words if not _SIZE.fullmatch(w) and w.lower() != "cm"]):
+        return " ".join(short)  # "saltea 160x200": few stores can search "160 x 200"; the titles are checked here
     for i, w in enumerate(words):
         if w.lower() in OTHER_NAMES and (w.lower() != "stick" or "usb" in q.lower()):  # not a "selfie stick"
             return " ".join(words[:i] + [OTHER_NAMES[w.lower()]] + words[i + 1:])
@@ -153,7 +158,7 @@ _GAME_NO = re.compile(r"\b(gta|diablo|final fantasy|civilization|resident evil|f
 
 @lru_cache(maxsize=20000)  # the same titles come back every time another store answers
 def norm(text: str) -> str:
-    text = by_ear(text or "")
+    text = by_ear(text or "").replace("\u00d7", "x")  # "160×200"
     for rx, name in _SAME_THING:
         text = rx.sub(name, text)
     text = re.sub(r"\[[^\]]*\bcases?\]", " ", text or "", flags=re.I)  # "[IPHONE 15 CASES]": the category, not the product
@@ -365,13 +370,15 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"iarba", "gazon"}, {"polizor", "flex"}, {"whisky", "whiskey"}, {"rom", "rum"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"iarba", "gazon"}, {"polizor", "flex"}, {"whisky", "whiskey"},
+                  {"barbati", "barbat", "barbatesti", "barbatesc", "men", "mens", "homme", "uomo"}, {"dama", "dame", "femei", "femeie", "women", "womens", "femme", "donna"}, {"parfum", "parfumuri"}, {"rom", "rum"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
                   {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"gimbal", "stabilizator"}, {"perna", "pernuta", "perne"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
                   {"aspirator", "aspiratoare", "aspirare", "vacuum"},
                   {"ceas", "smartwatch"}, {"boxa", "difuzor", "speaker"}, {"aparat", "camera"}, {"proiector", "videoproiector", "proiectoare", "videoproiectoare"}]
 SYNONYMS = {w: g for g in SYNONYM_GROUPS for w in g}
+SYNONYMS["parfum"] = SYNONYMS["parfum"] | {"toilette", "toaleta", "cologne"}  # not the other way: "apa de toaleta" is exact
 ACCESSORY_NAMES = {w: g for g in ACCESSORY_GROUPS for w in g}
 # words that may stand before the name of an accessory: "Set incarcator", "Adaptor priza incarcator"
 NEUTRAL_WORDS = {"set", "kit", "adaptor", "compatibil", "compatibila", "compatibile", "protectie", "pentru", "acumulator"}
@@ -836,11 +843,12 @@ _NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|supo
 _LAPTOP_PART = re.compile(r"^(?:set )?(?:tastatura|cooler|baterie|acumulator|display|ecran|balama|balamale|incarcator|alimentator|carcasa|ventilator|mufa|touchpad|rama|capac|palmrest|placa de baza|placa baza"
                           r"|radiator|cablu|panglica|difuzoare|boxe|webcam|taste|tasta) (?:\w+ )?(?:laptop|notebook)\b")
 # "Tava picurare espressor Delonghi Magnifica", "Placi Waffe Tefal Optigrill"
-_MACHINE_PART = re.compile(r"^(?:set )?(?:plug|rarita|reductor|remorca|remorcuta|ustensile|cuplaj|cutite|manson|scoica|grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
+_MACHINE_PART = re.compile(r"^(?:set )?(?:cheie|volanta|masina de ascutit|plug|rarita|reductor|remorca|remorcuta|ustensile|cuplaj|cutite|manson|scoica|grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
                            r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer|sudura|motocoasa|motocoase|motosapa|motocultor|motopompa|drujba|motofierastrau|bormasina|polizor|generator|compresor)\b")
 _SPARE = re.compile(r"^((?:\w+ ){1,4})de rezerva\b")  # "Mop de colt de rezerva original Roborock"
 _HEAD_OF = re.compile(r"\b(?:cap|disc|tambur|lant|ham) (?:de |pentru )?(motocoasa|trimmer|drujba|polizor|bormasina)\b")
 _SAMSUNG_EXTRA = re.compile(r"\b(?:ET|EF|EP|GP|EJ|EE|EB|EI)-[A-Z0-9]{5,}")  # the codes of Samsung's straps, cases, chargers and pens
+_HOLDS = re.compile(r"\b(suport|stativ|trepied|prindere|husa|geanta|rucsac|folie|incarcator|dock) (?:de |pentru )?(tableta|telefon|laptop|monitor|televizor|tv|casti|proiector|drona|microfon|boxa|camera|bicicleta)\b")
 _COMES_WITH = re.compile(r"\b(?:cu|si|kit|set|pachet|bundle|include|inclusiv|with)\b")
 
 
@@ -1017,6 +1025,9 @@ def is_accessory(title: str, query: str, extra: frozenset = frozenset()) -> bool
         return True
     if (part := _HEAD_OF.search(" ".join(words))) and part[1] in qwords and not set(part[0].split()[:1]) & qwords and "cu" not in words[:4]:
         return True  # "EINHELL GC-ET 4530 cap de motocoasa"
+    if (part := _HOLDS.search(" ".join(words))) and part[2] in qwords and not {part[1], part[1] + "uri"} & qwords and not {"cu", "si"} & set(" ".join(words)[:part.start()].split()[-1:]) \
+            and part[2] not in words[:words.index(part[1])]:
+        return True  # "Nowsonic Spin Doctor Suport Tableta"
     if words[:2] == ["tech", "protect"] and "protect" not in qwords:
         return True
     if "stand" not in qwords and STAND_RE.search(" ".join(words)):
@@ -1102,12 +1113,23 @@ KINDS = [{"telefon", "telefoane", "smartphone"}, {"tableta", "tablete", "tab", "
          {"televizor", "tv"}, {"casti", "casca"}, {"imprimanta", "multifunctionala"}]
 
 
+_NOT_THAT_TABLET = re.compile(r"\bteleprompter|\bstativ\b|\bcreativa\b|\bciocolat|\bcacao\b|\babsorbant|\bumiditate|\bgrafic|\bdesen|\bluminoasa\b|\binvatare\b|\bmasina de spalat|\bdetergent|\bclor\b|\bpiscin|\bdinti\b|\bvitamin|\beferv|\bcomprimat")
+
+
 def other_kind(words: list[str], asked: list[str]) -> bool:
     """"tableta samsung s10" is not the phone Galaxy S10, when the title itself says "Telefon"."""
     text = " ".join(words)
     for a, b in (("spalat", "vase"), ("spalat", "geamuri"), ("spalat", "pardoseli"), ("tuns", "iarba"), ("tuns", "gazon")):  # a dishwasher is not a "masina de spalat", a mower not a "masina de tuns"
         if a in asked and b not in asked and not {"iarba", "gazon"} & set(asked) and re.search(rf"\b{a} (?:de )?{b}\b", text):
             return True
+    if any(w.startswith("spala") for w in asked) and not {"presiune", "inalta", "auto", "masini"} & set(asked) and re.search(r"\b(?:sub|cu|inalta) presiune\b|\b\d{2,3} ?bar\b", text):
+        return True  # a pressure washer is not a washing machine
+    if {"tableta", "tablete"} & set(asked) and _NOT_THAT_TABLET.search(text) and not _NOT_THAT_TABLET.search(" ".join(asked)):
+        return True  # "Tableta ciocolata cu lapte", "Tableta absorbanta de umiditate"
+    if "parfum" in asked and "auto" not in asked and re.search(r"\bparfum auto\b|\bodorizant\b", text) or "parfum" in asked[:1] and {"sampon", "gel", "sapun", "lotiune", "deodorant", "balsam"} & set(words[:3]) - set(asked):
+        return True
+    if asked[0] in {"pat", "paturi", "saltea", "saltele"} and re.match(r"(?:set (?:de )?)?(?:cearceaf|cearsaf|lenjerie|husa|protectie|cuvertura|pilota|patura)\b", text) and not re.search(r"cear|lenjerie|husa|protectie|cuvertura|pilota|patura", " ".join(asked)):
+        return True  # "Cearceaf de pat cu elastic, 140x200"
     if "cuptor" in asked and "microunde" not in asked and "microunde" in words[:4] and {"incorporabil", "electric", "gaz", "pizza"} & set(asked):
         return True
     if "dulap" in asked and not {"retea", "distributie", "rack", "tablou"} & set(asked) and re.search(r"\bdulap (?:de )?(?:retea|distributie|aparent|rack)\b", text):

@@ -68,6 +68,9 @@ TOPICS = {
                   " canapele fotoliu fotolii birouri etajera etajere rafturi noptiere cuier taburet dulapuri scaune jaluzele rulouri mocheta oglinzi"
                   " lustre lampi aplica aplice plafoniera candelabru veioze sfesnic tablou tablouri cearsaf plapuma paturica cuvertura prosop prosoape"
                   " sezlong pavilion foisor hamac chiuveta robinet cada cabina dus gresie faianta parchet umbrela mop matura galeata uscator"),
+    "furniture": ("Furniture and beds", "scaun scaune masa mese masuta masute canapea* canapele coltar fotoliu fotolii pat paturi saltea saltele topper somiera dulap dulapuri comoda comode sifonier "
+                  "dressing vitrina biblioteca raft rafturi etajera birou birouri noptiera noptiere cuier pantofar taburet bancheta mobilier mobila dormitor living hol oglinda "
+                  "pilota pilote perna perne lenjerie cearsaf"),
     "fashion": ("Clothes, shoes and jewellery", "rochie rochii bluza bluze camasa camasi tricou tricouri pulover hanorac jacheta jachete geaca geci palton* pardesiu blugi pantaloni "
                 "fusta fuste sosete ciorapi chiloti sutien pijama halat* costum cravata papion curea curele portofel* geanta genti poseta posete borseta pantofi "
                 "sandale cizme botine ghete bocanci papuci slapi balerini mocasini espadrile adidasi tenisi sneakers sapca sepci palarie caciula caciuli fular* "
@@ -109,7 +112,7 @@ MAKERS = {
               "rasasi dolce calvin hugo boss paco rabanne valentino mugler montale creed clinique shiseido garnier neutrogena kerastase olaplex edp edt",
 }
 # shops with only such things are asked only for them; a search about nothing known goes to all the others
-NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets", "drinks", "shoes", "lighting"}
+NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets", "drinks", "shoes", "lighting", "furniture", "fashion"}
 
 
 @lru_cache(1)
@@ -135,7 +138,7 @@ def parse(value: str | None) -> list[str]:
 # what to search in a test, when nothing was typed: a perfume shop has no "samsung"
 TRY = {"phone-parts": "husa samsung", "games": "ps5", "kitchen": "tigaie", "tools": "bosch", "modules": "arduino", "books": "roman", "toys": "lego", "baby": "carucior",
        "beauty": "parfum", "health": "vitamina c", "pets": "royal canin", "bikes": "bicicleta", "fishing": "lanseta", "watches": "casio", "sport": "minge",
-       "home": "scaun", "fashion": "pantofi", "drinks": "whisky", "shoes": "ghete", "lighting": "lustra", "food": "cafea", "car": "ulei motor"}
+       "home": "scaun", "furniture": "scaun", "fashion": "pantofi", "drinks": "whisky", "shoes": "ghete", "lighting": "lustra", "food": "cafea", "car": "ulei motor"}
 
 
 def words_of_site(texts: list[str], n: int = 2) -> tuple[str, ...]:

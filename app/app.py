@@ -23,6 +23,7 @@ import basket
 import db
 import detect
 import feeds
+import models
 import fetcher
 import fx
 import topics
@@ -37,7 +38,7 @@ from stores import (page_for_people, BUILTIN_STORES, FIXED_TEMPLATES, FX_RON, PL
                     parse_shopmania, parse_shopmania_offers, stock_en)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REASON_ORDER = {"over per-store limit": 0, "other color": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
+REASON_ORDER = {"over per-store limit": 0, "other color": 0, "other size": 0, "refurbished / used": 1, "accessory": 2, "other model": 3,
                 "duplicate": 4, "blocked word": 5, "out of stock": 1, "wanted-to-buy ad": 6,
                 "outside your price range": 0, "excluded word": 1, "hidden by you": 1, "broken / for parts": 6, "not original": 6, "computer that contains it": 2,
                 "comes with another product": 2}
@@ -614,11 +615,26 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
 
     ads = [o for o in uniq if o["sh"] and not o["out_of_stock"] and not o["suspect"]]
 
-    # the same offer in other colors (same store and price): keep one, with "+N colors"
+    # the same offer in other sizes or colors (same store and price): keep one, with "+N colors"
+    if not CLOTHES_SIZE.search(q):
+        by_key, merged = {}, []
+        for o in uniq:
+            size = None if o["sh"] else CLOTHES_SIZE.search(o["title"])
+            first = by_key.setdefault((o["store_id"], o["price"], " ".join(CLOTHES_SIZE.sub(" ", o["title"]).split()).lower()), o) if size else o
+            if size:
+                first.setdefault("sizes", []).append(re.sub(r"(?i)^.*m[aă]rim\w+|[^\w.,/-]|^\W+|\W+$", "", size[0].strip(" (),:-")).upper())
+            if first is o:
+                merged.append(o)
+            else:
+                hidden.append({**o, "reason": "other size"})
+        for o in merged:
+            if len(o.get("sizes") or ()) > 1:
+                o["title"] = CLOTHES_SIZE.sub(" ", o["title"]).strip()
+        uniq = merged
     if not any(w in COLOR_OF for w in norm(q).split()):
         by_key, merged = {}, []
         for o in uniq:
-            key = (o["store_id"], o["price"], STRAP_SIZE.sub("", " ".join(w for w in norm(o["title"]).split() if w not in COLOR_OF)))
+            key = (o["store_id"], o["price"], STRAP_SIZE.sub("", " ".join(w for w in norm(CLOTHES_SIZE.sub(" ", o["title"])).split() if w not in COLOR_OF)))
             first = by_key.get(key)
             if first is not None:
                 first["colors"] = first.get("colors", 1) + 1
@@ -695,11 +711,14 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
         "did_you_mean": [with_limits(n, limits) for n in did_you_mean(q, all_titles + db.names_like(norm(q).split()[:1], 300))]
         if final and not capped and not counts.get("outside your price range") else [],
         "broader": with_limits(broader, limits) if final and not capped and broader and not counts.get("outside your price range") else None,
+        "models": [{**m, "q": with_limits(m["name"].lower(), limits)} for m in models.summary(uniq, q)] if final else [],
         "_all_titles": all_titles, "_ads": ads,
     }
 
 
 STRAP_SIZE = re.compile(r" (?:s m|m l)\b")  # "Sport Band - S/M" and "- M/L": the same watch
+# "(SELECTATI MARIMEA: XL)", "marimea 42", ", M": the same jacket on another hanger
+CLOTHES_SIZE = re.compile(r"\(?\s*(?:selecta[tț]i\s+)?m[aă]rim(?:ea|e|i)\s*:?\s*(?:\d{0,2}X{0,3}[SML]|\d{2}(?:[.,]5)?)\b(?:\s*[-/]\s*(?:\d{0,2}X{0,3}[SML]|\d{2}(?:[.,]5)?)\b)?\s*\)?|[,(-]\s*(?:X{0,3}[SL]|M|[2-5]XL)\s*\)?\s*$", re.I)
 SEALED = re.compile(r"\bsigilat\w*|\bnou[aăe]?\b|\bnoi\b", re.I)
 SH_FAKE = re.compile(r"^\W*alternativ[aă]\b|\bc[aă][sșş]ti\b[^,]{0,20}\btip\s+(?:apple|samsung|airpods|jbl|sony|beats)\b|\b(?:nu\s+(?:sunt|e|este)\s+original\w*|neoriginal\w*|replic[aă]|model\s+compatibil\b|copie\b(?!\s+(?:dup|factur|bon|garan|act|ci\b|buletin))|"
                      r"fake|contraf[aă]cut\w*)\b", re.I)
