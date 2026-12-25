@@ -19,17 +19,34 @@ def _soup(html: str) -> BeautifulSoup:
     return BeautifulSoup(html, "lxml")
 
 
+_NOT_A_PICTURE = re.compile(r"loader|placeholder|spacer|blank\.(gif|png)|/lazy|no[-_]?image", re.I)
+
+
 def _img(el, base: str = "") -> str | None:
     if el is None:
         return None
     for attr in ("data-src", "data-original", "data-lazy", "data-lazy-src", "src"):
         v = el.get(attr)
-        if v and not v.startswith("data:") and not v.endswith(".svg"):
+        if v and not v.startswith("data:") and not v.endswith(".svg") and not _NOT_A_PICTURE.search(v.rsplit("/", 1)[-1]):
             return urljoin(base, v.strip())
     srcset = el.get("data-srcset") or el.get("srcset")
     if srcset:
         return urljoin(base, srcset.split(",")[0].split()[0])
     return None
+
+
+def _card_img(card, base: str = "") -> str | None:
+    """The first real picture of a product card: the first <img> can be a heart or a badge."""
+    return next((src for src in (_img(i, base) for i in card.find_all("img")) if src), None)
+
+
+_STOCK_WORDS = re.compile(r"sto[ck]|disponibil|epuizat|availab|comanda|livrare", re.I)
+
+
+def _stock(card) -> str | None:
+    """What a card says about the stock: the shortest text of the elements named so, not the whole card ("product in-stoc")."""
+    said = [t for t in (_text(x) for x in card.select("[class*=stoc], [class*=stock], [class*=availab], [class*=disponib]")) if t and len(t) <= 60]
+    return min(said, key=lambda t: (not _STOCK_WORDS.search(t), len(t)), default=None)
 
 
 HIGHLIGHT = {"b", "em", "i", "mark", "strong", "font"}
@@ -195,7 +212,8 @@ def parse_generic(html: str, base: str) -> list[dict]:
     price_els = []
     for node in s.find_all(string=_CURRENCY_NODE):
         el = _price_element(node)
-        if re.search(r"\d", el.get_text()) and el not in price_els:
+        # compared as places, not as text: two products at the same price have equal elements
+        if re.search(r"\d", el.get_text()) and all(el is not x for x in price_els):
             price_els.append(el)
 
     # 2. the card = the first ancestor with a product link; widen it as long as it does not catch other products
@@ -217,7 +235,7 @@ def parse_generic(html: str, base: str) -> list[dict]:
             if {a["href"] for a in _product_links(par) if len(_link_title(a)) >= 12} - hrefs:
                 break
             card = par
-        if card not in cards:
+        if all(card is not x for x in cards):
             cards.append(card)
 
     # 3. keep the most common card type (the product list), not the banners
@@ -276,10 +294,9 @@ def parse_generic(html: str, base: str) -> list[dict]:
         if not prices:
             continue
         prices.sort()
-        stock_el = c.select_one("[class*=stoc], [class*=stock], [class*=availab], [class*=disponib]")
         out.append({"title": _link_title(a), "url": urljoin(base, a["href"]), "price": prices[0],
-                    "old_price": max(olds) if olds and max(olds) > prices[0] else None, "image": _img(c.find("img"), base),
-                    "stock": _text(stock_el)})
+                    "old_price": max(olds) if olds and max(olds) > prices[0] else None, "image": _card_img(c, base),
+                    "stock": _stock(c)})
     return out
 
 
@@ -411,7 +428,7 @@ def parse_merchantpro(html: str, base: str):
         stock = c.select_one("[class*=stock], [class*=availability]")
         out.append({"title": _words(a), "url": urljoin(base, a["href"]), "price": price,
                     "old_price": price_from_element(old) if old else None,
-                    "image": _img(c.select_one("img"), base), "stock": _text(stock)})
+                    "image": _card_img(c, base), "stock": _text(stock)})
     return out
 
 
@@ -666,7 +683,9 @@ def parse_opencart(html: str, base: str):
     s = _soup(html)
     out = []
     for c in s.select("div.product-thumb, div.product-layout"):
-        a = c.select_one("h4 a, .name a, .caption a")
+        if c.select_one(".side-product") or c.find_parent(class_="side-product"):
+            continue  # "Bestsellers" next to the results (Journal theme)
+        a = c.select_one(".name a, h4 a") or c.select_one(".caption a")
         pe = c.select_one(".price-new") or c.select_one(".price")
         if a is None or pe is None:
             continue
@@ -680,6 +699,32 @@ def parse_opencart(html: str, base: str):
                     "old_price": price_from_element(old) if old else None,
                     "image": _img(c.select_one("img"), base), "stock": None})
     return out
+
+
+_JN_PLATFORM = [(re.compile(r"\bNintendo SW\s*2\b", re.I), "Nintendo Switch 2"), (re.compile(r"\bNintendo SW\b", re.I), "Nintendo Switch"), (re.compile(r"\bXBOX X\b", re.I), "Xbox Series X")]
+
+
+def parse_jocurinoi(html: str, base: str):
+    """JocuriNoi: the title is only "Grand Theft Auto V"; the console stands on a badge next to it."""
+    out = []
+    for c in _soup(html).select("div.product-layout"):
+        a, price = c.select_one("a.primary[title], a[title]"), price_from_element(c.select_one(".price-new") or c.select_one(".price"))
+        if a is None or not price:
+            continue
+        title, on = a["title"].strip(), _text(c.select_one(".product-platform")) or ""
+        for rx, name in _JN_PLATFORM:
+            on = rx.sub(name, on)
+        said = set(title.lower().split())
+        old = c.select_one(".price-old")
+        out.append({"title": title if not on or set(on.lower().split()) <= said else f"{title} - {on}", "url": urljoin(base, a["href"]), "price": price,
+                    "old_price": price_from_element(old) if old else None, "image": _card_img(c, base), "stock": _text(c.select_one(".label-stock"))})
+    return out
+
+
+def _without_console(q: str) -> str:
+    """JocuriNoi looks only in the names, where "PS5" is not written."""
+    rest = re.sub(r"\b(?:jocuri|joc|pentru|ps[1-5]|playstation(?: [1-5])?|xbox(?: (?:one|360|series(?: [xs])?))?|nintendo|switch(?: 2)?|pc)\b", " ", q, flags=re.I)
+    return " ".join(rest.split()).replace("spiderman", "spider-man") if len(rest.strip()) >= 3 else q
 
 
 # ---------- second hand (classified ads) ----------
@@ -956,6 +1001,7 @@ PLATFORMS: dict[str, dict] = {
     "opencart": {"parse": parse_opencart, "label": "OpenCart",
                  "template": "{base}/index.php?route=product/search&search={q+}"},
     "merchantpro": {"parse": parse_merchantpro, "label": "MerchantPro", "template": "{base}/catalog?q={q+}"},
+    "jocurinoi": {"parse": parse_jocurinoi, "label": "JocuriNoi", "ask": _without_console},
     "makeup": {"parse": parse_makeup, "label": "MakeUp"},
     "olx": {"parse": parse_olx, "label": "OLX (classified ads)"},
     "publi24": {"parse": parse_publi24, "label": "Publi24 (classified ads)"},
@@ -1014,7 +1060,7 @@ BUILTIN_STORES = [
     {"id": "optimusdigital", "name": "Optimus Digital", "platform": "prestashop", "color": "#1565C0", "verified": True, "sells": "modules",
      "search_url": "https://www.optimusdigital.ro/ro/cautare?controller=search&orderby=position&orderway=desc&search_query={q+}",
      "homepage": "https://www.optimusdigital.ro"},
-    {"id": "jocurinoi", "name": "JocuriNoi", "platform": "opencart", "color": "#C62828", "verified": True, "sells": "games,tv-audio",
+    {"id": "jocurinoi", "name": "JocuriNoi", "platform": "jocurinoi", "color": "#C62828", "verified": True, "sells": "games,tv-audio",
      "search_url": "https://www.jocurinoi.ro/toate-jocurile?search={q+}", "homepage": "https://www.jocurinoi.ro"},
     {"id": "kitchenshop", "name": "KitchenShop", "platform": "generic", "color": "#6D4C41", "verified": True, "sells": "kitchen",
      "search_url": "https://www.kitchenshop.ro/filterSearch?q={q+}", "homepage": "https://www.kitchenshop.ro"},
@@ -1032,6 +1078,26 @@ BUILTIN_STORES = [
      "search_url": "https://www.pescar-expert.ro/catalog?q={q+}", "homepage": "https://www.pescar-expert.ro"},
     {"id": "claumar", "name": "Claumar Pescar", "platform": "shopify", "color": "#01579B", "verified": True, "sells": "fishing",
      "search_url": "https://claumarpescar.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10", "homepage": "https://claumarpescar.ro"},
+    {"id": "planteea", "name": "Planteea", "platform": "generic", "color": "#558B2F", "verified": True, "sells": "health",
+     "search_url": "https://www.planteea.ro/produse/?q={q+}", "homepage": "https://www.planteea.ro"},
+    {"id": "napofarm", "name": "Napofarm", "platform": "merchantpro", "color": "#00897B", "verified": True, "sells": "health",
+     "search_url": "https://www.farmaciilenapofarm.ro/catalog?q={q+}", "homepage": "https://www.farmaciilenapofarm.ro"},
+    {"id": "winemag", "name": "WineMag", "platform": "merchantpro", "color": "#880E4F", "verified": True, "sells": "drinks",
+     "search_url": "https://www.winemag.ro/catalog?q={q+}", "homepage": "https://www.winemag.ro"},
+    {"id": "finestore", "name": "FineStore", "platform": "generic", "color": "#4E342E", "verified": True, "sells": "drinks",
+     "search_url": "https://www.finestore.ro/search?q={q+}", "homepage": "https://www.finestore.ro"},
+    {"id": "depurtat", "name": "Depurtat", "platform": "merchantpro", "color": "#C2185B", "verified": True, "sells": "shoes",
+     "search_url": "https://www.depurtat.ro/catalog?q={q+}", "homepage": "https://www.depurtat.ro"},
+    {"id": "trendshoes", "name": "TrendShoes", "platform": "woocommerce", "color": "#5D4037", "verified": True, "sells": "shoes",
+     "search_url": "https://trendshoes.ro/wp-json/wc/store/v1/products?search={q}&per_page=50", "homepage": "https://trendshoes.ro"},
+    {"id": "lustreled", "name": "LustreLED", "platform": "shopify", "color": "#FBC02D", "verified": True, "sells": "lighting",
+     "search_url": "https://lustreled.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10", "homepage": "https://lustreled.ro"},
+    {"id": "sculeonline", "name": "SculeOnline", "platform": "shopify", "color": "#E65100", "verified": True, "sells": "tools",
+     "search_url": "https://sculeonline.ro/search/suggest.json?q={q}&resources%5Btype%5D=product&resources%5Blimit%5D=10", "homepage": "https://sculeonline.ro"},
+    {"id": "miculfermier", "name": "Micul Fermier", "platform": "merchantpro", "color": "#2E7D32", "verified": True, "sells": "tools",
+     "search_url": "https://www.micul-fermier.ro/catalog?q={q+}", "homepage": "https://www.micul-fermier.ro"},
+    {"id": "proline", "name": "Proline", "platform": "generic", "color": "#1565C0", "verified": True, "sells": "computers,phones",
+     "search_url": "https://proline.ro/caut?TextDeCautat={q+}", "homepage": "https://proline.ro"},
     # second hand: searched only when the "Second hand" switch is on
     {"id": "olx", "name": "OLX", "platform": "olx", "color": "#002F34", "kind": "sh", "verified": True,
      "search_url": "https://www.olx.ro/oferte/q-{q-}/", "homepage": "https://www.olx.ro"},
@@ -1046,6 +1112,10 @@ BUILTIN_STORES = [
     {"id": "interlink", "name": "Interlink", "platform": "opencart", "color": "#0277BD", "kind": "sh", "verified": True, "sells": "computers",
      "notes": "Shop with second-hand and refurbished computers, with warranty",
      "search_url": "https://www.interlink.ro/index.php?route=product/search&search={q+}", "homepage": "https://www.interlink.ro"},
+    {"id": "printrecarti", "name": "Printre Cărți", "platform": "generic", "color": "#795548", "kind": "sh", "verified": True, "sells": "books",
+     "search_url": "https://www.printrecarti.ro/?cauta={q+}", "homepage": "https://www.printrecarti.ro"},
+    {"id": "anticariatunu", "name": "Anticariat Unu", "platform": "generic", "color": "#6D4C41", "kind": "sh", "verified": True, "sells": "books",
+     "search_url": "https://anticariat-unu.ro/cautare?keyword={q+}", "homepage": "https://anticariat-unu.ro"},
     {"id": "okazii", "name": "Okazii", "platform": "generic", "color": "#F7931E", "kind": "sh",
      "search_url": "https://www.okazii.ro/cautare/{q+}.html", "homepage": "https://www.okazii.ro"},
 ]
@@ -1082,6 +1152,7 @@ SUGGESTED_STORES = [
      "sells": "appliances,tools,kitchen", "try": ["masina de spalat"]},
     {"id": "timeshop", "name": "TimeShop", "url": "https://timeshop.ro/index.php?option=com_virtuemart&view=category&tsview=category&id=0&q={q+}", "platform": "generic",
      "color": "#283593", "sells": "watches", "try": ["casio"]},
+    {"id": "mormota", "name": "Mormota Land", "url": "https://www.mormota.ro/produse?c={q+}", "platform": "generic", "color": "#33691E", "sells": "sport", "try": ["cort"]},
     {"id": "elefant", "name": "Elefant", "url": "https://www.elefant.ro/search?SearchTerm={q+}", "color": "#E4002B"},
     {"id": "carrefour", "name": "Carrefour", "url": "https://carrefour.ro/catalogsearch/result/?q={q+}", "color": "#004E9F"},
     {"id": "kaufland", "name": "Kaufland", "url": "https://www.kaufland.ro/s/?search_value={q+}", "color": "#E10915"},
@@ -1123,6 +1194,8 @@ def page_for_people(template: str, q: str, homepage: str | None = None) -> str |
         return build_url(base + "/search?type=product&q={q+}", q)
     if "/api/catalog_system" in template:
         return build_url(base + "/{q}?map=ft&_q={q}", q)
+    if "/wp-json/wc/" in template:
+        return build_url(template.split("/wp-json/")[0] + "/?s={q+}&post_type=product", q)
     url = build_url(template, q)
     return url if re.match(r"https?://", url) else None
 
@@ -1150,10 +1223,11 @@ def parse_store(platform: str, body: str, url: str) -> list[dict]:
     items = cfg["parse"](body, url)
     if not items and not cfg.get("json") and cfg["parse"] is not parse_generic:
         items = parse_generic(body, url)
-    out = []
+    out, seen = [], set()
     for i in items:
-        if not (i.get("title") and i.get("price") and _is_web_link(i.get("url"))):
-            continue
+        if not (i.get("title") and i.get("price") and _is_web_link(i.get("url"))) or (i["url"], i["title"], i["price"]) in seen:
+            continue  # incomplete, or the same card found twice (a box inside a box)
+        seen.add((i["url"], i["title"], i["price"]))
         if i.get("image") and not _is_web_link(i["image"]):
             i["image"] = None
         i["title"] = said_once(unescape(str(i["title"])))  # some stores escape twice: "Hran&#x103;"

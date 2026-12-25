@@ -142,8 +142,10 @@ VARIANT_OF_CODE = re.compile(r"\b((?=[a-z-]*\d{3})[a-z]{1,4}-?\d{3,}[a-z]{0,4})/
 
 async def fetch_store(s: dict, q: str, settings: dict, use_cache: bool = True) -> dict:
     """Search one store; if the full text finds nothing, retry with shorter variants (at most 2)."""
+    q = topics.for_store(s, q)
+
     async def ask(text: str) -> dict:  # a store with a product list is searched there, not on its site
-        text = VARIANT_OF_CODE.sub(r"\1", text)
+        text = PLATFORMS.get(s.get("platform"), {}).get("ask", str)(VARIANT_OF_CODE.sub(r"\1", text))
         return await feeds.answer(s, text) or await fetcher.fetch(s, text, settings, use_cache=use_cache)
     res = await ask(q)
     if not settings.get("relaxed_retry", True):
@@ -520,6 +522,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
     by_user = db.hidden_urls(norm(q))
     offers, hidden, all_titles, status = [], [], [], []
     sh_ids = opts.get("sh_ids") or set()
+    asked = {s["id"]: topics.for_store(s, q) for s in opts.get("chosen") or ()}
     pages = {s["id"]: (s["search_url"], VARIANT_OF_CODE.sub(r"\1", q), s.get("homepage")) for s in opts.get("chosen") or ()}
     for sid, res in results.items():
         matched = 0
@@ -534,7 +537,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
             it["refurbished"] = it.get("condition") == "second-hand" or is_refurbished(it["title"], q)
             it["out_of_stock"] = is_out_of_stock(it.get("stock"))
             it["stock"] = stock_en(it.get("stock"))
-            reason = reject_reason(it["title"], q, opts["accessories"], extra_acc, blocked)
+            reason = reject_reason(it["title"], asked.get(sid, q), opts["accessories"], extra_acc, blocked)
             if reason is None:
                 reason = "hidden by you" if it["url"] in by_user else limit_reason(it["title"], limits)
             if reason is None and is_sh:
@@ -547,7 +550,7 @@ def aggregate(q: str, results: dict, opts: dict, settings: dict, store_names: di
                 extra = {"missing": missing_group(it["title"], q)} if reason == "other model" else {}
                 hidden.append({**it, "reason": reason, **extra})
             else:
-                it["score"] = relevance(it["title"], q)
+                it["score"] = relevance(it["title"], asked.get(sid, q))
                 offers.append(it)
                 matched += 1
         status.append({"id": sid, "store": store_names.get(sid, sid), "found": len(res["items"]),
@@ -1528,7 +1531,8 @@ def trial_store(info: dict, color: str = "#607D8B") -> dict:
 async def try_new_store(info: dict, terms: tuple, settings: dict, color: str = "#607D8B") -> tuple[dict, dict]:
     """Test a store before it is saved: every search address found on its site, until one brings products.
     Returns the details that worked (or the first ones) and the answer of the store."""
-    others = info.pop("others", None) or []
+    others, guess = info.pop("others", None) or [], info.pop("try", None) or ()
+    terms = tuple(dict.fromkeys((*terms, *guess)))
     first = None
     for platform, address in [(info["platform"], info["search_url"]), *others]:
         tried = {**info, "platform": platform, "search_url": address}
@@ -1640,16 +1644,16 @@ async def admin_test_store(store_id: str, body: dict = Body(default={})):
     s = db.store(store_id)
     if not s:
         raise HTTPException(404, "Store not found")
-    q = str(body.get("q") or "samsung").strip()[:120]
+    q = str(body.get("q") or "").strip()[:120] or topics.test_word(s)
     res = await feeds.answer(s, q)
     if res:
-        return {"found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2), "list": True,
+        return {"q": q, "found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2), "list": True,
                 "sample": [{k: i.get(k) for k in ("title", "price", "old_price", "stock", "url")} for i in res["items"][:5]]}
     res = await fetcher.probe(s, q, db.settings())
     if res["items"]:
         db.update_store(store_id, {"verified": True})
         db.reset_store(store_id)
-    return {"found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2),
+    return {"q": q, "found": len(res["items"]), "error": res["error"], "seconds": round(res["seconds"], 2),
             "status": res.get("status"), "url": res["url"], "final_url": res.get("final_url"),
             "page_title": res.get("page_title"), "bytes": res.get("bytes"), "hint": res.get("hint"), "protection": res.get("protection"),
             "sample": [{k: i.get(k) for k in ("title", "price", "old_price", "stock", "url")} for i in res["items"][:5]]}

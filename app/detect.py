@@ -5,6 +5,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 from bs4 import BeautifulSoup
 
+import topics
 from stores import FIXED_TEMPLATES, PLATFORMS, host_of
 
 SEARCH_KEYS = ("q", "s", "search", "query", "keyword", "keywords", "search_query", "term", "k", "text", "st",
@@ -172,4 +173,5 @@ async def analyse(client, url: str, headers: dict) -> dict:
                 others.append(("generic" if PLATFORMS[platform].get("json") else platform, found))
     return {"name": site_name(html, base) if html else urlparse(base).netloc.replace("www.", ""),
             "homepage": base, "platform": platform, "search_url": search_url, "notes": "; ".join(notes) or None,
-            "kind": "sh" if host in SH_SITES else "shop", "others": others[:3]}
+            "kind": "sh" if host in SH_SITES else "shop", "others": others[:3],
+            "try": topics.words_of_site([a.get_text(" ", strip=True) for a in BeautifulSoup(html, "lxml").find_all("a")]) if html else ()}

@@ -129,13 +129,26 @@ OTHER_NAMES = {"bormasina": "masina de gaurit", "flex": "polizor unghiular", "dr
                "adidasi": "pantofi sport", "1440p": "QHD", "2160p": "4K", "1080p": "Full HD", "sneakers": "pantofi sport", "letcon": "ciocan de lipit", "frigider": "combina frigorifica", "congelator": "lada frigorifica", "stick": "memorie", "airfryer": "friteuza cu aer cald"}
 
 
+_ONLY_A_CONSOLE = re.compile(r"(?:nintendo )?switch(?: 2| lite| oled)?|(?:sony )?(?:ps ?[45]|playstation ?[45])(?: slim| pro)?|(?:microsoft )?xbox (?:one|series)(?: [xs])?|steam deck(?: oled)?", re.I)
+
+
 def other_name(q: str) -> str | None:
     """"bormasina bosch" -> "masina de gaurit bosch"."""
     words = q.split()
+    if _ONLY_A_CONSOLE.fullmatch(q.strip()):
+        return "consola " + q  # a store with a thousand cases for it shows those first
     for i, w in enumerate(words):
         if w.lower() in OTHER_NAMES and (w.lower() != "stick" or "usb" in q.lower()):  # not a "selfie stick"
             return " ".join(words[:i] + [OTHER_NAMES[w.lower()]] + words[i + 1:])
     return None
+
+
+# "GTA V" = "Grand Theft Auto 5", "Diablo IV" = "diablo 4", "fc26" = "FC 26"
+_ROMAN = {"ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "xv": "15", "xvi": "16"}
+_GAMES = re.compile(r"\b(?:gta|grand theft|diablo|final fantasy|civilization|resident evil|fallout|battlefield|dark souls|red dead redemption|mafia|street fighter|age of empires|"
+                    r"last of us|crusader kings|hearts of iron|mortal kombat|tekken|warcraft|starcraft|god of war|call of duty|black ops|modern warfare|fc ?\d\d|fifa|nba)", re.I)
+_GAME_NO = re.compile(r"\b(gta|diablo|final fantasy|civilization|resident evil|fallout|battlefield|dark souls|red dead redemption|mafia|street fighter|age of empires|last of us(?: part)?|"
+                      r"crusader kings|hearts of iron|mortal kombat|tekken|warcraft|starcraft|god of war|call of duty|black ops|modern warfare) ?(" + "|".join(sorted(_ROMAN, key=len, reverse=True)) + r")\b")
 
 
 @lru_cache(maxsize=20000)  # the same titles come back every time another store answers
@@ -170,7 +183,9 @@ def norm(text: str) -> str:
     text = re.sub(r"\bsmart ?skin\b", "smartskin", text)  # the sensor of Philips Lumea
     text = re.sub(r"\bpick[ -]up\b", "pickup", text)
     text = re.sub(r"\bdualzone\b", "dual zone", re.sub(r"\b(\d+) ?litri\b", r"\1l", text))
-    text = re.sub(r"\bgta ?v\b", "gta 5", text)
+    if _GAMES.search(text):
+        text = _GAME_NO.sub(lambda m: f"{m[1]} {_ROMAN[m[2]]}", re.sub(r"\bgrand theft auto\b", "gta", text))
+        text = re.sub(r"\b(gta|fc|fifa|nba) ?(\d\d?)\b", r"\1 \2", text)
     text = re.sub(r"\b(?:full ?hd|fhd|1080p|1920 ?x ?1080)\b", "full hd", text)
     text = re.sub(r"\b(?:w?qhd|quad ?hd|1440p|2560 ?x ?1440)\b", "qhd", text)
     text = re.sub(r"\b(?:(?:4k )?(?:uhd|ultra ?hd)(?: 4k)?|2160p|3840 ?x ?2160)\b", "4k", text)
@@ -350,7 +365,7 @@ ACCESSORY_GROUPS = [{"husa", "huse", "case", "cover", "etui"}, {"folie", "folii"
                     {"incarcator", "incarcatoare", "charger", "alimentator"}, {"carcasa", "carcase"}, {"adaptor", "adaptoare"},
                     {"baterie", "baterii", "acumulator", "acumulatori", "battery"}, {"suport", "suporturi", "stand", "holder"},
                     {"curea", "curele", "bratara", "strap"}, {"toner", "tonere"}, {"cartus", "cartuse"}, CONTROLLERS]
-SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"iarba", "gazon"}, {"polizor", "flex"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
+SYNONYM_GROUPS = [*ACCESSORY_GROUPS, {"iarba", "gazon"}, {"polizor", "flex"}, {"whisky", "whiskey"}, {"rom", "rum"}, {"anvelopa", "anvelope", "cauciuc", "cauciucuri"}, {"joc", "jocuri"}, {"panou", "panouri"}, {"geanta", "genti"},
                   {"rucsac", "rucsacuri"}, {"filtru", "filtre"}, {"trepied", "trepiede"}, {"gimbal", "stabilizator"}, {"perna", "pernuta", "perne"}, {"telecomanda", "telecomenzi"}, {"elice", "elici"},
                   {"airfryer", "friteuza"}, {"tv", "televizor", "televizoare"}, {"laptop", "notebook", "laptopuri"},
                   {"telefon", "smartphone", "telefoane"}, {"casti", "casca", "headphones", "earbuds", "headset"},
@@ -821,8 +836,8 @@ _NAMED_LAST = re.compile(r"(?<=\w )(?:rucsac|ghiozdan|geanta|borseta|troler|supo
 _LAPTOP_PART = re.compile(r"^(?:set )?(?:tastatura|cooler|baterie|acumulator|display|ecran|balama|balamale|incarcator|alimentator|carcasa|ventilator|mufa|touchpad|rama|capac|palmrest|placa de baza|placa baza"
                           r"|radiator|cablu|panglica|difuzoare|boxe|webcam|taste|tasta) (?:\w+ )?(?:laptop|notebook)\b")
 # "Tava picurare espressor Delonghi Magnifica", "Placi Waffe Tefal Optigrill"
-_MACHINE_PART = re.compile(r"^(?:set )?(?:grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
-                           r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer|sudura|motocoasa|motocoase|drujba|motofierastrau|bormasina|polizor|generator|compresor)\b")
+_MACHINE_PART = re.compile(r"^(?:set )?(?:plug|rarita|reductor|remorca|remorcuta|ustensile|cuplaj|cutite|manson|scoica|grilaj|tava|robinet|duza|rezervor|recipient|carafa|filtru|filtre|garnitura|placi|placa|sita|rasnita|pompa|perie|perii|mop|mopuri|saci|sac|roata|maner|furtun|buton|motor|rezistenta|cap|carucior|lant|lama|lame|bujie|carburator|ham|disc|discuri|tambur) "
+                           r"(?:\w+ ){0,2}(?:espressor|expresor|espresor|aspirator|friteuza|cuptor|plita|hota|frigider|uscator|robot|mixer|blender|imprimanta|drona|optigrill|airfryer|sudura|motocoasa|motocoase|motosapa|motocultor|motopompa|drujba|motofierastrau|bormasina|polizor|generator|compresor)\b")
 _SPARE = re.compile(r"^((?:\w+ ){1,4})de rezerva\b")  # "Mop de colt de rezerva original Roborock"
 _HEAD_OF = re.compile(r"\b(?:cap|disc|tambur|lant|ham) (?:de |pentru )?(motocoasa|trimmer|drujba|polizor|bormasina)\b")
 _SAMSUNG_EXTRA = re.compile(r"\b(?:ET|EF|EP|GP|EJ|EE|EB|EI)-[A-Z0-9]{5,}")  # the codes of Samsung's straps, cases, chargers and pens

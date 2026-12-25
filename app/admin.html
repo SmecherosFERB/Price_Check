@@ -147,7 +147,7 @@ section{display:none}section.on{display:block}
     <select id="sState" aria-label="Status"><option value="">Any status</option><option value="ok">Working</option><option value="bad">With problems</option><option value="new">Untested</option><option value="off">Turned off</option></select>
     <select id="sSort" aria-label="Order"><option value="name">By name</option><option value="bad">Problems first</option><option value="slow">Slowest first</option><option value="found">Most products first</option><option value="useless">Least useful first</option></select><span class="mut" id="sCount"></span></div>
   <div class="card" style="padding:6px 10px">
-    <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Test term (default: samsung)" style="max-width:280px">
+    <div class="actions" style="padding:8px 6px"><input type="text" id="testQ" placeholder="Test term (empty = one that fits the store)" style="max-width:280px">
       <button class="ghost" id="testAll">Test all enabled</button><button class="ghost" id="offBlocked" title="Turn off the stores that blocked us and never worked">Turn off blocked stores</button><span class="mut" id="testInfo"></span></div>
     <div class="tscroll"><table><thead><tr><th>Enabled</th><th>Store</th><th>Platform</th><th>Status</th><th>Last test</th><th></th></tr></thead><tbody id="storeRows"></tbody></table></div>
   </div>
@@ -328,9 +328,9 @@ function drawStores(){
 }
 async function testStore(id,btn){
   btn.disabled=true;btn.textContent='Testing…';
-  try{const r=await api('stores/'+id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});
+  try{const r=await api('stores/'+id+'/test',{method:'POST',body:{q:$('testQ').value}});
     const s=STORES.find(x=>x.id===id);
-    $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} products</span>`} <span class="mut">in ${r.seconds}s</span></p>
+    $('mBody').innerHTML=`<h2>Test: ${esc(s.name)}</h2><p>${r.error?`<span class="tag bad">${esc(r.error)}</span>`:`<span class="tag ok">${r.found} products</span>`} <span class="mut">for “${esc(r.q)}” in ${r.seconds}s</span></p>
       ${r.sample.map(x=>`<div class="res"><div class="r"><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a><br><b>${fmt(x.price)} RON</b> ${x.old_price?'<s class="mut">'+fmt(x.old_price)+'</s>':''} <span class="mut">${esc(x.stock||'')}</span></div></div>`).join('')}
       ${r.list?`<p class="mut">Searched in the store's product list, not on its site.</p>`:`<div class="mut" style="margin:6px 0 10px;line-height:1.7">HTTP <b>${r.status??'—'}</b>${r.protection?' · protection: <b>'+esc(r.protection)+'</b>':''} · ${r.bytes!=null?Math.round(r.bytes/1024)+' KB':''} · page title: <i>${esc(r.page_title||'—')}</i><br>
         <a href="${esc(r.final_url||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.final_url||r.url)}</a></div>`}
@@ -343,7 +343,7 @@ async function testStore(id,btn){
 $('offBlocked').onclick=async()=>{if(!confirm('Turn off every store that blocked this server and never returned a product? You can turn them back on one by one.'))return;const r=await api('stores/disable-blocked',{method:'POST'});toast(`${r.disabled} stores turned off`);loadStores()};
 $('testAll').onclick=async()=>{
   const act=STORES.filter(s=>s.enabled);let n=0,ok=0;$('testAll').disabled=true;
-  await Promise.all(act.map(async s=>{try{const r=await api('stores/'+s.id+'/test',{method:'POST',body:{q:$('testQ').value||'samsung'}});if(r.found)ok++}catch{}n++;$('testInfo').textContent=`${n}/${act.length} tested · ${ok} working`}));
+  await Promise.all(act.map(async s=>{try{const r=await api('stores/'+s.id+'/test',{method:'POST',body:{q:$('testQ').value}});if(r.found)ok++}catch{}n++;$('testInfo').textContent=`${n}/${act.length} tested · ${ok} working`}));
   $('testAll').disabled=false;loadStores();
 };
 function editStore(s){
@@ -375,7 +375,8 @@ $('detect').onclick=async()=>{
       ${r.error?`<span class="tag bad">${esc(r.error)}</span>`:''}
       <div class="mut">${esc(r.search_url||'')}${r.notes?' · '+esc(r.notes):''}</div>
       ${(r.sample||[]).map(x=>`<div class="mut">• ${esc(x.title)} — <b>${fmt(x.price)} RON</b></div>`).join('')}</div>`).join('');
-    $('detInfo').textContent='Done. Check the stores on the Stores page.';$('urls').value='';
+    const bad=d.results.filter(r=>!r.saved).map(r=>r.url);  // what was not added stays, to be corrected
+    $('detInfo').textContent=bad.length?`${d.results.length-bad.length} added, ${bad.length} not added`:'Done. Check the stores on the Stores page.';$('urls').value=bad.join('\n');
   }catch(e){toast(e.message,true);$('detInfo').textContent=''}finally{$('detect').disabled=false}
 };
 $('mAdd').onclick=async()=>{try{await api('stores',{method:'POST',body:{name:$('mName').value,platform:$('mPlat').value,search_url:$('mUrl').value,color:$('mColor').value,comparator:$('mComp').checked,kind:$('mKind').value}});
@@ -503,7 +504,7 @@ $('testNotify').onclick=async()=>{try{await api('notify-test',{method:'POST'});t
 // ---------- security ----------
 $('savePw').onclick=async()=>{if($('pw1').value!==$('pw2').value)return toast('The passwords do not match',true);
   try{await api('password',{method:'POST',body:{password:$('pw1').value}});toast('The password was changed');setTimeout(()=>location.reload(),1200)}catch(e){toast(e.message,true)}};
-$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('import',{method:'POST',body:await f.text()});toast(`Imported · ${r.added} new stores · ${r.watches||0} watched products${r.skipped?` · ${r.skipped} invalid stores skipped`:""}`);loadStores?.();loadSettings?.()}catch(err){toast(err.message,true)}};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const text=await f.text();e.target.value='';const r=await api('import',{method:'POST',body:text});toast(`Imported · ${r.added} new stores · ${r.watches||0} watched products${r.skipped?` · ${r.skipped} invalid stores skipped`:""}`);loadStores?.();loadSettings?.()}catch(err){toast(err.message,true)}};
 
 show(location.hash.slice(1));
 </script>

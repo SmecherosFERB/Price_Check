@@ -73,6 +73,9 @@ TOPICS = {
                 "sandale cizme botine ghete bocanci papuci slapi balerini mocasini espadrile adidasi tenisi sneakers sapca sepci palarie caciula caciuli fular* "
                 "esarfa manusi ceas ceasuri inel inele cercei colier* bratara bratari pandantiv* bijuterii"),
     "food": ("Food and drinks", "cafea ceai miere ciocolata vin whisky vodka gin rom bere lichior coniac tequila suc sirop alune nuci iaurt inghetata paine bomboane biscuiti"),
+    "drinks": ("Wine and spirits", "vin vinuri whisky whiskey vodka gin rom rum bere lichior coniac brandy tequila prosecco sampanie spumant palinca tuica aperitiv vermut bourbon"),
+    "shoes": ("Shoes", "pantofi sandale cizme botine ghete bocanci papuci slapi balerini mocasini espadrile adidasi tenisi sneakers incaltaminte stiletto saboti"),
+    "lighting": ("Lighting", "lustra lustre bec becuri led plafoniera plafoniere aplica aplice veioza veioze spot spoturi lampadar candelabru proiector lampa lampi iluminat"),
     "car": ("Car", "anvelopa anvelope auto jante ulei antigel stergatoare baterie acumulator redresor dashcam huse covorase portbagaj navigatie bec becuri filtru casetofon"
                   " carlig remorca bujii placute stopuri faruri incarcator redresoare lanturi prelata bare cutie"),
 }
@@ -95,6 +98,9 @@ MAKERS = {
     "pets": "whiskas pedigree purina acana orijen",
     "bikes": "shimano sram scott merida cannondale specialized",
     "fishing": "daiwa okuma rapala fishfinder deeper",
+    "drinks": "jameson jack daniels chivas ballantines glenfiddich macallan absolut finlandia smirnoff bacardi havana hennessy martell metaxa jagermeister aperol campari martini "
+              "beefeater hendricks bombay tanqueray purcari cotnari jidvei recas johnnie bushmills laphroaig ardbeg grey goose moet",
+    "lighting": "osram ledvance eglo",
     "watches": "casio seiko tissot citizen orient fossil festina certina longines swatch diesel",
     "car": "castrol motul mobil varta michelin continental hankook nokian debica",
     "fashion": "adidas nike puma reebok converse vans skechers casio seiko tissot citizen",
@@ -103,7 +109,7 @@ MAKERS = {
               "rasasi dolce calvin hugo boss paco rabanne valentino mugler montale creed clinique shiseido garnier neutrogena kerastase olaplex edp edt",
 }
 # shops with only such things are asked only for them; a search about nothing known goes to all the others
-NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets"}
+NARROW = {"bikes", "fishing", "watches", "beauty", "health", "pets", "drinks", "shoes", "lighting"}
 
 
 @lru_cache(1)
@@ -126,6 +132,27 @@ def parse(value: str | None) -> list[str]:
     return [k for k in re.split(r"[,\s]+", value or "") if k in TOPICS]
 
 
+# what to search in a test, when nothing was typed: a perfume shop has no "samsung"
+TRY = {"phone-parts": "husa samsung", "games": "ps5", "kitchen": "tigaie", "tools": "bosch", "modules": "arduino", "books": "roman", "toys": "lego", "baby": "carucior",
+       "beauty": "parfum", "health": "vitamina c", "pets": "royal canin", "bikes": "bicicleta", "fishing": "lanseta", "watches": "casio", "sport": "minge",
+       "home": "scaun", "fashion": "pantofi", "drinks": "whisky", "shoes": "ghete", "lighting": "lustra", "food": "cafea", "car": "ulei motor"}
+
+
+def words_of_site(texts: list[str], n: int = 2) -> tuple[str, ...]:
+    """Words to test a new site with, by what its menu is mostly about ("Lansete", "Mulinete" -> "lanseta")."""
+    menu = {norm(t) for t in texts if 2 < len(t) < 60}
+    score = {k: sum(1 for t in menu if rx.search(t)) for k, rx in _patterns().items() if k in TRY}
+    best = sorted((k for k in score if score[k] >= 3), key=lambda k: -score[k])
+    return tuple(TRY[k] for k in best[:n])
+
+
+def test_word(store: dict) -> str:
+    only = parse(store.get("sells"))
+    if not only or {"phones", "computers", "tv-audio", "appliances"} & set(only):
+        return "samsung"
+    return next((TRY[k] for k in only if k in TRY), "samsung")
+
+
 def sells(store: dict, query: str) -> bool:
     """Is it worth asking this store? Yes, unless it sells only certain things and the search is surely about something else."""
     only = parse(store.get("sells"))
@@ -137,6 +164,19 @@ def sells(store: dict, query: str) -> bool:
     if not found and "books" in only and (NOUNS | BRANDS | PRODUCT_LINES) & set(norm(query).split()):
         return False  # "miere", "topor": things, not titles of books
     return not found or bool(found & set(only))
+
+
+# what a shop with only such things does not write in its titles: "Ion Creanga - Amintiri din copilarie" for "carte ion creanga"
+SAID_BY_SHOP = {"books": {"carte", "cartea", "carti", "cartile"}, "drinks": {"bautura", "bauturi"}, "games": {"joc", "jocul", "jocuri"}}
+
+
+def for_store(store: dict, query: str) -> str:
+    """The search as this store understands it."""
+    only = parse(store.get("sells"))
+    drop = set().union(*(SAID_BY_SHOP.get(k, ()) for k in only)) if len(only) == 1 or only[:1] == ["games"] else set()
+    words = query.split()
+    rest = [w for w in words if norm(w) not in drop]
+    return " ".join(rest) if drop and len(rest) < len(words) and about(query) & set(only) and any(len(norm(w)) > 3 for w in rest) else query
 
 
 def split(stores: list[dict], query: str) -> tuple[list[dict], list[dict]]:

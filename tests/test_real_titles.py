@@ -1162,3 +1162,36 @@ def test_bedding_fittings_and_food_with_vitamins(title, query, ok):
 def test_words_seen_in_shop_titles_are_not_typos(query):
     from matching import correct_query
     assert correct_query(query, {"crop": 9, "acoustics": 9, "tastatura": 50, "castrol": 9, "razer": 90, "dinti": 9, "bani": 9, "seturi": 9, "tava": 30}) == query
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Plug Cartofi Motosapa Si Motocultor Tip 2 Evotools 681038", "motosapa", False),
+    ("Rarita Fixa Motosapa Si Motocultor Tip 2 Evotools", "motosapa", False),
+    ("Reductor motosapǎ,frezǎ grǎdinǎ", "motosapa", False),
+    ("Motosapa Detoolz 7CP cu plug si rarita", "motosapa", True),
+    ("Plug reversibil motosapa", "plug motosapa", True),
+    ("Jameson Irish Whiskey 0.7L", "whisky jameson", True),
+    ("Havana Club Rum 7YO", "rom havana", True),
+])
+def test_tools_of_a_tiller_and_names_of_spirits(title, query, ok):
+    assert (reject_reason(title, query, False) is None) is ok
+
+
+@pytest.mark.parametrize("title,query,ok", [
+    ("Grand Theft Auto V Premium Online Edition - PS4", "gta 5 ps4", True),
+    ("Grand Theft Auto V Premium Online Edition - PS4", "gta v", True),
+    ("GTA IV PC", "gta 5", False),
+    ("EA Sports FC 26 PS5", "fc26 ps5", True),
+    ("EA Sports FC 25 PS5", "fc26 ps5", False),
+    ("Diablo IV - PS5", "diablo 4 ps5", True),
+    ("Final Fantasy VII Rebirth PS5", "final fantasy 7", True),
+    ("Final Fantasy XVI PS5", "final fantasy 7", False),
+])
+def test_numbers_of_games(title, query, ok):
+    assert (reject_reason(title, query, False) is None) is ok
+
+
+def test_a_console_is_asked_by_its_kind_when_only_cases_came():
+    from matching import other_name
+    assert other_name("nintendo switch 2") == "consola nintendo switch 2" and other_name("ps5 slim") == "consola ps5 slim"
+    assert other_name("mario kart switch") is None and other_name("switch tp-link 8 porturi") is None

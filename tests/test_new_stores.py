@@ -179,3 +179,49 @@ def test_makeup_says_what_kind_of_product_it_is():
     items = parse_store("makeup", html, "https://makeup.ro/search/?q=dior")
     assert [(i["title"], i["price"], i["old_price"]) for i in items] == [("Dior Sauvage, Parfum", 544.0, 766.0), ("Dior Sauvage, Deodorant", 193.0, 766.0)]
     assert items[0]["url"] == "https://makeup.ro/product/1/" and items[0]["image"].endswith("1.webp")
+
+
+def test_a_shop_is_tested_with_something_it_sells():
+    import topics
+    assert topics.test_word({"sells": "fishing"}) == "lanseta" and topics.test_word({"sells": "beauty"}) == "parfum"
+    assert topics.test_word({}) == topics.test_word({"sells": "tv-audio,computers"}) == "samsung"
+    assert set(topics.TRY) <= set(topics.TOPICS)
+    menu = ["Lansete crap", "Mulinete feeder", "Naluci rapitor", "Undite", "Avertizoare", "Contact", "Despre noi", "Cont"]
+    assert topics.words_of_site(menu)[0] == "lanseta" and topics.words_of_site(["Contact", "Despre noi", "Cont"]) == ()
+
+
+def test_opencart_with_the_brand_above_the_name():
+    from stores import parse_store
+    html = ('<div class="product-layout"><div class="side-product"><div class="name"><a href="/rama">Rama foto</a></div><div class="price">45 Lei</div></div></div>'
+            '<div class="product-layout"><div class="product-thumb"><div class="caption"><div class="stats"><a href="/bambino">Bambino</a></div>'
+            '<div class="name"><a href="/carucior-3in1">Carucior 3 in 1</a></div><div class="price"><span class="price-new">1.119,00 Lei</span></div></div></div></div>')
+    items = parse_store("opencart", html, "https://x.ro/")
+    assert {(i["title"], i["price"]) for i in items} == {("Carucior 3 in 1", 1119.0)}
+
+
+def test_a_bookshop_does_not_write_book_in_its_titles():
+    import topics
+    books, games, all_ = {"sells": "books"}, {"sells": "games,tv-audio"}, {}
+    assert topics.for_store(books, "carte harry potter") == topics.for_store(books, "harry potter carte") == "harry potter"
+    assert topics.for_store(games, "joc spiderman ps5") == "spiderman ps5" and topics.for_store(all_, "carte harry potter") == "carte harry potter"
+    assert topics.for_store(books, "carte") == "carte" and topics.for_store({"sells": "books,toys"}, "carte lego") == "carte lego"
+
+
+def test_a_heart_and_a_loader_are_not_the_picture():
+    from stores import parse_store
+    card = ('<li><div class="product in-stoc"><a href="/samsung-990-evo-plus-{i}tb"><img src="/css/heart.svg"><img src="/gfx/ajax-loader-new.gif"><img src="/img/{i}.jpg"></a>'
+            '<h2 class="product-name"><a href="/samsung-990-evo-plus-{i}tb">Samsung 990 EVO Plus {i} TB</a></h2><div class="info-stoc"><span>{s}</span></div>'
+            '<div class="price">1210.00 Lei</div></div></li>')
+    items = parse_store("generic", "<html><body><ul>" + card.format(i=1, s="in stoc") + card.format(i=2, s="indisponibil") + card.format(i=4, s="in stoc") + "</ul></body></html>", "https://x.ro/")
+    assert [(i["image"], i["stock"]) for i in items] == [("https://x.ro/img/1.jpg", "in stoc"), ("https://x.ro/img/2.jpg", "indisponibil"), ("https://x.ro/img/4.jpg", "in stoc")]
+
+
+def test_jocurinoi_says_for_which_console():
+    from stores import PLATFORMS, parse_store
+    card = ('<div class="product-layout"><a class="primary" href="/gta-{i}" title="Grand Theft Auto V"><img src="/i/{i}.jpg"></a><span class="price">{i}15,15Lei</span>'
+            '<div class="label-stock">In stock</div><div class="product-platform">{p}</div></div>')
+    items = parse_store("jocurinoi", card.format(i=1, p="PS5") + card.format(i=2, p="Nintendo SW") + card.format(i=3, p="XBOX X"), "https://www.jocurinoi.ro/")
+    assert [(i["title"], i["price"]) for i in items] == [("Grand Theft Auto V - PS5", 115.15), ("Grand Theft Auto V - Nintendo Switch", 215.15),
+                                                         ("Grand Theft Auto V - Xbox Series X", 315.15)]
+    ask = PLATFORMS["jocurinoi"]["ask"]
+    assert ask("joc spider-man ps5") == "spider-man" and ask("fifa xbox series x") == "fifa" and ask("ps5") == "ps5" and ask("nintendo switch 2") == "nintendo switch 2"
