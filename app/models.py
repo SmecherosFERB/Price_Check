@@ -25,7 +25,8 @@ _SPEC = re.compile(r"\d+(?:[.,p]\d+)?(?:gb|tb|mb|mah|w|kw|hz|khz|inch|in|mp|mm|c
 _ONLY_NAMED = re.compile(r"\d|[irvm]\d{1,2}|\d+[ca]")  # "EOS R5", "DeathAdder V3", "Redmi 15C": a model only after a name
 _UNITS = {"gb", "tb", "mb", "mah", "w", "kw", "hz", "inch", "inchi", "mp", "mm", "cm", "l", "ml", "kg", "g", "m", "v", "wh", "ore", "h", "buc", "bucati", "piese", "ani", "litri", "bar", "programe", "persoane",
           "locuri", "x", "viteze", "trepte", "accesorii", "in", "canale", "camere", "porturi"}
-_BRANDS = BRANDS | OTHER_BRANDS | {"amazon"} | set(" ".join(topics.MAKERS[k] for k in ("phones", "computers", "tv-audio", "photo", "appliances", "tools", "baby", "pets")).split()) - {
+_BRANDS = BRANDS | OTHER_BRANDS | {"amazon"} | set(" ".join(topics.MAKERS[k] for k in ("phones", "computers", "tv-audio", "photo", "appliances", "tools", "baby", "pets", "beauty", "fashion", "toys", "fishing", "bikes", "watches", "drinks", "lighting", "car", "health")).split()) - {
+    "sauvage", "edp", "edt", "paco", "mobil", "diesel", "orient", "jack", "daniels", "grey", "goose", "deeper", "fishfinder", "accu-chek", "paracetamol", "nurofen", "havana", "absolut", "bombay", "avent", "acana", "scott", "converse", "citizen", "continental",
     "ebook", "ereader", "kindle", "smartwatch", "watch", "smartband", "airwrap", "rog", "legion", "ideapad", "vivobook", "zenbook", "victus", "omen", "predator", "alienware", "inspiron", "optiplex", "odyssey", "ultragear",
     "bravia", "xeon", "epyc", "threadripper", "quadro", "archer", "deco", "osmo", "mavic", "hero", "peak", "nikkor", "lumix", "thermomix", "hero", "roomba"} | set(
     "eufy mova ninja gaggia beko beats marshall sencer lexar sandisk kingston elgato rode tesla asrock decakila beurer remington saeco melitta sage tristar cecotec heinner aeg cuisinart zelmer "
@@ -33,6 +34,8 @@ _BRANDS = BRANDS | OTHER_BRANDS | {"amazon"} | set(" ".join(topics.MAKERS[k] for
     "optimx adler navitel sencor qilive wtec vtac oralb gskill wacom krugermatz pni hyundai fieldmann merach bormann smallrig esperanza ravak actina projahn duravit hms prestigio teesa "
     "lowepro pny audiotechnica moes telwin govee proximity avatto sanotechnik kodak darkstar agt gembird amica genesis yeelight mio jasic blaupunkt pgytech almaz nedis grohe akai hecht proweld "
     "aeno vitammy hama glorious soflow tolifo camry maxtar yealink bialetti minisforum polarpro trust procraft truper zass domo rohnson ulanzi glinet lanberg serioux zhiyun feelworld platinet "
+    "apc redragon dlink tracer lacie digitus vileda yesido denver fram beper xgimi techly ecoflow trefl juju blackmagic tchibo davidoff spacer powera satechi sharp mitsubishi cisco elmiplant gerovital farmec ziaja "
+    "rabanne escada joop moschino coach guess puma levis rieker waldlaufer tamaris geox salomon asics crocs detoolz makita total campion kraftner motoyama ruris elefant leifheit fackelmann westmark zokura bialetti lavazza jacobs doncafe "
     "creality anycubic elegoo longer bambu adata toshiba verbatim seagate intenso hiksemi samus tristar singer minerva teesa ravanson mesko zelmer maestro albatros vortex hausmeister alpina girmi ariete ariston gree yamato mcdodo tellur borofone machenike savio boya eaton ubiquiti hikvision dahua zyxel cudy edimax maxcom gigaset maclean sbox barkan logilink vention wozinsky hoco devia "
     "hifuture forever ihunt mediatech skullcandy tenda ruijie cudy gosund tplink mpm hibrew gioteck trevi".split())
 
@@ -92,6 +95,35 @@ def model_of(title: str) -> tuple[str, str] | None:
     words = [w for _, w in name]
     if len(words) >= 2 or words and len(words[0]) >= 4 and words[0] not in VARIANT_WORDS:
         return "?" + " ".join([brand, *words[:3]]), " ".join([shown_brand, *(n for n, _ in name[:3])])
+    return None
+
+
+_WRITTEN = {"asus": "ASUS", "lego": "LEGO", "benq": "BenQ", "tplink": "TP-Link", "wtec": "W-TEC", "oralb": "Oral-B", "vtac": "V-TAC", "gskill": "G.Skill", "sandisk": "SanDisk", "delonghi": "De'Longhi",
+            "viewsonic": "ViewSonic", "adata": "ADATA", "smallrig": "SmallRig", "steelseries": "SteelSeries", "hyperx": "HyperX", "gopro": "GoPro", "oneplus": "OnePlus", "irobot": "iRobot", "mediatech": "Media-Tech",
+            "optimx": "OptimX", "xtorm": "Xtorm", "glinet": "GL.iNet", "ihunt": "iHunt", "akg": "AKG", "calvin": "Calvin Klein", "dolce": "Dolce & Gabbana", "hugo": "Hugo Boss", "boss": "Hugo Boss", "black": "Black+Decker", "dlink": "D-Link", "levis": "Levi's", "campari": "Campari", "loreal": "L'Oréal"}
+
+
+def has_brand(query: str) -> bool:
+    return any(w in _BRANDS or w in LINE_BRAND or w in MAKERS and w not in _SKIP for w in (_plain(x) for x in query.split()))
+
+
+@lru_cache(maxsize=20000)
+def brand_of(title: str) -> str | None:
+    """"Casti gaming LOGITECH G733" -> "Logitech"; what it is compatible with comes later and does not count."""
+    words = title.split()[:12]
+    for i, w in enumerate(words):
+        p = _plain(w)
+        if p in ("absolut", "columbia", "intenso") and "cafea" in norm(title):
+            continue  # "Lavazza Espresso Intenso": a taste, a country
+        if re.fullmatch(r"black.{0,4}decker", p) or p == "black" and "decker" in _plain("".join(words[i + 1:i + 3])):
+            return "Black+Decker"
+        if p == "dolce" and "abbana" not in " ".join(words[i:i + 3]):
+            continue  # "Dolce Gusto"
+        if p in ("pentru", "compatibil", "compatibila", "for"):
+            return None
+        if p not in ("gusto", "dog", "star") and (p in _BRANDS or p in LINE_BRAND or p in MAKERS and p not in _SKIP):
+            b = LINE_BRAND.get(p, p) if p not in BRANDS else p
+            return _WRITTEN.get(b) or (b.upper() if len(b) <= 3 else b.capitalize())
     return None
 
 

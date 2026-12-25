@@ -117,9 +117,9 @@ button.stat{border:0;background:none;text-align:left;font:inherit;color:inherit;
 .xbtn{border:0;background:none;padding:0 3px;color:var(--mut);font-size:12.5px;font-weight:500;cursor:pointer;min-height:24px}.xbtn:hover{color:var(--bad)}.xbtn.sv:hover,.xbtn.cmp:hover,.xbtn[data-chk]:hover{color:var(--acc)}
 .snack{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);background:var(--txt);color:var(--bg);border-radius:99px;padding:11px 20px;font-size:13.5px;font-weight:500;box-shadow:var(--pop)}.snack[hidden]{display:none}
 .snack button{border:0;background:none;color:inherit;font-weight:650;text-decoration:underline;cursor:pointer;padding:2px}
-.models{margin:0 0 16px}.models h2{margin:0 0 8px;font-size:12px;font-weight:400;color:var(--mut)}.mrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,max-content);gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:1px 1px 8px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.models{margin:0 0 16px}.models h2{margin:0 0 8px;font-size:12px;font-weight:400;color:var(--mut)}.mrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(244px,max-content);gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:1px 1px 8px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .model{display:flex;align-items:center;gap:10px;max-width:290px;padding:8px 14px 8px 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);color:var(--txt);font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start;transition:border-color .15s}.model:hover{border-color:var(--acc)}
-.model img{width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;flex:none}.model span{min-width:0}.model b{display:block;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.model small{display:block;margin-top:2px;font-size:12px;color:var(--mut);white-space:nowrap}.model strong{color:var(--txt);font-weight:600}
+.model img{width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;flex:none}.model span{min-width:0}.model b{display:block;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.model small{display:block;margin-top:2px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.model strong{color:var(--txt);font-weight:600}
 .tags{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 14px}.tags .tg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--mut);font-size:12px}
 .tags button{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--txt);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s}.tags button i{font-style:normal;color:var(--faint);margin-left:2px}.tags button:hover{border-color:var(--line2)}.tags button[aria-pressed=true]{border-color:color-mix(in srgb,var(--acc) 35%,var(--line));background:var(--acc-bg);color:var(--acc)}.tags button[aria-pressed=true] i{color:inherit}
 .lims .tr b{background:none;border:0;padding:0}.lims .tr b.down{color:var(--good)}.lims .tr+.tr{margin-left:10px}.lims .hist{font-size:13px;margin:0 0 0 4px}
@@ -657,13 +657,14 @@ function trendHtml(d){
   return `<div class="lims">${t.map(x=>`<span class="tr">${say(x)}</span>`).join('')}<button type="button" class="hist" id="trendBtn">Price history</button></div>`;
 }
 let shownList=[];
-const TAG_NAMES={storage:'Storage',size:'Size',color:'Color',cond:'Condition',near:'Place',ad:'Ads'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
+const TAG_NAMES={brand:'Brand',storage:'Storage',size:'Size',color:'Color',cond:'Condition',near:'Place',ad:'Ads'}, tagNum=t=>parseInt(t)*(/TB/.test(t)?1024:1);
 /** Versions found among the offers ("128 GB 12 · 256 GB 7"), each with its lowest price in the tooltip; one press keeps only that version. */
 function tagsHtml(d){
   const groups=Object.keys(TAG_NAMES).map(k=>{
     const m=new Map(); for(const o of d.offers){const t=o.tags?.[k];if(!t)continue;const x=m.get(t)||{n:0,low:Infinity};x.n++;if(!o.out_of_stock&&!o.suspect)x.low=Math.min(x.low,o.price);m.set(t,x)}
     if(m.size<(k==='ad'||k==='near'?1:2)&&!state.tags[k])return '';
-    const l=[...m].sort((a,b)=>k==='color'?b[1].n-a[1].n:tagNum(a[0])-tagNum(b[0])).slice(0,8);
+    if(k==='brand'&&!state.tags[k]&&[...m.values()].reduce((a,x)=>a+x.n,0)<d.offers.length/3)return '';  // hardly any title says one
+    const l=[...m].sort((a,b)=>k==='color'||k==='brand'?b[1].n-a[1].n:tagNum(a[0])-tagNum(b[0])).slice(0,8);
     return `<span class="tg"><span>${TAG_NAMES[k]}</span>${l.map(([t,x])=>`<button type="button" data-tag="${k}" data-v="${esc(t)}" aria-pressed="${state.tags[k]===t}" title="${x.low<Infinity?`from ${fmt(x.low)} RON`:'only out of stock or doubtful prices'}">${esc(t)} <i>${x.n}</i></button>`).join('')}</span>`}).join('');
   return groups&&d.offers.length>3?`<div class="tags">${groups}</div>`:'';
 }
@@ -755,7 +756,7 @@ function render(){
     // the price boxes only see what was sent: the per-store limit may have left out offers of this range
     const range=priceRange(), over=(state.pmin||state.pmax)&&+$('per').value?(d.hidden.items||[]).filter(h=>h.reason==='over per-store limit'&&(!range.min||h.price>=range.min)&&(!range.max||h.price<=range.max)).length:0;
     if(over)more.push(['all',`Show ${over} more in this price range`]);
-    else if(cnt['over per-store limit']&&!filtered&&+$('per').value&&state.allOf!==state.q)more.push(['all',`Show ${cnt['over per-store limit']} more from these stores`]);
+    else if(cnt['over per-store limit']&&!state.filter&&state.kind==='all'&&!state.pmin&&!state.pmax&&+$('per').value&&state.allOf!==state.q)more.push(['all',`Show ${cnt['over per-store limit']} more from these stores`]);
     if(cnt['out of stock']&&$('instock').checked)more.push(['instock',`Show ${cnt['out of stock']} out of stock`]);
     if(cnt['refurbished / used']&&!$('refurb').checked)more.push(['refurb',`Show ${cnt['refurbished / used']} refurbished`]);
   }

@@ -104,3 +104,11 @@ def test_books_are_not_the_things_in_their_titles():
     assert not topics.is_a_book("Cort 4 persoane - Easy Camp", "cort")
     assert not topics.is_a_book("Storcator lamaie, 22 cm, aluminiu - Zokura", "storcator")
     assert not topics.is_a_book("Samsung Galaxy Tab - Titan Gray", "tableta")
+
+
+@pytest.mark.parametrize("title, brand", [
+    ("Casti gaming LOGITECH G733", "Logitech"), ("Aspirator Mana Black+Decker NVB12AV", "Black+Decker"), ("Husa Black pentru Samsung", None), ("Suport compatibil Dyson V11", None),
+    ("Cafea boabe Espresso Intenso 1kg", None), ("SSD Intenso 2TB", "Intenso"), ("Capsule Dolce Gusto Lungo", None), ("Parfum Dolce & Gabbana The One", "Dolce & Gabbana"), ("Bormasina 13 mm 650W", None)])
+def test_the_brand_in_a_title(title, brand):
+    import models
+    assert models.brand_of(title) == brand
